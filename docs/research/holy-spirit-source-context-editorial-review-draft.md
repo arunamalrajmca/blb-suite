@@ -1,6 +1,6 @@
 # Holy Spirit 250-point source — editorial correction review draft
 
-**Status:** Research-only proposal. Not approved source text.  
+**Status:** Research-only proposal. The four editorial decisions in Section Q are approved for this documentation and proposed-correction layer; they are not approved source text and do not authorize changes to the controlling source or inventory.  
 **Controlling source reviewed:** `docs/research/revised-holy-spirit-250-point-source.md` at commit `403e4845c1ac7f762ed4b37185874c02bedfdaa8`.  
 **Scope:** Reconcile the 16 flagged points and the separately held items using the exact wording in that source copy and the recorded KJV/BLB evidence.
 
@@ -30,7 +30,7 @@
 | 147 | “He protects our minds like a helmet through the Word He inspired” (Eph. 6:17). | Ephesians 6:17 identifies the helmet as salvation and separately identifies the sword of the Spirit as the Word of God. It does not say that the Spirit protects the mind through the Word by means of the helmet. | Remove the mind-protection explanation as an asserted meaning of the verse. If retaining the armour reference, state simply: **“The helmet is the helmet of salvation.”** The sword-of-the-Spirit wording belongs with point 146. |
 | 152 | “He fills us with the fruits of righteousness, which are by Jesus Christ, unto the glory and praise of God” (Phil. 1:11). | Philippians 1:11 says the fruits of righteousness are by Jesus Christ. It does not identify the Holy Spirit as the agent who fills believers with them. | Replace with: **“The fruits of righteousness are by Jesus Christ, unto the glory and praise of God.”** Do not attribute this statement to the Spirit. |
 | 163 | “He helps us to speak heavenly conversations” (Phil. 3:20). | In Philippians 3:20, the KJV word “conversation” refers to citizenship/commonwealth, not spoken conversation. The verse says our conversation is in heaven. | Replace with: **“Our conversation (citizenship/commonwealth) is in heaven, from whence also we look for the Saviour.”** Remove the claim about speaking heavenly conversations. |
-| 173 | “By Him were all things created, and by Him all things consist” (Col. 1:16–17). | The revised source point 173 currently combines the creation clause in Colossians 1:16 with the “all things consist” clause from Colossians 1:17. Point 174 repeats the latter clause. This is a genuine source-level duplication, not two distinct claims in the current wording. Both clauses are Christological, not Holy Spirit actions. | Narrow point 173 to creation: **“By Him were all things created” (Col. 1:16).** Keep point 174 for **“By Christ all things consist” (Col. 1:17).** Remove both from the Holy Spirit action list or place them in a separate Christological section. |
+| 173 | “By Him were all things created, and by Him all things consist” (Col. 1:16–17). | The revised source point 173 currently combines the creation clause in Colossians 1:16 with the “all things consist” clause from Colossians 1:17. Point 174 repeats the latter clause. This is a genuine source-level duplication, not two distinct claims in the current wording. Both clauses are Christological, not Holy Spirit actions. | **Approved proposed wording:** point 173: **“All things were created by Jesus Christ and for Him” (Col. 1:16).** Point 174: **“By Christ all things consist” (Col. 1:17).** Keep both identified as Christological statements, not explicit Holy Spirit actions; their placement should reflect that distinction. |
 | 196 | “He through the Word comforts our hearts” (2 Thess. 2:17). | The immediate context, 2 Thessalonians 2:16-17, names the Lord Jesus Christ and God the Father as those who loved us, gave everlasting consolation and good hope, comfort our hearts, and establish us. It does not attribute this comfort to the Spirit. Point 197 already records the Father-and-Son statement. | Remove the Spirit attribution and consolidate with point 197 rather than retain a duplicate Spirit claim. |
 
 ## B. Correct placements to preserve
@@ -51,8 +51,8 @@ These four references should remain identifiable in the relevant subject areas:
 | 25 | “To be spiritually minded is life and peace” (Rom. 8:6). The earlier manually checked phrase `spiritually minded is life and peace` includes the standalone connector “and”. | Preserve the historical manual evidence for Romans 8:6, but keep it out of the current searchable anchor inventory under the no-standalone-“and” rule. Do not mechanically remove “and” and claim the resulting phrase is an exact continuous quotation. |
 | 89 | “He also aides us in our suffering through the Word, which He inspired” (2 Cor. 5:7). | Second Corinthians 5:7 says believers walk by faith, not by sight; it does not support this claim about suffering through the Word. Remove this point from the Spirit-action list or supply a genuinely supporting reference after separate review. |
 | 174 | “By Christ all things consist” (Col. 1:17). | This repeats the Colossians 1:17 clause currently included in point 173. The two source points become distinct only if point 173 is narrowed to Colossians 1:16 creation and point 174 is retained for Colossians 1:17. |
-| 193 | “He helps us to suffer with joy” (1 Thess. 1:16). | The reference is invalid. First Thessalonians 1:6 is a possible intended reference because it mentions receiving the word with joy of the Holy Ghost, but this is not an approved silent correction. Hold for owner confirmation and context review. |
-| 249 | “He moves us to take on the consequence of others, as Christ did for us” (Phil. 18). | The reference is invalid. Philemon 1:18 may be intended, but the verse concerns Paul's offer to put Onesimus's debt on his account; it does not establish a Holy Spirit action. Hold for owner confirmation. |
+| 193 | “He helps us to suffer with joy” (1 Thess. 1:16). | **Approved proposed replacement:** “Believers received the word in much affliction, with joy of the Holy Ghost” (1 Thess. 1:6). This follows the verse's wording and avoids the broader agency formulation “He helps us to suffer with joy.” The controlling source remains unchanged pending separate authorization. |
+| 249 | “He moves us to take on the consequence of others, as Christ did for us” (Phil. 18). | **Approved disposition:** Remove point 249 from the numbered list of Holy Spirit actions. Philemon 1:18 may be retained only as a separate optional illustration of Paul's offer to charge Onesimus's debt to his own account; it does not establish Spirit agency or the comparison to Christ. |
 
 ## D. Scope coverage and remaining full-source work
 
@@ -76,9 +76,9 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 
 1. Compare each proposed wording against the full immediate KJV context, especially where the suggested replacement paraphrases more than one verse.
 2. Confirm whether point 126 should be merged into point 127 or retained as a distinct but carefully worded entry.
-3. Obtain owner confirmation for points 193 and 249 before changing their references.
-4. Decide whether points 173 and 174 belong in a separate Christological category rather than the Holy Spirit list.
-5. Only after these decisions, prepare a revised 250-point source copy and reconcile its candidate phrases with the frozen 120-query inventory.
+3. The four decisions in Section Q are complete at the research-documentation level; do not reopen points 193, 249, or 173/174 as unresolved owner decisions.
+4. Any future source-copy edit requires separate explicit authorization; preserve the approved wording and qualifications in Section Q.
+5. Continue to treat the corrected 120-query inventory as the approved research baseline, not as a production specification.
 
 **Review status:** Proposed editorial layer only. The controlling source and frozen inventory remain untouched.
 
@@ -211,11 +211,11 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 - Combined numbered-point coverage: 250/250.
 - The 95 additional candidate-level reviews are a subset of the 134 unchanged baseline, not additional unique points.
 - The 15 partial-coverage qualifications remain: **3, 14, 32, 52, 120, 131, 136, 160, 185, 197, 210, 231, 243, 244, 250**. “Covered” means reviewed and classified, not that every clause in each point is fully supported.
-- Points 193 and 249 remain on hold for owner confirmation; no silent reference correction is approved.
+- Point 193 has an approved proposed correction and narrowed wording (1 Thessalonians 1:6); point 249 has an approved removal disposition, with Philemon 1:18 optional only as a separate illustration. Neither decision changes the controlling source.
 - Points 10, 25, and 51 retain their existing manual BLB evidence; no re-search is required. Point 25 remains historical-only because its prior phrase contains standalone “and”.
 - The 19 original live searches and point 33 follow-up are preserved as historical/live retrieval evidence. No new BLB search is claimed by this supplemental review.
 
-**Result:** The point-number coverage gap is closed for editorial review purposes. This does not authorize changes to the controlling source, frozen 120-query inventory, production routing, extension code, or release. The draft remains unapproved and unmerged.
+**Result:** The point-number coverage gap is closed for editorial review purposes. The four decisions in Section Q are approved for this research-documentation layer only. This does not authorize changes to the controlling source, corrected 120-query inventory, production routing, extension code, or release. The PR remains draft and unmerged.
 
 
 ## H. Reconciliation of the 250-point BLB destination export
@@ -243,8 +243,8 @@ The five partial direct-page captures are points **23, 26, 41, 70, and 165**. Th
 | Point | Exported citation/destination | Finding | Disposition |
 |---:|---|---|---|
 | 75 | Cites 2 Corinthians 1:22 and 5:5, but destination is Ephesians 1:14. | The destination does not match either cited reference. | Treat as a destination-mapping error; the passage claims still require their own context review. |
-| 193 | Cites invalid 1 Thessalonians 1:16, but destination is 1 Thessalonians 1:10. | The destination does not repair the invalid source reference. | Keep on hold; do not silently replace 1:16 with 1:6 or 1:10. |
-| 249 | Source wording uses invalid “Phil. 18”; exported `citedReferences` is empty and destination points to Philippians 4. | This is not Philemon 1:18 and does not validate the source statement. | Keep on hold for owner confirmation; if Philemon 1:18 was intended, it still does not establish a Holy Spirit action. |
+| 193 | Cites invalid 1 Thessalonians 1:16, but destination is 1 Thessalonians 1:10. | The destination does not repair the invalid source reference; 1 Thessalonians 1:6 is the approved intended-reference correction in the research proposal. | Use the approved narrowed wording in Section Q.1; the controlling source remains unchanged. |
+| 249 | Source wording uses invalid “Phil. 18”; exported `citedReferences` is empty and destination points to Philippians 4. | This is not Philemon 1:18 and does not validate the source statement. | Apply the approved removal from the numbered Holy Spirit actions; Philemon 1:18 is optional context only, not support for Spirit agency. |
 
 Point 224 is a chapter-level 1 Timothy 5 destination and its captured body contains that chapter. Its empty parsed `citedReferences` array is a metadata omission, not by itself a wrong destination.
 
@@ -430,7 +430,7 @@ The 126-row inventory remains a historical pre-correction candidate count. The e
 
 ### L.4 Completion boundary
 
-This research pass has completed the available 44-query evidence reconciliation, the supplemental five-phrase live BLB validation for points 188 and 209 (including the isolated retry that resolved the one incomplete capture), and the 250-point editorial coverage cross-check. It has not resolved the owner-held references (193 and 249), approved the 173/174 source correction, or finalized the row-level 126/123 candidate inventory. Those items remain explicitly open rather than being guessed or silently changed.
+This research pass has completed the available 44-query evidence reconciliation, the supplemental five-phrase live BLB validation for points 188 and 209 (including the isolated retry that resolved the one incomplete capture), and the 250-point editorial coverage cross-check. The four owner-approved decisions are recorded in Section Q: point 193's narrowed 1 Thessalonians 1:6 proposal; point 249's removal from the numbered Holy Spirit actions; the point 173/174 Colossians clause separation; and acceptance of the corrected 120-query inventory as the research baseline. The 120-row inventory remains distinct from any production specification.
 
 No controlling source text, frozen 120-query inventory, final 126-candidate membership, production routing, extension code, package, or release artifact is modified by this draft. PR #1496 remains a draft research document and is not approved for merge.
 
@@ -494,7 +494,7 @@ The recovered inventory's 115 source-point IDs all exist in the controlling sour
 - Points 156, 185, 190, and 250 have corresponding rows in the corrected inventory.
 - Point 174 has the Colossians 1:17 query `by him all things consist`.
 - Points 10, 25, and 51 are absent from the 120-query inventory despite separate manual BLB evidence for possible anchors; that evidence does not itself add them to inventory membership.
-- Point 173 is absent. Its current wording still includes Colossians 1:16–17 and overlaps point 174's Colossians 1:17 clause. The proposed editorial split remains unapproved.
+- Point 173 is absent from the corrected 120-query inventory. The controlling source wording still includes Colossians 1:16–17 and overlaps point 174's Colossians 1:17 clause; the approved research proposal separates these clauses as recorded in Section Q.3. The controlling source file itself remains unchanged.
 
 All recovered mappings use existing numbered source points; no missing source-point IDs were found. This is a structural cross-check, not a complete fresh contextual audit of every row against every cited reference. Preserve the documented partial-coverage and source-claim qualifications.
 
@@ -530,7 +530,7 @@ The recovered KJV destination evidence contains the exact verse:
 
 > And ye became followers of us, and of the Lord, having received the word in much affliction, with joy of the Holy Ghost:
 
-This is a strong contextual match for the phrase “suffer with joy”; it is materially stronger than a merely similar reference. The likely correction is therefore **1 Thessalonians 1:6**, not 1:10. However, the checkpoint itself says to confirm and correct; owner confirmation remains required before changing the controlling source. Also preserve the distinction between the verse's wording and the source's broader formulation “He helps us”.
+This is a strong contextual match for the phrase “suffer with joy”; it is materially stronger than a merely similar reference. The approved research proposal uses **1 Thessalonians 1:6** and narrows the wording to the verse's statement about receiving the word in much affliction with joy of the Holy Ghost. Preserve the distinction between the verse's wording and the source's broader formulation “He helps us”. The controlling source remains unchanged.
 
 ### O.2 Point 249 — Philemon 1:18 is the likely book/abbreviation correction, not proof of Spirit agency
 
@@ -538,12 +538,12 @@ The exception checkpoint records point 249 as `BOOK/CHAPTER TYPO / DOCTRINAL_QUA
 
 Philemon 1:18 is the likely intended reference. It says, in substance, that if Onesimus wronged Philemon or owed him anything, Paul asks that it be charged to Paul's account. This illustrates Paul's willingness to assume another person's debt. It does **not** say that the Holy Spirit moves believers to take on others' consequences, and it does not by itself establish the comparison to Christ's work.
 
-Do not convert the likely citation repair into approval of the source claim. Point 249 remains owner-held for both reference confirmation and doctrinal/source-context treatment.
+Do not convert the likely citation repair into approval of the source claim. The approved disposition is to remove point 249 from the numbered Holy Spirit actions. Philemon 1:18 may appear only as a separate optional illustration of Paul's offer to assume Onesimus's debt; it does not establish Spirit agency or the comparison to Christ.
 
 ### O.3 Updated disposition
 
-- Point 193: **strong reference candidate — 1 Thessalonians 1:6; confirmation still required**.
-- Point 249: **likely reference typo — Philemon 1:18; claim remains unsupported as a direct Holy Spirit action by that verse**.
+- Point 193: **approved proposed correction — 1 Thessalonians 1:6, with wording narrowed to the verse's statement about receiving the word in affliction with joy of the Holy Ghost**.
+- Point 249: **approved removal from the numbered Holy Spirit actions; Philemon 1:18 optional only as a separate contextual illustration**.
 - No controlling source text, 120-query inventory, final candidate membership, production code, package, or release changed.
 
 
