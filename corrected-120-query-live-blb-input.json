@@ -2,7 +2,7 @@
   "description": "Live validation input derived without modification from the corrected 120-query inventory. Use quoted KJV Criteria searches against the official Blue Letter Bible.",
   "expectedCount": 119,
   "inventoryPath": "final-126-corrected-120-query-inventory.md",
-  "inventoryBlobSha": "aa63940aa75ab85b1f5a4294b4ac3d8424a2e3ad",
+  "inventoryBlobSha": "d789c52e8b6a513d2a398ee67046ae5042244b77",
   "sourcePath": "docs/research/revised-holy-spirit-250-point-source.md",
   "sourceBranch": "research/apply-approved-group-w-source-dispositions",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
