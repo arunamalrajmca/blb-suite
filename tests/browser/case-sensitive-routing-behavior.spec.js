@@ -82,7 +82,7 @@ test.describe('KJV case-sensitive word-set and routing behavior', () => {
       const originalFetch = globalThis.fetch;
       const loaded = {};
       try {
-        for (const [label, newline] of [['lf', '\\n'], ['crlf', '\\r\\n']]) {
+        for (const [label, newline] of [['lf', '\n'], ['crlf', '\r\n']]) {
           const source = 'const TEST_WORDS = new Set(["god","gods"]);'
             + newline
             + 'if (typeof self !== "undefined") self.TEST_WORDS = TEST_WORDS;';
@@ -90,7 +90,7 @@ test.describe('KJV case-sensitive word-set and routing behavior', () => {
           loaded[label] = await fetchPackagedJsonAssignment(
             'test-generated-words.js',
             'const TEST_WORDS = new Set(',
-            ');\\nif (typeof self'
+            ');\nif (typeof self'
           );
         }
         return loaded;
