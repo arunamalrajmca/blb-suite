@@ -12,7 +12,7 @@
 2. The righteousness of God is revealed in the gospel from faith to faith; as it is written, The just shall live by faith (Rom. 1:17).
 3. Creation bears witness to God's existence, eternal power, and Godhead; Romans 1:19-20 does not identify the Holy Spirit as the agent of that witness (Rom. 1:19-20).
 4. Romans 1:21–32 describes mankind's rejection of God and the resulting judgment, including God's giving them up and giving them over. The passage does not identify the Holy Spirit as the agent of this explanation (Rom. 1:21–32).
-5. “God will render to every man according to his deeds” (Rom. 2:6); “tribulation and anguish, upon every soul of man that doeth evil” (Rom. 2:9). These verses do not identify the Holy Spirit as the agent of this judgment.
+5. “Who will render to every man according to his deeds” (Rom. 2:6); “tribulation and anguish, upon every soul of man that doeth evil” (Rom. 2:9). These verses do not identify the Holy Spirit as the agent of this judgment.
 6. Let God be true, but every man a liar (Rom. 3:4). Romans 3:4 does not identify the Holy Spirit as the agent affirming this truth.
 7. He is given to us and indwells us (Rom. 5:5, 8:9, 8:11, 1 Cor. 3:16, 6:19, 1 Thess. 4:8).
 8. He sheds the love of God abroad in our hearts (Rom. 5:5).
