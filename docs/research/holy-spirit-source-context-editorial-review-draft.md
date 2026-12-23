@@ -389,3 +389,46 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 - The JSON/CSV are diagnostic artifacts on branch `tools/local-live-blb-criteria-comparison`; the source evidence is recorded here as a research summary. The raw artifacts remain the detailed record.
 
 **Disposition:** Accept all 44 as live-validated phrase-to-reference anchors, subject to the source-context and partial-coverage qualifications elsewhere in this document. This is not doctrinal approval or authorization to modify the controlling source.
+
+
+
+## L. Overall reconciliation disposition — 2026-12-23
+
+### L.1 What is now verified
+
+- The supplemental 44-query batch is independently validated: canonical quoted KJV URLs 44/44; expected BLB destinations 44/44; expected references present in the corresponding source-point citations 44/44; exact phrases present in the returned KJV verse text 44/44; HTTP/page/navigation checks clean 44/44.
+- The 44 searches cover 19 source points. They supplement the earlier 19-search batch and point 33 follow-up; they are not replacements for either historical batch.
+- Points 10, 25, and 51 retain the user's prior manual BLB evidence: 'baptized into Jesus Christ' → Romans 6:3; 'spiritually minded is life and peace' → Romans 8:6; 'comfort of the scriptures' → Romans 15:4. No repeat searches are required. Point 25's phrase contains standalone “and” and therefore remains historical evidence only under the current query-construction rule.
+- The 250 numbered points have an editorial classification record: 139 unique fixture-enumerated points plus 111 supplemental points. This is point-number coverage, not 250 complete fresh contextual audits or 250 doctrinal approvals.
+- The 15 partial candidate-coverage qualifications remain exactly as listed in sections G.1 and J.
+
+### L.2 Source-level corrections and holds
+
+| Point(s) | Current issue | Research disposition |
+|---:|---|---|
+| 173/174 | Point 173 includes Colossians 1:16–17, while point 174 repeats the Colossians 1:17 “all things consist” clause. | Proposed split: keep point 173 on Christ's creation in Colossians 1:16; keep point 174 on all things consisting by Christ in Colossians 1:17. Keep both outside the Holy Spirit action list. The controlling source is not edited by this draft. |
+| 193 | Invalid citation 1 Thessalonians 1:16. | Hold. 1 Thessalonians 1:6 is a possible intended reference, not an approved correction. Do not silently change it. |
+| 249 | Invalid citation “Phil. 18”. | Hold. Philemon 1:18 is a possible intended reference, but it does not establish the claimed Holy Spirit action. Do not silently change it. |
+| 75 | The destination export points to Ephesians 1:14 although the source cites 2 Corinthians 1:22 and 5:5. | Record as a destination-mapping error; the source claim still needs its own context assessment. |
+| 23, 26, 41, 70, 165 | Direct-page export captures only part of the cited-reference set. | Preserve as partial destination captures; do not count them as complete multi-reference verification. |
+| 10, 25, 51 | Manually verified possible anchors are absent from the 126-candidate inventory. | Preserve separate manual evidence; do not automatically add them to the 126 or frozen 120 inventory. Point 25 is not an active searchable anchor because of standalone “and”. |
+
+### L.3 Candidate inventory arithmetic — not final membership approval
+
+The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique replacement queries, giving 126 retained candidate phrases. Five cross-group semantic overlaps have a recommended consolidation to 121 distinct search intents:
+
+| Source point | Remove | Keep |
+|---:|---|---|
+| 29 | 'we cry abba father' | 'the Spirit of adoption, whereby we cry, Abba, Father' |
+| 84 | 'the inward man' | 'the inward man is renewed day by day' |
+| 188 | 'work of faith' | 'work of faith, and labour of love, and patience of hope' |
+| 209 | 'everlasting consolation and good hope' | 'everlasting consolation and good hope through grace' |
+| 243 | 'a pattern of good works' | 'in all things shewing thyself a pattern of good works' |
+
+The 126-row inventory remains the historical retained candidate set; 121 is a distinct-intent recommendation, not a user-approved production set. The accessible 136-candidate reconciliation workbook explicitly records **0 final-126 membership decisions**, so it cannot be used to reconstruct or edit the 126 rows. The exact row-level final-126 review/alignment files are not present in the accessible repository branch or Library results retrieved for this follow-up. Do not infer final membership from the 136-row workbook or from the 44-query batch.
+
+### L.4 Completion boundary
+
+This research pass has completed the available 44-query evidence reconciliation and the 250-point editorial coverage cross-check. It has not resolved the owner-held references (193 and 249), approved the 173/174 source correction, or finalized the row-level 126/121 candidate inventory. Those items remain explicitly open rather than being guessed or silently changed.
+
+No controlling source text, frozen 120-query inventory, final 126-candidate membership, production routing, extension code, package, or release artifact is modified by this draft. PR #1496 remains a draft research document and is not approved for merge.
