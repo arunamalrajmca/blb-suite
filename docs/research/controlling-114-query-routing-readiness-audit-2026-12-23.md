@@ -5,7 +5,7 @@
 
 ## 1. Executive result
 
-- Current controlling inventory: 114 entries; blob SHA `29b5059cef8763ab842341643530744f66386009`.
+- Current controlling inventory: 114 entries; blob SHA `293752a05c5fe7def7fd4ec9049beba3d95ec471`.
 - Approved 250-point source: blob SHA `6d6a184a12eb9d148f38a697e207a120ad06448f`.
 - Live BLB baseline evidence: 119/119 successful searches, raw results SHA `ec8b5593632990a2b65881b0a3b8acb0dac9c51c`.
 - Fresh revised-phrase evidence: 21/21 successful searches, raw results SHA `b66ef04be91f7eef2aebdd8ae5248a01b3b212a4`.
