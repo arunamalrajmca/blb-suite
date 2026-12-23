@@ -77,10 +77,13 @@ async function main() {
     console.error('[BROWSER-CLOSED] Temporary Chromium closed before validation finished.');
   });
   const allRows = input.phrases.map(item => {
+    const phrase = String(item.phrase || '').trim();
+    if (!phrase || phrase.includes('"') || phrase.includes('\\n')) {
+      throw new Error('Invalid exact KJV Criteria phrase for source point ' + item.sourcePoint + '.');
+    }
     const url = new URL('https://www.blueletterbible.org/search/search.cfm');
-    url.searchParams.set('Criteria', item.phrase);
-    url.searchParams.set('t', 'KJV');
-    return { ...item, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: 'Original: ' + item.originalPhrase + ' | Source point: ' + item.sourcePoint + ' | Reference: ' + item.reference + ' | Reason: ' + item.reason, url: url.toString() };
+    url.searchParams.set('Criteria', '"' + phrase + '"');
+    return { ...item, criteriaUrlVersion: 2, baseline: false, experimental: true, qualityStatus: 'proposed-kjv-replacement', sourceContext: 'Original: ' + item.originalPhrase + ' | Source point: ' + item.sourcePoint + ' | Reference: ' + item.reference + ' | Reason: ' + item.reason, url: url.toString() };
   });
   const metadata = { productionTerms: [], experimentalTerms: allRows.map(x => x.phrase), experimentalSet: new Set(allRows.map(x => x.phrase)), allRows };
   let results = Array.from({ length: allRows.length }, () => undefined);
@@ -91,7 +94,14 @@ async function main() {
         const byPhrase = new Map(old.summary.results.map(x => [x.phrase, x]));
         results = allRows.map(row => {
           const previous = byPhrase.get(row.phrase);
-          return previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' && !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0) ? previous : undefined;
+          // Reuse only evidence captured with this exact quoted URL format.
+          // Older unquoted results (including earlier HTTP-200 responses) must
+          // be rerun rather than silently promoted to exact-phrase validation.
+          return previous?.criteriaUrlVersion === row.criteriaUrlVersion &&
+            previous?.url === row.url &&
+            previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' &&
+            !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0)
+            ? previous : undefined;
         });
         console.log('[RESUME] Reusing ' + results.filter(Boolean).length + ' successful searches; retrying incomplete/failed phrases.');
       }
