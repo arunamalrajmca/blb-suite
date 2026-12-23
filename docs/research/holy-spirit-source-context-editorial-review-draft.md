@@ -781,3 +781,29 @@ Under the owner's standing advance approval for recommendations in this source-c
 - The corrected 120-query inventory remains unchanged.
 - No production code, routing behavior, package, or release artifact is changed.
 - PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
+
+
+## Y. Owner-approved Group 8 source-context dispositions — 2026-12-23
+
+Under the owner's standing advance approval for recommendations in this source-context reconciliation workflow, the following Group 8 dispositions are accepted and recorded. This is research-review approval only; it does not authorize edits to the controlling 250-point source.
+
+| Point | Approved wording or disposition | Context and qualification |
+|---:|---|---|
+| 50 | Remove from the numbered Holy Spirit action list and consolidate its Scripture-learning thought with point 51. Do not state that Romans 15:4 identifies the Holy Spirit as the agent who inspired the Scriptures. | Romans 15:4 says that the things written aforetime were written for our learning, through patience and comfort of the scriptures. The verse does not identify the Holy Spirit as the agent of inspiration. |
+| 51 | Retain as the separate, non-Spirit-agency statement: **“The things written aforetime were written for our learning, that we through patience and comfort of the scriptures might have hope” (Rom. 15:4).** | This is the direct teaching of Romans 15:4. It may be combined editorially with point 50's general Scripture-learning subject, but it is not an explicit Holy Spirit action. |
+| 52 | Retain with the grammatical distinction: **“Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost” (Rom. 15:13).** | Romans 15:13 names the God of hope as the one who fills believers with joy and peace; the power of the Holy Ghost is expressly connected with their abounding in hope. Do not rewrite this as an unqualified claim that the Spirit is the one who fills believers with joy and peace. |
+| 53 | Narrow to: **“Believers are sanctified by the Holy Ghost” (Rom. 15:16; 1 Cor. 6:11); compare **“through sanctification of the Spirit”** (2 Thess. 2:13).** | These passages explicitly connect sanctification with the Holy Ghost or Spirit. Remove the additional phrase “for God's good use,” which is an explanatory gloss rather than the direct wording of the cited clauses. |
+| 54 | Remove the claim that the Spirit persuades believers. If retained separately, state: **Paul beseeches the brethren, for the Lord Jesus Christ's sake and for the love of the Spirit, to strive together with him in their prayers to God** (Rom. 15:30). | Romans 15:30 records Paul's appeal and gives “the love of the Spirit” as part of the appeal's basis; it does not say that the Spirit persuades the believers. |
+
+### Y.1 Change-control boundary
+
+- Group 8 points 50–54 are accepted under the owner's standing advance approval for recommendations in this source-context reconciliation workflow.
+- Point 50 is removed as a separate Spirit-action claim and its Scripture-learning subject is consolidated with point 51.
+- Point 51 remains a statement about the purpose of Scripture, not an explicit Spirit action.
+- Point 52 preserves the distinct grammatical roles in Romans 15:13: God fills believers with joy and peace; they abound in hope through the power of the Holy Ghost.
+- Point 53 retains explicit Spirit-related sanctification while removing the unsupported “for God's good use” gloss.
+- Point 54 no longer attributes persuasion to the Spirit; Romans 15:30 is retained only as Paul's appeal grounded in the love of the Spirit.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
