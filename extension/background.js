@@ -71,7 +71,10 @@ function quoteBlbCriteriaClauses(value) {
   const parts = [];
   let start = 0;
   let inDoubleQuotes = false;
+  let escaped = false;
   for (let i = 0; i < source.length; i++) {
+    if (escaped) { escaped = false; continue; }
+    if (inDoubleQuotes && source[i] === '\\\\') { escaped = true; continue; }
     if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
     if (inDoubleQuotes) continue;
     const match = source.slice(i).match(/^(AND|OR|NOT)\b/i);
