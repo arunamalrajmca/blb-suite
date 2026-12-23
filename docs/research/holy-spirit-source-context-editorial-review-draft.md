@@ -409,14 +409,14 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 |---:|---|---|
 | 173/174 | Point 173 includes Colossians 1:16–17, while point 174 repeats the Colossians 1:17 “all things consist” clause. | Proposed split: keep point 173 on Christ's creation in Colossians 1:16; keep point 174 on all things consisting by Christ in Colossians 1:17. Keep both outside the Holy Spirit action list. The controlling source is not edited by this draft. |
 | 193 | Invalid citation 1 Thessalonians 1:16. | The checkpoint and KJV context support 1 Thessalonians 1:6 as the intended reference. | The owner-approved research proposal uses the narrowed wording in Section Q.1; the controlling source remains unchanged. |
-| 249 | Invalid citation “Phil. 18”. | Hold. Philemon 1:18 is a possible intended reference, but it does not establish the claimed Holy Spirit action. Do not silently change it. |
+| 249 | Invalid citation “Phil. 18”. | **Approved disposition:** remove point 249 from the numbered Holy Spirit actions. Philemon 1:18 is optional only as a separate illustration of Paul's offer to charge Onesimus's debt to his own account; it does not establish Spirit agency or the comparison to Christ. |
 | 75 | The destination export points to Ephesians 1:14 although the source cites 2 Corinthians 1:22 and 5:5. | Record as a destination-mapping error; the source claim still needs its own context assessment. |
 | 23, 26, 41, 70, 165 | Direct-page export captures only part of the cited-reference set. | Preserve as partial destination captures; do not count them as complete multi-reference verification. |
 | 10, 25, 51 | Manually verified possible anchors are absent from the 126-candidate inventory. | Preserve separate manual evidence; do not automatically add them to the 126 or frozen 120 inventory. Point 25 is not an active searchable anchor because of standalone “and”. |
 
 ### L.3 Candidate inventory arithmetic — not final membership approval
 
-The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique replacement queries, giving 126 historical retained candidate phrases. The earlier five-overlap recommendation to 121 distinct search intents is provisional and is superseded as a search-phrase recommendation for points 188 and 209: their combined “keep” phrases contain standalone “and” and must be represented by separate exact KJV Criteria searches. Three other proposed semantic overlaps remain; 123 is therefore only provisional distinct-intent arithmetic, not approved inventory membership:
+The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique replacement queries, giving 126 historical retained candidate phrases. The earlier 121- and 123-intent calculations are historical, superseded arithmetic. The corrected 120-query inventory is the owner-approved research baseline. The three later live-validated phrases for points 188 and 209 remain deferred and are excluded from that baseline; they are not an alternate approved count:
 
 | Source point | Reconciliation |
 |---:|---|
@@ -426,7 +426,7 @@ The recorded candidate reconciliation reports 70 KEEP candidates plus 56 unique 
 | 209 | The earlier combined replacement phrase is not a valid quoted Criteria query because it contains standalone “and”. Use two separate exact KJV anchors: `everlasting consolation`; `good hope through grace`. |
 | 243 | Consolidate `a pattern of good works` into `in all things shewing thyself a pattern of good works`. |
 
-The 126-row inventory remains a historical pre-correction candidate count. The earlier 121 figure is superseded as a search-phrase recommendation for points 188 and 209; 123 is only provisional arithmetic if the three additional live-validated phrases are later accepted. The corrected 120-query inventory is approved as the research baseline, not as production membership or a production specification. The Library's 136-candidate reconciliation workbook contains 136 candidate-register rows, three batch-review tabs with 20 rows each (60 review rows), and a Summary tab that explicitly records **0 final-126 membership decisions**. Its final-membership fields remain undecided and its production status is no-production-change. It cannot establish final-126 membership. A subsequent repository-branch recovery located the earlier review artifacts on `diagnostics/live-blb-criteria-comparison-results`; see section N below. Do not infer final-126 membership from the workbook, historical 126-row table, or 44-query batch.
+The 126-row inventory remains a historical pre-correction candidate count. The earlier 121/123 figures are superseded and must not be presented as current candidate or inventory counts. The corrected 120-query inventory is the owner-approved research baseline, not production membership or a production specification. The three additional live-validated phrases remain deferred and excluded. The Library's 136-candidate reconciliation workbook contains 136 candidate-register rows, three batch-review tabs with 20 rows each (60 review rows), and a Summary tab that explicitly records **0 final-126 membership decisions**. Its final-membership fields remain undecided and its production status is no-production-change. It cannot establish final-126 membership. A subsequent repository-branch recovery located the earlier review artifacts on `diagnostics/live-blb-criteria-comparison-results`; see section N below. Do not infer final-126 membership from the workbook, historical 126-row table, or 44-query batch.
 
 ### L.4 Completion boundary
 
@@ -485,7 +485,7 @@ A follow-up search of repository branches recovered the earlier review documents
 
 The historical 126-candidate review and alignment documents preserve the original 126-row table, but their correction notice explicitly supersedes the old 121-intent recommendation. The later corrected inventory records **120 distinct query intents**: 67 KEEP-lineage rows plus 53 refined-replacement rows, after applying the no-standalone-`and` rule and removing three semantic duplicate rows (points 29, 84, and 243). It contains 120 numbered query rows mapped to 115 distinct source-point IDs. A direct check of the 120 query strings found no standalone `and`.
 
-This is the best recovered row-level corrected candidate inventory. Its own status is diagnostic research only; it does not prove owner approval or authorize production implementation. The 136-candidate workbook remains unsuitable for deciding final membership because it records zero such decisions. **Important status interpretation:** row labels such as `SUPPORTED`, `GOOD ANCHOR`, and `1 verse` describe the phrase's textual match/retrieval against its cited KJV passage. They do not mean the passage independently proves the source's broader claim that the Holy Spirit is the agent. The separate source-context audit explicitly records cases where the verse supports the instruction or phrase but does not name the Spirit as its cause. Retain those qualifications when evaluating membership or wording.
+This is the best recovered row-level corrected candidate inventory and is the owner-approved research baseline. That approval is limited to research reconciliation; it does not authorize production implementation or make the inventory a production specification. The 136-candidate workbook remains unsuitable for deciding final membership because it records zero such decisions. **Important status interpretation:** row labels such as `SUPPORTED`, `GOOD ANCHOR`, and `1 verse` describe the phrase's textual match/retrieval against its cited KJV passage. They do not mean the passage independently proves the source's broader claim that the Holy Spirit is the agent. The separate source-context audit explicitly records cases where the verse supports the instruction or phrase but does not name the Spirit as its cause. Retain those qualifications when evaluating membership or wording.
 
 ### N.2 Check against the controlling 250-point source
 
@@ -500,18 +500,18 @@ All recovered mappings use existing numbered source points; no missing source-po
 
 ### N.3 Reconcile the five new live anchors for points 188 and 209
 
-The corrected 120-query inventory already contains `work of faith` for point 188 and `good hope through grace` for point 209. The separate five-phrase live BLB follow-up adds three distinct phrases not currently present in that inventory:
+The corrected 120-query inventory already contains `work of faith` for point 188 and `good hope through grace` for point 209. The separate five-phrase live BLB follow-up validates three additional phrases not present in the inventory:
 
 - `labour of love` — 1 Thessalonians 1:3 and Hebrews 6:10.
 - `patience of hope in our Lord Jesus Christ` — 1 Thessalonians 1:3.
 - `everlasting consolation` — 2 Thessalonians 2:16.
 
-The other two validated phrases, `work of faith` and `good hope through grace`, are already represented. Therefore, **120 + 3 = 123** is a transparent provisional candidate count if those three diagnostic anchors are later accepted. It is not a final membership decision. The five searches establish phrase retrieval only; they do not establish doctrinal approval or source-list inclusion.
+The other two validated phrases, `work of faith` and `good hope through grace`, are already represented. **The three additional phrases are deferred and excluded from the approved 120-query research baseline.** Do not add them or describe 123 as an approved or current inventory count. The five searches establish phrase retrieval only; they do not establish doctrinal approval or source-list inclusion.
 
 ### N.4 Current inventory boundary
 
-- **120** — recovered corrected row-level research inventory.
-- **123** — provisional count if the three additional live-validated phrases above are accepted.
+- **120** — owner-approved corrected row-level research baseline (120 query rows / 115 source-point IDs); not a production specification.
+- **Three deferred phrases** — live-validated diagnostic anchors excluded from the approved 120-row baseline.
 - **126** — historical pre-correction candidate count; its row table is preserved, but it is not the current corrected query inventory.
 - **136** — experimental candidate workbook; 60 rows have batch-review notes, but its Summary explicitly records zero final-126 membership decisions.
 
