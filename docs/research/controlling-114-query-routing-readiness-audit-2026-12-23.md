@@ -196,7 +196,7 @@ The earlier 119-query run had five multi-verse searches. The `created all things
 
 ## 6. Reference metadata exception
 
-Entry #64 / source point 14 uses `raised up Christ from the dead` and lists `Rom 8:11; Rom 6:4` in the inventory. The exact phrase result is Romans 8:11 only. This is not a multiple-result query; it is a metadata/context distinction. The recommendation is CRITERIA until the intended role of Romans 6:4 is clarified or the reference field is narrowed.
+Entry #64 / source point 14 uses `raised up Christ from the dead` and lists `Rom 8:11; Rom 6:4` in the inventory. The exact phrase result is Romans 8:11 only. The approved source point also cites Colossians 2:12, which is not listed in this inventory reference field. This is not a multiple-result query; it is a source-to-inventory reference-coverage discrepancy. Keep CRITERIA until the owner decides whether the inventory should list all source references or only the verse directly matched by this phrase.
 
 ## 7. Stale 119-entry references
 
