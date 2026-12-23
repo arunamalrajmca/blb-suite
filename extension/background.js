@@ -892,7 +892,8 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   // direct navigation is safe only when every matching term points to the
   // same single KJV verse.
   const normalizedSource = quoteBlbCriteriaClauses(source);
-  if (!normalizedSource || /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
+  if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+      /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
   const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)].map(match => match[1].trim()).filter(Boolean);
   const terms = (quotedTerms.length ? quotedTerms : [source])
     .map(normalizeOmniboxSearchPhrase).filter(Boolean);
