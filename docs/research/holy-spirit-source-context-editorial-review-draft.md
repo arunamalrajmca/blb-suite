@@ -322,7 +322,8 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 - Searches attempted/completed: **44/44**; successful: **44**; failed: **0**.
 - Distinct source points: **19** (14, 16, 43, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 175, 185, 187, 190, 229, 239).
 - Canonical quoted KJV Criteria URLs: **44/44** (URL version 3; `Criteria=%22…%22&t=KJV#s=s_primary_0_1`).
-- Expected destination references present: **44/44**.
+- Expected destination references present in BLB results: **44/44**.
+- Expected references are also cited by the corresponding numbered source points: **44/44** (citation ranges and shorthand verse references expanded during comparison).
 - Candidate phrases found in the corresponding captured KJV verse text: **44/44** (checked in the verse-body segment, not merely in the query title or verse-link label).
 - Searches with HTTP 200, verse result(s), no page errors, and no navigation error: **44/44**.
 - Combined phrase/reference/URL/status failures: **0**.
@@ -383,6 +384,7 @@ This is a separate, later shell-only live validation batch for the 19 numbered s
 
 - This batch establishes that the exact quoted KJV phrase searches retrieve the recorded destination verse(s), and that each phrase occurs in the corresponding captured KJV verse text. It does not establish that the numbered source statement is doctrinally correct, that the Spirit is the grammatical agent, or that the query covers every clause or cross-reference in the source point.
 - The one two-verse result is intentionally multi-destination; do not collapse it to one verse or treat it as a mismatch.
+- These 44 diagnostic phrases are **not automatically members of the frozen 120-query inventory or the separate 126-candidate inventory**. Live retrieval validates phrase-to-reference matching; inventory membership and distinct-intent consolidation remain separate decisions. Do not add, replace, or remove inventory rows on the strength of this batch alone.
 - This batch does not modify the controlling 250-point source, the frozen 120-query inventory, extension code, production routing, packages, or release artifacts.
 - The JSON/CSV are diagnostic artifacts on branch `tools/local-live-blb-criteria-comparison`; the source evidence is recorded here as a research summary. The raw artifacts remain the detailed record.
 
