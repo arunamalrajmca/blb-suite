@@ -642,3 +642,25 @@ After the owner noted that “walk in newness of life” is explicitly present i
 > Believers are buried with Christ by baptism into death, that like as Christ was raised up from the dead by the glory of the Father, even so we also should walk in newness of life (Rom. 6:4).
 
 This is a research-review wording amendment only. It does not change the approved conclusion that Romans 6:4 does not identify the Holy Spirit as the agent of the burial or the walk. The controlling 250-point source, corrected 120-query inventory, and production code remain untouched.
+
+
+## S. Owner-approved Group 2 source-correction proposals — 2026-12-23
+
+The owner approved all five proposed corrections in Group 2. This approval authorizes recording the decisions in this research review only. It does **not** authorize editing the controlling 250-point source, the corrected 120-query inventory, or production code.
+
+| Point | Approved proposed wording | Editorial basis |
+|---:|---|---|
+| 64 | There is one God, the Father, of whom are all things, and one Lord Jesus Christ, by whom are all things (1 Cor. 8:6). | The verse names the Father and the Lord Jesus Christ in this relationship; it does not state that all things are through the Spirit. |
+| 98 | God ministers the Spirit to believers and works miracles among them (Gal. 3:5). | Galatians 3:5 says that “He” ministers the Spirit to believers and works miracles among them. The Spirit is the object ministered, not the grammatical subject; “God” identifies the minister in the passage's context. |
+| 103 | Paul contrasts the one born after the flesh with the one born after the Spirit in the Hagar and Sarah allegory (Gal. 4:29). | The verse belongs to Paul's allegorical contrast and does not, by itself, establish a claim that the Spirit regenerates believers. |
+| 118 | We are God's workmanship, created in Christ Jesus unto good works (Eph. 2:10). | The verse identifies believers as God's workmanship, created in Christ Jesus; it does not identify the Holy Spirit as the agent. |
+| 123 | Paul's ministry was to make all men see the fellowship of the mystery, which from the beginning of the world hath been hid in God (Eph. 3:9). | Ephesians 3:9 concerns the fellowship of the mystery. The Spirit's role in revelation is stated in Ephesians 3:5 and should not be imported into verse 9. |
+
+### S.1 Change-control boundary
+
+- Group 2 points 64, 98, 103, 118, and 123 are approved as proposed wording for the research review.
+- These decisions remove unsupported Holy Spirit agency claims where the cited verses do not identify the Spirit as agent; they do not deny other biblical teaching about the Spirit.
+- The controlling file `docs/research/revised-holy-spirit-250-point-source.md` remains unchanged.
+- The corrected 120-query inventory remains unchanged.
+- No production code, routing behavior, package, or release artifact is changed.
+- PR #1496 remains draft and unmerged. A separate explicit approval is required before any merge or release.
