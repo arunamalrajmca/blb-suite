@@ -1937,7 +1937,7 @@ test('Show on BLB searches the complete numbered book when only its suffix is se
           url.searchParams.get('Criteria') === '"' + book.name + '"';
       } catch (_) { return false; }
     });
-    expect(new URL(opened.pendingUrl || opened.url).searchParams.get('Criteria')).toBe(book.name);
+    expect(new URL(opened.pendingUrl || opened.url).searchParams.get('Criteria')).toBe('"' + book.name + '"');
     await removeTabById(extensionWorker, opened.id);
     await page.waitForTimeout(150);
   }
