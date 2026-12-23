@@ -1,23 +1,14 @@
 {
-  "description": "Live validation input derived without modification from the corrected 120-query inventory. Use quoted KJV Criteria searches against the official Blue Letter Bible.",
-  "expectedCount": 119,
+  "description": "Live BLB validation input for the owner-approved controlling 114-entry KJV phrase inventory. The 21 editorially revised phrases have passed fresh live BLB exact KJV phrase validation; the other retained phrases preserve their earlier baseline validation evidence. This input does not authorize production routing, PR merge, or release.",
+  "expectedCount": 114,
   "inventoryPath": "final-126-corrected-120-query-inventory.md",
-  "inventoryBlobSha": "d789c52e8b6a513d2a398ee67046ae5042244b77",
+  "inventoryBlobSha": "29b5059cef8763ab842341643530744f66386009",
   "sourcePath": "docs/research/revised-holy-spirit-250-point-source.md",
   "sourceBranch": "research/apply-approved-group-w-source-dispositions",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
   "phrases": [
     {
       "index": 1,
-      "lineage": "Original KEEP 1",
-      "sourcePoint": 3,
-      "originalPhrase": "",
-      "phrase": "created all things",
-      "reference": "—",
-      "reason": "PARTIAL"
-    },
-    {
-      "index": 2,
       "lineage": "Original KEEP 2",
       "sourcePoint": 3,
       "originalPhrase": "",
@@ -26,7 +17,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 3,
+      "index": 2,
       "lineage": "Original KEEP 7",
       "sourcePoint": 15,
       "originalPhrase": "",
@@ -35,16 +26,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 4,
+      "index": 3,
       "lineage": "Original KEEP 8",
       "sourcePoint": 16,
-      "originalPhrase": "",
-      "phrase": "our old man",
+      "originalPhrase": "our old man",
+      "phrase": "our old man is crucified with him",
       "reference": "Rom 6:6",
-      "reason": "QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 5,
+      "index": 4,
       "lineage": "Original KEEP 9",
       "sourcePoint": 18,
       "originalPhrase": "",
@@ -53,7 +45,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 6,
+      "index": 5,
       "lineage": "Original KEEP 17",
       "sourcePoint": 31,
       "originalPhrase": "",
@@ -62,7 +54,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 7,
+      "index": 6,
       "lineage": "Original KEEP 25",
       "sourcePoint": 49,
       "originalPhrase": "",
@@ -71,7 +63,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 8,
+      "index": 7,
       "lineage": "Original KEEP 26",
       "sourcePoint": 49,
       "originalPhrase": "",
@@ -80,7 +72,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 9,
+      "index": 8,
       "lineage": "Original KEEP 27",
       "sourcePoint": 52,
       "originalPhrase": "joy and peace",
@@ -89,7 +81,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 10,
+      "index": 9,
       "lineage": "Original KEEP 28",
       "sourcePoint": 58,
       "originalPhrase": "",
@@ -98,7 +90,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 11,
+      "index": 10,
       "lineage": "Original KEEP 30",
       "sourcePoint": 63,
       "originalPhrase": "",
@@ -107,7 +99,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 12,
+      "index": 11,
       "lineage": "Original KEEP 32",
       "sourcePoint": 68,
       "originalPhrase": "",
@@ -116,7 +108,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 13,
+      "index": 12,
       "lineage": "Original KEEP 33",
       "sourcePoint": 69,
       "originalPhrase": "",
@@ -125,34 +117,37 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 14,
+      "index": 13,
       "lineage": "Original KEEP 34",
       "sourcePoint": 70,
-      "originalPhrase": "",
-      "phrase": "the god of all comfort",
-      "reference": "2Co 1:3, 2Co 1:4",
-      "reason": "PARTIAL"
+      "originalPhrase": "the god of all comfort",
+      "phrase": "comforteth us in all our tribulation",
+      "reference": "2Co 1:4",
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
+    },
+    {
+      "index": 14,
+      "lineage": "Original KEEP 35",
+      "sourcePoint": 71,
+      "originalPhrase": "promises of god",
+      "phrase": "all the promises of God in him",
+      "reference": "2Co 1:20",
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
       "index": 15,
-      "lineage": "Original KEEP 35",
-      "sourcePoint": 71,
-      "originalPhrase": "",
-      "phrase": "promises of god",
-      "reference": "2Co 1:20",
-      "reason": "PARTIAL"
+      "lineage": "Original KEEP 37",
+      "sourcePoint": 77,
+      "originalPhrase": "triumph in christ",
+      "phrase": "causeth us to triumph in Christ",
+      "reference": "2Co 2:14",
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
       "index": 16,
-      "lineage": "Original KEEP 37",
-      "sourcePoint": 77,
-      "originalPhrase": "",
-      "phrase": "triumph in christ",
-      "reference": "2Co 2:14",
-      "reason": "PARTIAL"
-    },
-    {
-      "index": 17,
       "lineage": "Original KEEP 38",
       "sourcePoint": 82,
       "originalPhrase": "",
@@ -161,7 +156,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 18,
+      "index": 17,
       "lineage": "Original KEEP 42",
       "sourcePoint": 90,
       "originalPhrase": "",
@@ -170,25 +165,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 19,
-      "lineage": "Original KEEP 45",
-      "sourcePoint": 92,
-      "originalPhrase": "",
-      "phrase": "always having all sufficiency in all things",
-      "reference": "2Co 9:8",
-      "reason": "PARTIAL"
-    },
-    {
-      "index": 20,
-      "lineage": "Original KEEP 46",
-      "sourcePoint": 92,
-      "originalPhrase": "",
-      "phrase": "may abound to every good work",
-      "reference": "2Co 9:8",
-      "reason": "PARTIAL"
-    },
-    {
-      "index": 21,
+      "index": 18,
       "lineage": "Original KEEP 47",
       "sourcePoint": 101,
       "originalPhrase": "",
@@ -197,7 +174,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 22,
+      "index": 19,
       "lineage": "Original KEEP 48",
       "sourcePoint": 102,
       "originalPhrase": "",
@@ -206,7 +183,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 23,
+      "index": 20,
       "lineage": "Original KEEP 49",
       "sourcePoint": 104,
       "originalPhrase": "",
@@ -215,7 +192,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 24,
+      "index": 21,
       "lineage": "Original KEEP 52",
       "sourcePoint": 112,
       "originalPhrase": "wisdom and revelation",
@@ -224,16 +201,17 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 25,
+      "index": 22,
       "lineage": "Original KEEP 54",
       "sourcePoint": 117,
-      "originalPhrase": "",
-      "phrase": "made us sit together in heavenly places in christ",
+      "originalPhrase": "made us sit together in heavenly places in christ",
+      "phrase": "made us sit together in heavenly places in Christ Jesus",
       "reference": "Eph 2:6",
-      "reason": "QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 26,
+      "index": 23,
       "lineage": "Original KEEP 57",
       "sourcePoint": 120,
       "originalPhrase": "",
@@ -242,7 +220,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 27,
+      "index": 24,
       "lineage": "Original KEEP 58",
       "sourcePoint": 121,
       "originalPhrase": "",
@@ -251,7 +229,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 28,
+      "index": 25,
       "lineage": "Original KEEP 63",
       "sourcePoint": 128,
       "originalPhrase": "rooted and grounded",
@@ -260,7 +238,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 29,
+      "index": 26,
       "lineage": "Original KEEP 67",
       "sourcePoint": 131,
       "originalPhrase": "",
@@ -269,16 +247,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 30,
+      "index": 27,
       "lineage": "Original KEEP 69",
       "sourcePoint": 135,
-      "originalPhrase": "",
-      "phrase": "itself in love",
+      "originalPhrase": "itself in love",
+      "phrase": "unto the edifying of itself in love",
       "reference": "Eph 4:16",
-      "reason": "QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 31,
+      "index": 28,
       "lineage": "Original KEEP 72",
       "sourcePoint": 139,
       "originalPhrase": "",
@@ -287,25 +266,27 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 32,
+      "index": 29,
       "lineage": "Original KEEP 76",
       "sourcePoint": 148,
-      "originalPhrase": "",
-      "phrase": "until the day of jesus christ",
+      "originalPhrase": "until the day of jesus christ",
+      "phrase": "he which hath begun a good work in you",
       "reference": "Phl 1:6",
-      "reason": "PARTIAL"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 33,
+      "index": 30,
       "lineage": "Original KEEP 77",
       "sourcePoint": 149,
-      "originalPhrase": "",
-      "phrase": "abound yet more",
+      "originalPhrase": "abound yet more",
+      "phrase": "that your love may abound yet more",
       "reference": "Phl 1:9",
-      "reason": "PARTIAL"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 34,
+      "index": 31,
       "lineage": "Original KEEP 78",
       "sourcePoint": 150,
       "originalPhrase": "",
@@ -314,7 +295,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 35,
+      "index": 32,
       "lineage": "Original KEEP 79",
       "sourcePoint": 151,
       "originalPhrase": "be sincere and without offence",
@@ -323,7 +304,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 36,
+      "index": 33,
       "lineage": "Original KEEP 82",
       "sourcePoint": 157,
       "originalPhrase": "blameless and harmless",
@@ -332,7 +313,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 37,
+      "index": 34,
       "lineage": "Original KEEP 85",
       "sourcePoint": 161,
       "originalPhrase": "",
@@ -341,7 +322,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 38,
+      "index": 35,
       "lineage": "Original KEEP 89",
       "sourcePoint": 168,
       "originalPhrase": "",
@@ -350,7 +331,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 39,
+      "index": 36,
       "lineage": "Original KEEP 90",
       "sourcePoint": 169,
       "originalPhrase": "",
@@ -359,7 +340,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 40,
+      "index": 37,
       "lineage": "Original KEEP 91",
       "sourcePoint": 170,
       "originalPhrase": "",
@@ -368,7 +349,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 41,
+      "index": 38,
       "lineage": "Original KEEP 92",
       "sourcePoint": 171,
       "originalPhrase": "",
@@ -377,7 +358,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 42,
+      "index": 39,
       "lineage": "Original KEEP 93",
       "sourcePoint": 172,
       "originalPhrase": "",
@@ -386,7 +367,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 43,
+      "index": 40,
       "lineage": "Original KEEP 95",
       "sourcePoint": 175,
       "originalPhrase": "holy and unblameable",
@@ -395,7 +376,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 44,
+      "index": 41,
       "lineage": "Original KEEP 100",
       "sourcePoint": 186,
       "originalPhrase": "",
@@ -404,16 +385,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 45,
+      "index": 42,
       "lineage": "Original KEEP 103",
       "sourcePoint": 188,
-      "originalPhrase": "",
-      "phrase": "work of faith",
+      "originalPhrase": "work of faith",
+      "phrase": "your work of faith",
       "reference": "1Th 1:3",
-      "reason": "SUPPORTED"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 46,
+      "index": 43,
       "lineage": "Original KEEP 107",
       "sourcePoint": 197,
       "originalPhrase": "good word and work",
@@ -422,16 +404,17 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 47,
+      "index": 44,
       "lineage": "Original KEEP 108",
       "sourcePoint": 198,
-      "originalPhrase": "",
-      "phrase": "stand fast in the lord",
+      "originalPhrase": "stand fast in the lord",
+      "phrase": "if ye stand fast in the Lord",
       "reference": "1Th 3:8",
-      "reason": "SUPPORTED"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 48,
+      "index": 45,
       "lineage": "Original KEEP 109",
       "sourcePoint": 203,
       "originalPhrase": "",
@@ -440,7 +423,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 49,
+      "index": 46,
       "lineage": "Original KEEP 110",
       "sourcePoint": 204,
       "originalPhrase": "",
@@ -449,16 +432,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 50,
+      "index": 47,
       "lineage": "Original KEEP 111",
       "sourcePoint": 207,
-      "originalPhrase": "",
-      "phrase": "the mystery of iniquity",
+      "originalPhrase": "the mystery of iniquity",
+      "phrase": "he who now letteth will let",
       "reference": "2Th 2:7",
-      "reason": "QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 51,
+      "index": 48,
       "lineage": "Original KEEP 112",
       "sourcePoint": 208,
       "originalPhrase": "",
@@ -467,7 +451,7 @@
       "reason": "PARTIAL"
     },
     {
-      "index": 52,
+      "index": 49,
       "lineage": "Original KEEP 113",
       "sourcePoint": 209,
       "originalPhrase": "everlasting consolation and good hope",
@@ -476,16 +460,17 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 53,
+      "index": 50,
       "lineage": "Original KEEP 115",
       "sourcePoint": 210,
-      "originalPhrase": "",
-      "phrase": "hearts into the love of god",
+      "originalPhrase": "hearts into the love of god",
+      "phrase": "direct your hearts into the love of God",
       "reference": "2Th 3:5",
-      "reason": "PARTIAL"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 54,
+      "index": 51,
       "lineage": "Original KEEP 116",
       "sourcePoint": 211,
       "originalPhrase": "",
@@ -494,7 +479,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 55,
+      "index": 52,
       "lineage": "Original KEEP 117",
       "sourcePoint": 221,
       "originalPhrase": "",
@@ -503,16 +488,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 56,
+      "index": 53,
       "lineage": "Original KEEP 118",
       "sourcePoint": 227,
-      "originalPhrase": "",
-      "phrase": "follow after righteousness",
+      "originalPhrase": "follow after righteousness",
+      "phrase": "follow after righteousness, godliness",
       "reference": "1Ti 6:11",
-      "reason": "SUPPORTED"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 57,
+      "index": 54,
       "lineage": "Original KEEP 119",
       "sourcePoint": 228,
       "originalPhrase": "",
@@ -521,7 +507,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 58,
+      "index": 55,
       "lineage": "Original KEEP 121",
       "sourcePoint": 230,
       "originalPhrase": "",
@@ -530,7 +516,7 @@
       "reason": "QUALIFY"
     },
     {
-      "index": 59,
+      "index": 56,
       "lineage": "Original KEEP 123",
       "sourcePoint": 232,
       "originalPhrase": "",
@@ -539,7 +525,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 60,
+      "index": 57,
       "lineage": "Original KEEP 124",
       "sourcePoint": 233,
       "originalPhrase": "",
@@ -548,16 +534,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 61,
+      "index": 58,
       "lineage": "Original KEEP 125",
       "sourcePoint": 237,
-      "originalPhrase": "",
-      "phrase": "foundation of god",
+      "originalPhrase": "foundation of god",
+      "phrase": "the foundation of God standeth sure",
       "reference": "2Ti 2:19",
-      "reason": "PARTIAL"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 62,
+      "index": 59,
       "lineage": "Original KEEP 126",
       "sourcePoint": 238,
       "originalPhrase": "",
@@ -566,7 +553,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 63,
+      "index": 60,
       "lineage": "Original KEEP 127",
       "sourcePoint": 238,
       "originalPhrase": "",
@@ -575,16 +562,17 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 64,
+      "index": 61,
       "lineage": "Original KEEP 129",
       "sourcePoint": 242,
-      "originalPhrase": "",
-      "phrase": "the aged men",
+      "originalPhrase": "the aged men",
+      "phrase": "that the aged men be sober, grave, temperate",
       "reference": "Tit 2:2",
-      "reason": "PARTIAL"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 65,
+      "index": 62,
       "lineage": "Original KEEP 133",
       "sourcePoint": 246,
       "originalPhrase": "",
@@ -593,16 +581,7 @@
       "reason": "SUPPORTED"
     },
     {
-      "index": 66,
-      "lineage": "Original KEEP 136",
-      "sourcePoint": 250,
-      "originalPhrase": "discerner of the thoughts and intents of the heart",
-      "phrase": "discerner of the thoughts",
-      "reference": "Heb 4:12",
-      "reason": "REPLACED — contextual no-and anchor"
-    },
-    {
-      "index": 67,
+      "index": 63,
       "lineage": "Refined replacement 4",
       "sourcePoint": 8,
       "originalPhrase": "",
@@ -611,7 +590,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 68,
+      "index": 64,
       "lineage": "Refined replacement 6",
       "sourcePoint": 14,
       "originalPhrase": "",
@@ -620,7 +599,7 @@
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
-      "index": 69,
+      "index": 65,
       "lineage": "Refined replacement 10",
       "sourcePoint": 20,
       "originalPhrase": "",
@@ -629,7 +608,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 70,
+      "index": 66,
       "lineage": "Refined replacement 11",
       "sourcePoint": 21,
       "originalPhrase": "",
@@ -638,16 +617,17 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 71,
+      "index": 67,
       "lineage": "Refined replacement 12",
       "sourcePoint": 22,
-      "originalPhrase": "",
-      "phrase": "they that are after the Spirit",
+      "originalPhrase": "they that are after the Spirit",
+      "phrase": "they that are after the Spirit the things of the Spirit",
       "reference": "Rom 8:5",
-      "reason": "PARTIAL / QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 72,
+      "index": 68,
       "lineage": "Refined replacement 13",
       "sourcePoint": 28,
       "originalPhrase": "",
@@ -656,7 +636,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 73,
+      "index": 69,
       "lineage": "Refined replacement 14",
       "sourcePoint": 29,
       "originalPhrase": "",
@@ -665,7 +645,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 74,
+      "index": 70,
       "lineage": "Refined replacement 16",
       "sourcePoint": 30,
       "originalPhrase": "",
@@ -674,7 +654,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 75,
+      "index": 71,
       "lineage": "Refined replacement 18",
       "sourcePoint": 32,
       "originalPhrase": "",
@@ -683,16 +663,17 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 76,
+      "index": 72,
       "lineage": "Refined replacement 20",
       "sourcePoint": 35,
-      "originalPhrase": "",
-      "phrase": "them he also glorified",
+      "originalPhrase": "them he also glorified",
+      "phrase": "whom he justified, them he also glorified",
       "reference": "Rom 8:30",
-      "reason": "PARTIAL / QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 77,
+      "index": 73,
       "lineage": "Refined replacement 21",
       "sourcePoint": 39,
       "originalPhrase": "",
@@ -701,7 +682,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 78,
+      "index": 74,
       "lineage": "Refined replacement 24",
       "sourcePoint": 44,
       "originalPhrase": "",
@@ -710,7 +691,7 @@
       "reason": "CONSOLIDATE DUPLICATE"
     },
     {
-      "index": 79,
+      "index": 75,
       "lineage": "Refined replacement 29",
       "sourcePoint": 62,
       "originalPhrase": "",
@@ -719,7 +700,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 80,
+      "index": 76,
       "lineage": "Refined replacement 31",
       "sourcePoint": 66,
       "originalPhrase": "",
@@ -728,7 +709,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 81,
+      "index": 77,
       "lineage": "Refined replacement 36",
       "sourcePoint": 73,
       "originalPhrase": "",
@@ -737,7 +718,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 82,
+      "index": 78,
       "lineage": "Refined replacement 39",
       "sourcePoint": 84,
       "originalPhrase": "",
@@ -746,7 +727,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 83,
+      "index": 79,
       "lineage": "Refined replacement 43",
       "sourcePoint": 90,
       "originalPhrase": "",
@@ -755,7 +736,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 84,
+      "index": 80,
       "lineage": "Refined replacement 44",
       "sourcePoint": 92,
       "originalPhrase": "",
@@ -764,25 +745,27 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 85,
+      "index": 81,
       "lineage": "Refined replacement 50",
       "sourcePoint": 110,
-      "originalPhrase": "",
-      "phrase": "blessed us with all spiritual blessings in heavenly places in Christ",
+      "originalPhrase": "blessed us with all spiritual blessings in heavenly places in Christ",
+      "phrase": "who hath blessed us with all spiritual blessings in heavenly places in Christ",
       "reference": "Eph 1:3",
-      "reason": "PARTIAL / QUALIFY"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 86,
+      "index": 82,
       "lineage": "Refined replacement 51",
-      "sourcePoint": 110,
+      "sourcePoint": 111,
       "originalPhrase": "",
       "phrase": "sealed with that holy Spirit of promise",
       "reference": "Eph 1:13",
-      "reason": "CROSS-REFERENCE ONLY"
+      "reason": "EDITORIAL REMAP — Ephesians 1:13 sealing statement",
+      "editorialDisposition": "REMAP"
     },
     {
-      "index": 87,
+      "index": 83,
       "lineage": "Refined replacement 53",
       "sourcePoint": 116,
       "originalPhrase": "",
@@ -791,7 +774,7 @@
       "reason": "GOOD ANCHOR — CONTEXT REQUIRED"
     },
     {
-      "index": 88,
+      "index": 84,
       "lineage": "Refined replacement 59",
       "sourcePoint": 124,
       "originalPhrase": "",
@@ -800,7 +783,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 89,
+      "index": 85,
       "lineage": "Refined replacement 60",
       "sourcePoint": 125,
       "originalPhrase": "boldness and access with confidence",
@@ -809,25 +792,17 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 90,
-      "lineage": "Refined replacement 61",
-      "sourcePoint": 127,
-      "originalPhrase": "",
-      "phrase": "that Christ may dwell in your hearts by faith",
-      "reference": "Eph 3:17",
-      "reason": "PARTIAL / QUALIFY"
-    },
-    {
-      "index": 91,
+      "index": 86,
       "lineage": "Refined replacement 65",
       "sourcePoint": 129,
-      "originalPhrase": "",
-      "phrase": "to know the love of Christ, which passeth knowledge",
-      "reference": "Eph 3:19",
-      "reason": "CONSOLIDATE DUPLICATE PASSAGE"
+      "originalPhrase": "to know the love of Christ, which passeth knowledge",
+      "phrase": "may be able to comprehend with all saints",
+      "reference": "Eph 3:18",
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 92,
+      "index": 87,
       "lineage": "Refined replacement 66",
       "sourcePoint": 130,
       "originalPhrase": "",
@@ -836,7 +811,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 93,
+      "index": 88,
       "lineage": "Refined replacement 68",
       "sourcePoint": 133,
       "originalPhrase": "he gave some, apostles; and some, prophets",
@@ -845,7 +820,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 94,
+      "index": 89,
       "lineage": "Refined replacement 71",
       "sourcePoint": 136,
       "originalPhrase": "",
@@ -854,7 +829,7 @@
       "reason": "CONSOLIDATE DUPLICATE"
     },
     {
-      "index": 95,
+      "index": 90,
       "lineage": "Refined replacement 73",
       "sourcePoint": 141,
       "originalPhrase": "",
@@ -863,7 +838,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 96,
+      "index": 91,
       "lineage": "Refined replacement 74",
       "sourcePoint": 144,
       "originalPhrase": "be strong in the Lord, and in the power of his might",
@@ -872,7 +847,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 97,
+      "index": 92,
       "lineage": "Refined replacement 75",
       "sourcePoint": 145,
       "originalPhrase": "",
@@ -881,7 +856,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 98,
+      "index": 93,
       "lineage": "Refined replacement 80",
       "sourcePoint": 153,
       "originalPhrase": "",
@@ -890,7 +865,7 @@
       "reason": "GOOD ANCHOR — CORRECT REFERENCE"
     },
     {
-      "index": 99,
+      "index": 94,
       "lineage": "Refined replacement 81",
       "sourcePoint": 156,
       "originalPhrase": "",
@@ -899,7 +874,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 100,
+      "index": 95,
       "lineage": "Refined replacement 83",
       "sourcePoint": 158,
       "originalPhrase": "",
@@ -908,7 +883,7 @@
       "reason": "GOOD ANCHOR — CONTEXT REQUIRED"
     },
     {
-      "index": 101,
+      "index": 96,
       "lineage": "Refined replacement 84",
       "sourcePoint": 160,
       "originalPhrase": "that I may know him, and the power of his resurrection",
@@ -917,16 +892,17 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 102,
+      "index": 97,
       "lineage": "Refined replacement 86",
       "sourcePoint": 164,
-      "originalPhrase": "",
-      "phrase": "fashioned like unto his glorious body",
+      "originalPhrase": "fashioned like unto his glorious body",
+      "phrase": "shall change our vile body",
       "reference": "Phl 3:21",
-      "reason": "REVISE SOURCE ATTRIBUTION"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     },
     {
-      "index": 103,
+      "index": 98,
       "lineage": "Refined replacement 87",
       "sourcePoint": 165,
       "originalPhrase": "",
@@ -935,16 +911,16 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 104,
+      "index": 99,
       "lineage": "Refined replacement 88",
       "sourcePoint": 167,
       "originalPhrase": "",
       "phrase": "your love in the Spirit",
-      "reference": "Col 1:8, Rom 15:30, 1Pe 1:22",
-      "reason": "GOOD ANCHOR — THREE RELATED RESULTS"
+      "reference": "Col 1:8",
+      "reason": "GOOD ANCHOR — SOURCE-ALIGNED REFERENCE"
     },
     {
-      "index": 105,
+      "index": 100,
       "lineage": "Refined replacement 94",
       "sourcePoint": 174,
       "originalPhrase": "",
@@ -953,7 +929,7 @@
       "reason": "REVISE SOURCE CLAIM"
     },
     {
-      "index": 106,
+      "index": 101,
       "lineage": "Refined replacement 96",
       "sourcePoint": 179,
       "originalPhrase": "",
@@ -962,16 +938,16 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 107,
+      "index": 102,
       "lineage": "Refined replacement 97",
-      "sourcePoint": 183,
+      "sourcePoint": 184,
       "originalPhrase": "",
       "phrase": "whatsoever ye do, do it heartily, as to the Lord",
       "reference": "Col 3:23",
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 108,
+      "index": 103,
       "lineage": "Refined replacement 98",
       "sourcePoint": 184,
       "originalPhrase": "",
@@ -980,7 +956,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 109,
+      "index": 104,
       "lineage": "Refined replacement 99",
       "sourcePoint": 185,
       "originalPhrase": "",
@@ -989,7 +965,7 @@
       "reason": "GOOD ANCHOR — READ CONTEXT"
     },
     {
-      "index": 110,
+      "index": 105,
       "lineage": "Refined replacement 101",
       "sourcePoint": 187,
       "originalPhrase": "",
@@ -998,7 +974,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 111,
+      "index": 106,
       "lineage": "Refined replacement 104",
       "sourcePoint": 189,
       "originalPhrase": "",
@@ -1007,7 +983,7 @@
       "reason": "GOOD ANCHOR — CORRECT REFERENCE"
     },
     {
-      "index": 112,
+      "index": 107,
       "lineage": "Refined replacement 105",
       "sourcePoint": 190,
       "originalPhrase": "brought life and immortality to light through the gospel",
@@ -1016,7 +992,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 113,
+      "index": 108,
       "lineage": "Refined replacement 120",
       "sourcePoint": 229,
       "originalPhrase": "",
@@ -1025,7 +1001,7 @@
       "reason": "CORRECT SOURCE WORDING AND REFERENCE"
     },
     {
-      "index": 114,
+      "index": 109,
       "lineage": "Refined replacement 122",
       "sourcePoint": 231,
       "originalPhrase": "",
@@ -1034,7 +1010,7 @@
       "reason": "GOOD ANCHOR — FINAL QUERY"
     },
     {
-      "index": 115,
+      "index": 110,
       "lineage": "Refined replacement 128",
       "sourcePoint": 239,
       "originalPhrase": "",
@@ -1043,7 +1019,7 @@
       "reason": "PARTIAL / QUALIFY"
     },
     {
-      "index": 116,
+      "index": 111,
       "lineage": "Refined replacement 130",
       "sourcePoint": 243,
       "originalPhrase": "",
@@ -1052,7 +1028,7 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 117,
+      "index": 112,
       "lineage": "Refined replacement 132",
       "sourcePoint": 244,
       "originalPhrase": "teaching us that, denying ungodliness and worldly lusts",
@@ -1061,7 +1037,7 @@
       "reason": "REPLACED — contextual no-and anchor"
     },
     {
-      "index": 118,
+      "index": 113,
       "lineage": "Refined replacement 134",
       "sourcePoint": 247,
       "originalPhrase": "",
@@ -1070,13 +1046,14 @@
       "reason": "GOOD ANCHOR"
     },
     {
-      "index": 119,
+      "index": 114,
       "lineage": "Refined replacement 135",
       "sourcePoint": 248,
-      "originalPhrase": "",
-      "phrase": "every good thing which is in you in Christ Jesus",
+      "originalPhrase": "every good thing which is in you in Christ Jesus",
+      "phrase": "communication of thy faith may become effectual",
       "reference": "Phm 1:6",
-      "reason": "REVISE SOURCE CLAIM"
+      "reason": "EDITORIAL REVISION — phrase precision",
+      "editorialDisposition": "REPLACE"
     }
   ]
 }
