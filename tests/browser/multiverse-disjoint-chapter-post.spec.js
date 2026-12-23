@@ -577,7 +577,7 @@ test('builds a live Criteria Search review report for production and experimenta
   const rows = allTerms.map(phrase => {
     const result = qualityByTerm.get(phrase);
     const url = new URL(comparison.searchBaseUrl);
-    url.searchParams.set('Criteria', phrase);
+    url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     return {
       phrase,
@@ -817,7 +817,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
         for (const phraseCheck of extracted.phraseChecks) {
           activePhrase = phraseCheck.phrase;
           const searchUrl = new URL(extracted.searchBaseUrl);
-          searchUrl.searchParams.set('Criteria', phraseCheck.phrase);
+          searchUrl.searchParams.set('Criteria', '"' + phraseCheck.phrase + '"');
           searchUrl.searchParams.set('t', 'KJV');
           let response = null;
           let navigationError = '';
