@@ -1,7 +1,7 @@
 {
   "title": "Controlling 114-Query Final Consistency Audit",
   "date": "2026-12-23",
-  "status": "PASS_WITH_FOUR_PENDING_INVENTORY_REVISIONS",
+  "status": "PASS — owner-approved four replacements applied; consistency records reconciled",
   "branch": "diagnostics/live-blb-criteria-comparison-results",
   "scope": "Documentation and evidence consistency only; no production implementation.",
   "source": {
@@ -14,9 +14,9 @@
   },
   "inventory": {
     "markdownPath": "final-126-corrected-120-query-inventory.md",
-    "markdownBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424",
+    "markdownBlobSha": "293752a05c5fe7def7fd4ec9049beba3d95ec471",
     "jsonPath": "docs/research/corrected-119-query-editorial-final-inventory-revision-2026-12-23.json",
-    "jsonBlobSha": "ad9f035ad7754229072aa85c5f2dc522c29e7517",
+    "jsonBlobSha": "b3d8b9639198a91bfa4f60e10f0b34b8997e0887",
     "count": 114,
     "expectedCount": 114,
     "distinctPhrases": 114,
@@ -102,63 +102,65 @@
     "markdownCounts": {
       "DIRECT": 110,
       "REVISE": 4
-    }
+    },
+    "recommendationCounts": {
+      "DIRECT": 114,
+      "REVISE": 0,
+      "CRITERIA": 0,
+      "MULTIVERSE": 0,
+      "EXCLUDE": 0
+    },
+    "ownerApprovedReplacementsApplied": 4
   },
   "reviseProposals": {
-    "resultPath": "artifacts/controlling-114-query-30-item-routing-review-validation/results.json",
-    "resultBlobSha": "aec2224f80e179bc7e5dd02635871411ed4495a1",
-    "attempted": 4,
-    "completed": 4,
-    "successful": 4,
-    "failed": 0,
-    "records": [
+    "status": "ALL FOUR ACCEPTED AND APPLIED",
+    "count": 4,
+    "validationRun": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+    "resultsJsonBlobSha": "aec2224f80e179bc7e5dd02635871411ed4495a1",
+    "resultsCsvBlobSha": "63e5d1f6507bcff6b4e9b90e87b4d6437c2e876f",
+    "items": [
       {
-        "entry": 6,
+        "index": 6,
         "sourcePoint": 49,
-        "currentPhrase": "follow after the things",
-        "proposedPhrase": "follow after the things which make for peace",
+        "phrase": "follow after the things which make for peace",
         "reference": "Rom 14:19",
-        "httpStatus": 200,
-        "uniqueKjvVerseLinkCount": 1,
-        "exactPhraseVerseCount": 1
+        "liveValidated": true,
+        "ownerApproved": true,
+        "applied": true
       },
       {
-        "entry": 26,
+        "index": 26,
         "sourcePoint": 131,
-        "currentPhrase": "do exceeding abundantly above",
-        "proposedPhrase": "do exceeding abundantly above all that we ask or think",
+        "phrase": "do exceeding abundantly above all that we ask or think",
         "reference": "Eph 3:20",
-        "httpStatus": 200,
-        "uniqueKjvVerseLinkCount": 1,
-        "exactPhraseVerseCount": 1
+        "liveValidated": true,
+        "ownerApproved": true,
+        "applied": true
       },
       {
-        "entry": 33,
+        "index": 33,
         "sourcePoint": 157,
-        "currentPhrase": "in the midst of a crooked",
-        "proposedPhrase": "among whom ye shine as lights in the world",
+        "phrase": "among whom ye shine as lights in the world",
         "reference": "Phl 2:15",
-        "httpStatus": 200,
-        "uniqueKjvVerseLinkCount": 1,
-        "exactPhraseVerseCount": 1
+        "liveValidated": true,
+        "ownerApproved": true,
+        "applied": true
       },
       {
-        "entry": 51,
+        "index": 51,
         "sourcePoint": 211,
-        "currentPhrase": "charity out of a",
-        "proposedPhrase": "charity out of a pure heart",
+        "phrase": "charity out of a pure heart",
         "reference": "1Ti 1:5",
-        "httpStatus": 200,
-        "uniqueKjvVerseLinkCount": 1,
-        "exactPhraseVerseCount": 1
+        "liveValidated": true,
+        "ownerApproved": true,
+        "applied": true
       }
-    ],
-    "appliedToControllingInventory": false
+    ]
   },
   "activeInput": {
     "path": "corrected-120-query-live-blb-input.json",
     "branch": "tools/local-live-blb-criteria-comparison",
-    "blobSha": "a35260a94f9274d6e299f69baf517f2482505d70",
+    "blobSha": "f3d2d56155794eef47e1d14ec3cc8e89e6192cc6",
     "expectedCount": 114,
     "inventoryMarkdownBlobSha": "60b44efca06f9d52e73c389eebd50c6510cca424"
   },
@@ -169,6 +171,8 @@
     "productionCodeChanged": false,
     "prMerged": false,
     "releaseCreated": false,
-    "liveBlbRunInitiatedByAssistant": false
+    "liveBlbRunInitiatedByAssistant": false,
+    "approved250PointSourceUnchanged": true,
+    "ownerApprovedReplacementsApplied": 4
   }
 }
