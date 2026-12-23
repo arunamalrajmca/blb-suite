@@ -2112,7 +2112,7 @@ test('ampersand-separated same-book references preserve every verse in MultiVers
   expect(result.destinations).toEqual([]);
 });
 
-test('standalone connector and unrelated prose never trigger Scripture navigation', async ({ extensionWorker }) => {
+test('standalone connector does not become a verse reference and unrelated prose is rejected', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const inputs = ['and', 'quantum mechanics and gravitational waves', 'xyzabcqwerty'];
     const decisions = [];
@@ -2140,10 +2140,14 @@ test('standalone connector and unrelated prose never trigger Scripture navigatio
     }
   });
 
-  expect(result.decisions[0]).toMatchObject({text:'and', valid:false, type:'INVALID'});
+  // "and" is a KJV vocabulary word, so its ordinary word-search route is
+  // Criteria Search; it must never be promoted to a direct verse or MultiVerse.
+  expect(result.decisions[0]).toMatchObject({text:'and', valid:true, type:'KJV_WORD'});
   expect(result.decisions[1].valid).toBe(false);
   expect(result.decisions[2].valid).toBe(false);
-  expect(result.opened).toEqual([]);
+  expect(result.opened.every(item => item.kind === 'criteria')).toBe(true);
+  expect(result.opened).toHaveLength(1);
+  expect(result.opened[0].args[0]).toBe('and');
 });
 
 const CONTROLLING_114_DIRECT_CASES = [
