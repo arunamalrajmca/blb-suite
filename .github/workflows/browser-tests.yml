@@ -40,10 +40,19 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Resolve current target-branch merge base
+        id: pr-base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
       - name: Classify changed files
         id: classify
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -77,11 +86,20 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: package.json
+      - name: Resolve current target-branch merge base
+        id: pr-base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
       - name: Classify repository-wide AST audit scope
         id: audit-scope
         if: ${{ github.event_name != 'workflow_dispatch' }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
         run: node scripts/classify-ast-audit-scope.mjs "$BASE_SHA"
       - name: Select all repository-wide AST audits for manual full run
         id: audit-scope-manual
