@@ -216,3 +216,57 @@ The three possible anchors for points 10, 25, and 51 were manually verified by t
 - The 19 original live searches and point 33 follow-up are preserved as historical/live retrieval evidence. No new BLB search is claimed by this supplemental review.
 
 **Result:** The point-number coverage gap is closed for editorial review purposes. This does not authorize changes to the controlling source, frozen 120-query inventory, production routing, extension code, or release. The draft remains unapproved and unmerged.
+
+
+## H. Reconciliation of the 250-point BLB destination export
+
+The separate `holy-spirit-250-destination-evidence.json` export was materialized and inspected programmatically. Its metadata reports `total=250`, `processed=250`, `destinationsCaptured=250`, `noDestination=0`, and `testErrors=0`. These are page-capture counts, not 250 successful Criteria searches.
+
+### H.1 Destination types and passage-content evidence
+
+| Destination type | Count | What the captured page establishes |
+|---|---:|---|
+| Direct KJV passage/chapter pages | 201 | The page body contains KJV chapter text. Of these, 193 show the complete cited-reference set, five show only part of the cited-reference set, and three have a reference/destination problem. |
+| Multi-Verse Retrieval pages | 25 | All 25 captured pages contain the KJV text for every cited reference listed for that point. |
+| Criteria Search pages | 24 | The captured bodies contain the Search Results page shell and query title, but no returned verse text or result references. They are not successful search-result evidence. |
+| **Total** | **250** | All 250 destination URLs loaded to a complete page capture, but result/content verification differs by destination type. |
+
+The five partial direct-page captures are points **23, 26, 41, 70, and 165**. Their captured pages show only one part of their multi-reference claims:
+- 23: Romans 8:6 is shown; Philippians 4:7, Colossians 3:15, and 2 Thessalonians 3:16 are not in that destination page.
+- 26: Romans 8:11 is shown; Ephesians 2:1 and 2:5 are not in that destination page.
+- 41: Romans 12:2 is shown; 1 Thessalonians 5:21 is not in that destination page.
+- 70: 2 Corinthians 1:3–4 is shown; 2 Corinthians 7:6 is not in that destination page.
+- 165: 1 Thessalonians 5:16 is shown; Philippians 4:4 is not in that destination page.
+
+### H.2 Three direct-page reference/destination problems
+
+| Point | Exported citation/destination | Finding | Disposition |
+|---:|---|---|---|
+| 75 | Cites 2 Corinthians 1:22 and 5:5, but destination is Ephesians 1:14. | The destination does not match either cited reference. | Treat as a destination-mapping error; the passage claims still require their own context review. |
+| 193 | Cites invalid 1 Thessalonians 1:16, but destination is 1 Thessalonians 1:10. | The destination does not repair the invalid source reference. | Keep on hold; do not silently replace 1:16 with 1:6 or 1:10. |
+| 249 | Source wording uses invalid “Phil. 18”; exported `citedReferences` is empty and destination points to Philippians 4. | This is not Philemon 1:18 and does not validate the source statement. | Keep on hold for owner confirmation; if Philemon 1:18 was intended, it still does not establish a Holy Spirit action. |
+
+Point 224 is a chapter-level 1 Timothy 5 destination and its captured body contains that chapter. Its empty parsed `citedReferences` array is a metadata omission, not by itself a wrong destination.
+
+### H.3 Criteria pages are capture-only
+
+The 24 Criteria URLs in this export are for points **10, 14, 16, 25, 43, 51, 62, 68, 110, 120, 128, 131, 135, 136, 143, 156, 173, 175, 185, 187, 190, 229, 239, and 250**.
+
+Point 250 is the Appendix B editorial collection, not a single doctrinal verse claim. For the 23 numbered points:
+- Points **10, 25, and 51** have separate manual BLB checks already recorded elsewhere. Point 25 remains historical-only because its phrase includes standalone “and”.
+- Point **173** has a separate live-validated Colossians 1:16 anchor recorded in PR #1495; this is a Christological creation statement, not a Holy Spirit action.
+- The other **19 numbered Criteria pages** in this export have no returned verse results in this export. Their page captures must not be counted as live search successes. Any separate evidence must be matched by exact point and exact phrase before it is credited.
+
+The existing 19-search live batch and the separate point 33 follow-up remain independent evidence. They are not replaced by, nor should they be conflated with, this 250-destination page-capture export.
+
+### H.4 Final destination-evidence disposition
+
+- 250/250 destination pages were captured successfully.
+- 25/25 Multi-Verse pages show all references listed for those points.
+- 193 direct passage pages show all listed cited references.
+- Five direct passage pages are partial: 23, 26, 41, 70, 165.
+- Three direct-page entries have reference/destination problems: 75, 193, 249.
+- 24 Criteria pages are shell-only in this export; they do not establish returned verse results.
+- No destination export result by itself establishes the theological claim or the identity of the Spirit as an agent.
+
+**No new BLB searches were run in this reconciliation.** No successful live searches were repeated. The destination JSON remains diagnostic evidence; it was not modified.
