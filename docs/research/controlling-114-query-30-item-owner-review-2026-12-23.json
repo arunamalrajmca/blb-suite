@@ -68,7 +68,13 @@
       "sourcePointText": "Let us therefore follow after the things which make for peace, and things wherewith one may edify another (Rom. 14:19). This instruction does not identify the Spirit as the agent helping believers do so.",
       "referenceMetadataNote": null,
       "proposedReplacement": "follow after the things which make for peace",
-      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+      "validationStatus": "VALIDATED — LIVE BLB HTTP 200; ONE KJV VERSE; ONE UNIQUE VERSE LINK; ONE EXACT CONTIGUOUS PHRASE MATCH",
+      "validationRun": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+      "validationReference": "Rom 14:19",
+      "validationVerseUrl": "https://www.blueletterbible.org/kjv/rom/14/19/s_1060019",
+      "validationHttpStatus": 200,
+      "validationUniqueKjvVerseLinkCount": 1,
+      "validationExactPhraseVerseCount": 1
     },
     {
       "index": 16,
@@ -128,7 +134,13 @@
       "sourcePointText": "God is able to do exceeding abundantly above all that we ask or think, according to the power that worketh in us (Eph. 3:20). Do not separately label the power in verse 20 as the Spirit.",
       "referenceMetadataNote": null,
       "proposedReplacement": "do exceeding abundantly above all that we ask or think",
-      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+      "validationStatus": "VALIDATED — LIVE BLB HTTP 200; ONE KJV VERSE; ONE UNIQUE VERSE LINK; ONE EXACT CONTIGUOUS PHRASE MATCH",
+      "validationRun": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+      "validationReference": "Eph 3:20",
+      "validationVerseUrl": "https://www.blueletterbible.org/kjv/eph/3/20/s_1100020",
+      "validationHttpStatus": 200,
+      "validationUniqueKjvVerseLinkCount": 1,
+      "validationExactPhraseVerseCount": 1
     },
     {
       "index": 33,
@@ -148,7 +160,13 @@
       "sourcePointText": "Be blameless and harmless, the sons of God, without rebuke (Phil. 2:15). This is a direct exhortation/description, not an explicit Spirit action.",
       "referenceMetadataNote": null,
       "proposedReplacement": "among whom ye shine as lights in the world",
-      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+      "validationStatus": "VALIDATED — LIVE BLB HTTP 200; ONE KJV VERSE; ONE UNIQUE VERSE LINK; ONE EXACT CONTIGUOUS PHRASE MATCH",
+      "validationRun": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+      "validationReference": "Phl 2:15",
+      "validationVerseUrl": "https://www.blueletterbible.org/kjv/phl/2/15/s_1105015",
+      "validationHttpStatus": 200,
+      "validationUniqueKjvVerseLinkCount": 1,
+      "validationExactPhraseVerseCount": 1
     },
     {
       "index": 43,
@@ -208,7 +226,13 @@
       "sourcePointText": "The end of the commandment is charity out of a pure heart, and of a good conscience, and of faith unfeigned (1 Tim. 1:5). The verse does not identify the Spirit as the producer of these qualities.",
       "referenceMetadataNote": null,
       "proposedReplacement": "charity out of a pure heart",
-      "validationStatus": "PROPOSED — FRESH LIVE BLB VALIDATION REQUIRED"
+      "validationStatus": "VALIDATED — LIVE BLB HTTP 200; ONE KJV VERSE; ONE UNIQUE VERSE LINK; ONE EXACT CONTIGUOUS PHRASE MATCH",
+      "validationRun": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+      "validationReference": "1Ti 1:5",
+      "validationVerseUrl": "https://www.blueletterbible.org/kjv/1ti/1/5/s_1120005",
+      "validationHttpStatus": 200,
+      "validationUniqueKjvVerseLinkCount": 1,
+      "validationExactPhraseVerseCount": 1
     },
     {
       "index": 55,
@@ -610,5 +634,17 @@
       "proposedReplacement": null,
       "validationStatus": null
     }
-  ]
+  ],
+  "validation": {
+    "run": "CONTROLLING_114_QUERY_30_ITEM_ROUTING_REVIEW_VALIDATION",
+    "method": "Real Playwright browser navigations to official Blue Letter Bible KJV Criteria Search pages",
+    "attemptedSearches": 4,
+    "successfulSearches": 4,
+    "failedSearches": 0,
+    "phraseMatchMetricVersion": 2,
+    "resultJsonBlobSha": "aec2224f80e179bc7e5dd02635871411ed4495a1",
+    "resultCsvBlobSha": "63e5d1f6507bcff6b4e9b90e87b4d6437c2e876f",
+    "checkpointBlobSha": "2aa41643406a41351a1b2de0674ad6fd96827ffd",
+    "productionRoutingChanged": false
+  }
 }
