@@ -4,11 +4,11 @@
   "inventoryBlobSha": "29b5059cef8763ab842341643530744f66386009",
   "sourceBlobSha": "6d6a184a12eb9d148f38a697e207a120ad06448f",
   "recommendationCounts": {
-    "DIRECT": 25,
+    "DIRECT": 26,
     "REVISE": 4,
-    "CRITERIA": 1
+    "CRITERIA": 0
   },
-  "point14DecisionRequired": "Should the inventory reference field contain only the exact phrase result (Rom 8:11), or all related source references (Rom 8:11; Rom 6:4; Col 2:12)?",
+  "point14DecisionRequired": null,
   "entries": [
     {
       "index": 1,
@@ -278,10 +278,10 @@
       "index": 64,
       "sourcePoint": 14,
       "phrase": "raised up Christ from the dead",
-      "inventoryReference": "Rom 8:11; Rom 6:4",
-      "recommendation": "CRITERIA",
+      "inventoryReference": "Rom 8:11; Rom 6:4; Col 2:12",
+      "recommendation": "DIRECT",
       "reason": "GOOD ANCHOR — FINAL QUERY",
-      "why": "The exact phrase uniquely resolves to Romans 8:11, so its phrase-specific target is clear. However, the inventory lists Romans 8:11 and Romans 6:4, while source point 14 also cites Colossians 2:12. Keep CRITERIA until the reference-field convention is clarified. If it records only the phrase result, use `Rom 8:11`.",
+      "why": "The exact phrase uniquely resolves to Romans 8:11. The owner confirmed that the inventory reference field records all related source references, so Romans 6:4 and Colossians 2:12 are retained as related source-context references rather than treated as additional phrase-search results.",
       "evidenceRun": "BASELINE_119_PHRASE_RUN",
       "httpStatus": 200,
       "uniqueKjvVerseLinkCount": 1,
@@ -290,7 +290,7 @@
         "Rom 8:11"
       ],
       "sourcePointText": "God raised Christ from the dead (Rom. 6:4; Col. 2:12). The indwelling Spirit is explicitly connected with God's promise to quicken believers' mortal bodies: “he shall also quicken your mortal bodies by his Spirit that dwelleth in you” (Rom. 8:11).",
-      "referenceMetadataNote": "Inventory lists Rom 8:11 and Rom 6:4; approved source point 14 also cites Col 2:12; exact phrase search resolves only to Rom 8:11.",
+      "referenceMetadataNote": "Owner-confirmed convention: inventory reference field records all related references cited by point 14; exact phrase search resolves only to Rom 8:11.",
       "proposedReplacement": null,
       "validationStatus": null
     },
@@ -646,5 +646,6 @@
     "resultCsvBlobSha": "63e5d1f6507bcff6b4e9b90e87b4d6437c2e876f",
     "checkpointBlobSha": "2aa41643406a41351a1b2de0674ad6fd96827ffd",
     "productionRoutingChanged": false
-  }
+  },
+  "point14OwnerDecision": "All related source references are retained in the inventory reference field: Rom 8:11; Rom 6:4; Col 2:12. The exact phrase search result remains Rom 8:11."
 }
