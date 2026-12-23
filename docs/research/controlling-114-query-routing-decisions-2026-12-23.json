@@ -1152,7 +1152,7 @@
       "inventoryReference": "Rom 8:11; Rom 6:4",
       "recommendation": "CRITERIA",
       "reason": "GOOD ANCHOR — FINAL QUERY",
-      "why": "The inventory reference lists Romans 8:11 and Romans 6:4, but this exact phrase search resolves only to Romans 8:11. Keep Criteria results until the reference metadata is narrowed or clarified.",
+      "why": "The inventory lists Rom 8:11 and Rom 6:4, while approved source point 14 also cites Col 2:12. The exact phrase search resolves only to Rom 8:11. This is a source-to-inventory reference-coverage discrepancy; retain Criteria results until the reference field's intended scope is clarified.",
       "evidenceRun": "BASELINE_119_PHRASE_RUN",
       "httpStatus": 200,
       "uniqueKjvVerseLinkCount": 1,
@@ -1161,7 +1161,7 @@
         "Rom 8:11"
       ],
       "sourcePointText": "God raised Christ from the dead (Rom. 6:4; Col. 2:12). The indwelling Spirit is explicitly connected with God's promise to quicken believers' mortal bodies: “he shall also quicken your mortal bodies by his Spirit that dwelleth in you” (Rom. 8:11).",
-      "referenceMetadataNote": "Inventory metadata lists more than one reference, while the exact phrase search resolves to one."
+      "referenceMetadataNote": "Inventory lists Rom 8:11 and Rom 6:4; approved source point 14 also cites Col 2:12; exact phrase search resolves only to Rom 8:11."
     },
     {
       "index": 65,
