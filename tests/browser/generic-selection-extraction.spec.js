@@ -142,3 +142,50 @@ test('generic normalization preserves meaningful boundaries in multiline and Uni
     { book: 'john', chapter: 3, from: 16, to: 16 }
   ]);
 });
+
+test('generic selection from an unrelated webpage routes through the shared action to its unique verse', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'For God so loved the world';
+    document.body.append(paragraph);
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+  expect(selectedText).toBe('For God so loved the world');
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text,
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      destinations: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.destinations.length).toBeGreaterThan(0);
+  expect(outcome.destinations.some(tab => tab.active)).toBe(true);
+});
