@@ -277,6 +277,8 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
   const result = await extensionWorker.evaluate(() => ({
     plain: buildBlbCriteriaSearchUrl('that I may make it manifest, as I ought to speak'),
     alreadyQuoted: buildBlbCriteriaSearchUrl('"that I may make it manifest, as I ought to speak"'),
+    escapedQuoted: buildBlbCriteriaSearchUrl('"say \\"faith\\" plainly"'),
+    escapedPhrase: extractSingleOuterQuotedPhrase('"say \\"faith\\" plainly"'),
     boolean: buildBlbCriteriaSearchUrl('faith AND hope OR "two words"'),
     lowercaseAnd: buildBlbCriteriaSearchUrl('the Lord and Saviour Jesus Christ'),
     lowercaseOr: buildBlbCriteriaSearchUrl('faith or hope'),
@@ -297,6 +299,10 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     result.source + '?Criteria=%22that+I+may+make+it+manifest%2C+as+I+ought+to+speak%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.alreadyQuoted).toBe(result.plain);
+  expect(result.escapedQuoted).toBe(
+    result.source + '?Criteria=%22say+%5C%22faith%5C%22+plainly%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.escapedPhrase).toBe('say \\"faith\\" plainly');
   expect(result.boolean).toBe(
     result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22&t=KJV#s=s_primary_0_1'
   );
