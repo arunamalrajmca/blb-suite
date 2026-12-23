@@ -219,6 +219,7 @@ try {
     'tests/browser/blb-parse-popup.spec.js',
     'tests/browser/source-page-collector-behavior.spec.js',
     'tests/browser/source-page-button-redirect-separation.spec.js',
+    'tests/browser/source-review-correction-validation.spec.js',
     'tests/browser/blb-verse-link-navigation.spec.js',
     'tests/browser/criteria-search-navigation.spec.js',
     'tests/browser/site-feature-defaults.spec.js',
@@ -598,6 +599,20 @@ try {
   assertValue(result, 'group_b_required', false, 'source-page focused spec only');
   assertValue(result, 'study_sessions_required', false, 'source-page focused spec only');
   console.log('PASS: source-page regression edits rerun only their focused matrix coverage');
+
+  // The source-context correction suite is handled by the focused changed-spec runner.
+  // Its test-only edit must not trigger production E2E groups or the full reference matrix.
+  resetScenario(base);
+  write('tests/browser/source-review-correction-validation.spec.js', '// source review validation regression test-only edit\\n');
+  commit('change source review validation regression only');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'source-review focused spec only');
+  assert.equal(result.values.changed_specs, '', 'source-review test-only edits must not select production specs');
+  assertValue(result, 'reference_required', false, 'source-review focused spec only');
+  assertValue(result, 'group_a_required', false, 'source-review focused spec only');
+  assertValue(result, 'group_b_required', false, 'source-review focused spec only');
+  assertValue(result, 'study_sessions_required', false, 'source-review focused spec only');
+  console.log('PASS: source-review test-only edits avoid broad E2E and reference-matrix suites');
 
   // Mixed production + browser-spec edits must run the edited spec too.
   // Test-only edits stay skipped, but a runtime change must not silently skip
