@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('@playwright/test');
+const { extractVerseTextSegments, countExactPhraseVerseMatches } = require('./lib/blb-criteria-verse-text');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXTENSION_SOURCE = path.join(ROOT, 'extension');
@@ -42,16 +43,18 @@ function saveReports(rows, metadata) {
     completedSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError).length,
     successfulSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0)).length,
     failedSearches: complete.filter(x => !(x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError && (x.noResults || x.uniqueKjvVerseLinkCount > 0))).length,
+    phraseMatchMetricVersion: 2,
+    phraseMatchMetric: 'Normalized contiguous phrase match against extracted KJV verse body text',
     updatedAt: new Date().toISOString(),
     results: complete
   };
   atomicWrite(CHECKPOINT, JSON.stringify({ metadata: { productionTerms: metadata.productionTerms, experimentalTerms: metadata.experimentalTerms }, summary }, null, 2));
   atomicWrite(FINAL_JSON, JSON.stringify(summary, null, 2));
-  const columns = ['phrase','baseline','experimental','quality_status','source_point','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
+  const columns = ['phrase','baseline','experimental','quality_status','source_point','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_verse_text_count','no_results','criteria_url','useful_references','verse_texts','source_context','navigation_error'];
   const csv = [columns.map(csvCell).join(','), ...complete.map(x => [
     x.phrase,x.baseline,x.experimental,x.qualityStatus,x.sourcePoint,x.httpStatus,x.occurrenceCount,
     x.verseCount,x.uniqueKjvVerseLinkCount,x.exactPhraseVerseCount,x.noResults,x.url,
-    x.verses.map(v => v.reference + ' ' + v.href).join(' | '),x.sourceContext,x.navigationError
+    x.verses.map(v => v.reference + ' ' + v.href).join(' | '),x.verses.map(v => v.reference + ': ' + (v.verseText || '')).join(' | '),x.sourceContext,x.navigationError
   ].map(csvCell).join(','))].join('\n');
   atomicWrite(FINAL_CSV, csv + '\n');
   return summary;
@@ -98,11 +101,32 @@ async function main() {
           // Reuse only evidence captured with this exact quoted URL format.
           // Older unquoted results (including earlier HTTP-200 responses) must
           // be rerun rather than silently promoted to exact-phrase validation.
-          return previous?.criteriaUrlVersion === row.criteriaUrlVersion &&
+          if (!(previous?.criteriaUrlVersion === row.criteriaUrlVersion &&
             previous?.url === row.url &&
             previous?.httpStatus === 200 && previous.hostname === 'www.blueletterbible.org' &&
-            !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0)
-            ? previous : undefined;
+            !previous.navigationError && (previous.noResults || previous.uniqueKjvVerseLinkCount > 0))) return undefined;
+          if (previous.phraseMatchMetricVersion === 2) return previous;
+          // Migrate older successful checkpoints from link-label snippets to verse-body text
+          // without repeating any BLB navigation. If the saved excerpt is truncated, keep
+          // the successful search evidence but mark the derived metric unavailable.
+          const references = (previous.verses || []).map(verse => verse.reference);
+          const extracted = extractVerseTextSegments(previous.bodyExcerpt || '', references);
+          const verseTextByReference = new Map(extracted.map(item => [item.reference, item.verseText]));
+          const verses = (previous.verses || []).map(verse => ({
+            ...verse,
+            verseText: verseTextByReference.get(verse.reference) || ''
+          }));
+          const metricAvailable = verses.length > 0 && verses.every(verse => verse.verseText);
+          return {
+            ...previous,
+            legacyExactPhraseSnippetVerseCount: previous.exactPhraseVerseCount,
+            phraseMatchMetricVersion: 2,
+            phraseMatchMetricAvailable: metricAvailable,
+            exactPhraseVerseCount: metricAvailable
+              ? countExactPhraseVerseMatches(verses, row.phrase)
+              : null,
+            verses
+          };
         });
         console.log('[RESUME] Reusing ' + results.filter(Boolean).length + ' successful searches; retrying incomplete/failed phrases.');
       }
@@ -178,13 +202,21 @@ async function main() {
           title = await page.title().catch(() => '');
           bodyText = await page.locator('body').innerText().catch(() => '');
         } finally { page.off('pageerror', onError); }
-        const normalize = value => String(value || '').toLowerCase().match(/[a-z0-9]+/g)?.join(' ') || '';
-        const normalizedPhrase = normalize(row.phrase);
-        const exactPhraseVerseCount = verseRows.filter(v => normalize(v.snippet).includes(normalizedPhrase)).length;
+        const verseTextSegments = extractVerseTextSegments(bodyText, verseRows.map(verse => verse.reference));
+        const verseTextByReference = new Map(verseTextSegments.map(item => [item.reference, item.verseText]));
+        verseRows = verseRows.map(verse => ({
+          ...verse,
+          verseText: verseTextByReference.get(verse.reference) || ''
+        }));
+        const phraseMatchMetricAvailable = verseRows.length > 0 && verseRows.every(verse => verse.verseText);
+        const exactPhraseVerseCount = phraseMatchMetricAvailable
+          ? countExactPhraseVerseMatches(verseRows, row.phrase)
+          : null;
         results[index] = { ...row, httpStatus: response?.status() ?? null, finalUrl,
           hostname: (() => { try { return new URL(finalUrl).hostname; } catch { return ''; } })(),
           title, occurrenceCount, verseCount, uniqueKjvVerseLinkCount: verseRows.length,
-          exactPhraseVerseCount, verses: verseRows.slice(0,30),
+          phraseMatchMetricVersion: 2, phraseMatchMetricAvailable, exactPhraseVerseCount,
+          verses: verseRows.slice(0,30),
           noResults: /no results|no verses found/i.test(bodyText), bodyExcerpt: bodyText.slice(0,1800),
           pageErrors, navigationError };
         active.delete(workerId);
