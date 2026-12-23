@@ -140,8 +140,6 @@ function auditRepositoryTestInventory() {
       file + ' must checkpoint independent browser-test sections');
   }
 
-  // Keep the generic selection extraction browser spec in the routing fixture inventory.
-  const genericSelectionSpec = 'tests/browser/generic-selection-extraction.spec.js';
   const testFiles = [
     ...browserSpecs,
     ...fs.readdirSync(path.join(root, 'tests/selector'))
