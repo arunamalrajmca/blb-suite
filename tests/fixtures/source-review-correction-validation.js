@@ -296,6 +296,28 @@ module.exports = {
             "reason": "Romans 8:26 explicitly says the Spirit makes intercession for us. The same query also returns Romans 8:34, where Christ makes intercession. The basic Spirit-intercession clause is supported, but the source's proposed direction contrast ('on behalf of the Father to us') is not stated; narrow the claim to the wording of Romans 8:26. A phrase containing 'the Spirit itself' may isolate the intended statement and needs its own live BLB validation.",
             "recommendedDisposition": "retain-basic-intercession-claim-correct-direction-wording-and-narrow-query"
           }
+        },
+        {
+          "phrase": "the Spirit itself maketh intercession",
+          "refs": [
+            "Romans 8:26"
+          ],
+          "evidence": "actual-live-BLB-Criteria-search-2026-12-23",
+          "liveBlb": {
+            "status": "unique-single-result-and-exact-match",
+            "returnedReferences": [
+              "Rom 8:26"
+            ],
+            "exactPhraseVerseCount": 1,
+            "totalResultCount": 1,
+            "occurrenceCount": 7,
+            "evidence": "actual-live-BLB-Criteria-search-2026-12-23; extracted-KJV-verse-text-confirms-exact-continuous-phrase"
+          },
+          "sourceContext": {
+            "assessment": "direct-Spirit-intercession-unique-exact-anchor",
+            "reason": "The live BLB Criteria search returned only Romans 8:26, and the extracted KJV verse contains the complete exact phrase 'the Spirit itself maketh intercession'. This distinguishes the Spirit's intercession in Romans 8:26 from Christ's intercession in Romans 8:34. Retain the basic intercession claim, but do not retain the unsupported direction contrast ('on behalf of the Father to us').",
+            "recommendedDisposition": "use-narrow-live-validated-anchor-and-correct-direction-wording"
+          }
         }
       ]
     },
@@ -881,6 +903,28 @@ module.exports = {
       196
     ],
     "note": "A phrase with exactly one exact KJV verse match may open directly even when BLB Criteria also lists fuzzy or related results. Point 123 returns three BLB results, but the exact phrase occurs only in Ephesians 3:5; routing CI confirms direct opening to that verse. Points 33, 147 helmet phrase, and 196 have multiple exact phrase occurrences and remain Criteria searches."
+  },
+  "followUpValidation": {
+    "date": "2026-12-23",
+    "sourcePoint": 33,
+    "phrase": "the Spirit itself maketh intercession",
+    "expectedReference": "Romans 8:26",
+    "actualBlbCriteriaUrl": "https://www.blueletterbible.org/search/search.cfm?Criteria=the+Spirit+itself+maketh+intercession&t=KJV",
+    "httpStatus": 200,
+    "returnedReferences": [
+      "Rom 8:26"
+    ],
+    "uniqueKjvVerseLinkCount": 1,
+    "exactPhraseVerseCount": 1,
+    "occurrenceCount": 7,
+    "verseText": "Likewise the Spirit also helpeth our infirmities: for we know not what we should pray for as we ought: but the Spirit itself maketh intercession for us with groanings which cannot be uttered.",
+    "resultFiles": [
+      "artifacts/source-context-intercession-followup/results.json",
+      "artifacts/source-context-intercession-followup/results.csv",
+      "artifacts/source-context-intercession-followup/checkpoint.json"
+    ],
+    "evidence": "actual-live-Playwright-BLB-Criteria-search-2026-12-23",
+    "productionRoutingChanged": false
   },
   "sourceContextReconciliation": {
     "controllingSource": "docs/research/revised-holy-spirit-250-point-source.md@403e4845c1ac7f762ed4b37185874c02bedfdaa8",
