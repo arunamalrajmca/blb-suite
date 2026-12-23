@@ -175,4 +175,3 @@ test('local PDF context-menu handoff opens a selected full Bible reference throu
     });
   }
 });
-
