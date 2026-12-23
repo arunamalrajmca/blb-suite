@@ -6,9 +6,9 @@
 
 ## Recommendation summary
 
-- **DIRECT: 25** — phrase-specific single-verse opening is suitable; the verse itself supplies any needed immediate context.
+- **DIRECT: 26** — phrase-specific single-verse opening is suitable; the verse itself supplies any needed immediate context.
 - **REVISE: 4** — the proposed fuller KJV phrases have now passed fresh live BLB validation; they remain replacement recommendations pending an explicitly authorized inventory update.
-- **CRITERIA: 1** — retain Criteria results pending the point 14 reference-field clarification.
+- **CRITERIA: 0** — no remaining item is held solely for the point 14 reference-field clarification.
 - **MULTIVERSE: 0; EXCLUDE: 0.**
 
 These recommendations concern navigation, not whether a verse describes a direct action of the Holy Spirit. A verse can be a suitable direct navigation target while its source note warns against attributing the action to the Spirit.
@@ -26,9 +26,9 @@ All four proposed strings have now passed fresh live BLB Criteria validation. Ea
 
 ## Point 14 reference discrepancy
 
-Entry #64, `raised up Christ from the dead`, has one exact phrase result: Romans 8:11. The approved source point also discusses Romans 6:4 and Colossians 2:12 as related resurrection references. The current inventory field lists Romans 8:11 and Romans 6:4 but omits Colossians 2:12.
+Entry #64, `raised up Christ from the dead`, has one exact phrase result: Romans 8:11. The owner confirmed that the inventory reference field records all related source references. The inventory therefore lists Romans 8:11, Romans 6:4, and Colossians 2:12.
 
-Recommendation: if the inventory reference column describes the verse directly returned by the phrase, narrow it to **Rom 8:11**. Keep Romans 6:4 and Colossians 2:12 in the source point's contextual references. If the column lists every related source reference, retain all three and explicitly document that convention. Until clarified, retain CRITERIA for this entry.
+**Owner decision recorded:** use all related source references in the inventory field: `Rom 8:11; Rom 6:4; Col 2:12`. The exact phrase search still resolves only to Romans 8:11. With the metadata convention clarified, the entry is classified **DIRECT** because the phrase has one unique exact-match verse target.
 
 ## Complete review of all 30 entries
 
@@ -46,7 +46,7 @@ Recommendation: if the inventory reference column describes the verse directly r
 | 51 | 211 | charity out of a | 1Ti 1:5 | **REVISE** | The phrase ends after the article and is incomplete. Proposed replacement: `charity out of a pure heart` (1 Tim. 1:5). Fresh live BLB validation is required. |
 | 55 | 230 | god hath not given us the spirit of fear | 2Ti 1:7 | **DIRECT** | Complete clause with one result at 2 Timothy 1:7. The verse exposes the contrast; retain the interpretive caution about `spirit of fear`. |
 | 57 | 233 | to faithful men | 2Ti 2:2 | **DIRECT** | Although short, the exact phrase uniquely resolves to 2 Timothy 2:2. Opening the verse reveals what is committed and the purpose clause. |
-| 64 | 14 | raised up Christ from the dead | Rom 8:11 | **CRITERIA** | The exact phrase uniquely resolves to Romans 8:11, so its phrase-specific target is clear. However, the inventory lists Romans 8:11 and Romans 6:4, while source point 14 also cites Colossians 2:12. Keep CRITERIA until the reference-field convention is clarified. If it records only the phrase result, use `Rom 8:11`. |
+| 64 | 14 | raised up Christ from the dead | Rom 8:11; Rom 6:4; Col 2:12 | **DIRECT** | The exact phrase uniquely resolves to Romans 8:11. The inventory reference field records all related source references from point 14; Romans 6:4 and Colossians 2:12 remain source-context references, not additional phrase-search results. |
 | 73 | 39 | the casting away of them | Rom 11:15 | **DIRECT** | The pronoun `them` depends on context, but the phrase uniquely identifies Romans 11:15. Opening the verse restores its antecedent. |
 | 74 | 44 | put ye on the Lord Jesus Christ | Rom 13:14 | **DIRECT** | Complete imperative phrase with a unique result at Romans 13:14. The verse supplies the adjoining instruction; duplicate lineage is already consolidated in this single entry. |
 | 77 | 73 | hath anointed us | 2Co 1:21 | **DIRECT** | The phrase is incomplete without its subject, but uniquely resolves to 2 Corinthians 1:21. Opening the verse identifies God as subject and avoids false Spirit attribution. |
