@@ -42,7 +42,7 @@ async function ensureKjvCorpusWordIndexLoaded() {
       if (!response.ok) {
         throw new Error('Unable to fetch packaged KJV vocabulary: HTTP ' + response.status);
       }
-      const source = await response.text();
+      const source = (await response.text()).replace(/\r\n?/g, '\n');
       const match = source.match(/const serializedWords = ("(?:\\.|[^"\\])*");/);
       if (!match) throw new Error('Packaged KJV vocabulary has an unexpected format');
       const words = JSON.parse(match[1]).split('\n');
