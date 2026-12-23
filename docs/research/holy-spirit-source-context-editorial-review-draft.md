@@ -1035,3 +1035,23 @@ Following the owner's approval, the final audit corrections were applied to `doc
 - No production code, routing, package, or release artifact changed.
 
 The source and review are included in PR #1496. It remains open, draft, and unmerged. Source-edit approval does not authorize merging or release.
+
+
+## Corrected 120-query inventory reconciliation against the updated source — 2026-12-23
+
+The corrected inventory was compared with the updated 250-point source without changing the inventory file.
+
+- Inventory structure remains 120 distinct query rows / 120 distinct phrases mapped to 115 source-point IDs.
+- All 120 source-point IDs are within the 1–250 source range.
+- All 120 phrases pass the standalone-`and` exclusion rule.
+- 118 query phrases match continuous KJV wording at their listed expected reference(s), or elsewhere in the corpus where the inventory does not specify a single expected reference.
+- Two phrases are not continuous KJV wording and require correction before the inventory is treated as fully KJV-exact:
+
+| Inventory row | Source point | Current phrase | Proposed exact KJV phrase | Reference |
+|---:|---:|---|---|---|
+| 19 | 90 | `cleanse ourselves from all filthiness of flesh` | `cleanse ourselves from all filthiness of the flesh` | 2 Cor. 7:1 |
+| 52 | 208 | `gospel to the obtaining of the glory of christ` | `to the obtaining of the glory of our Lord Jesus Christ` | 2 Thess. 2:14 |
+
+Both proposed replacements were checked against the repository KJV corpus and match the cited verse as exact continuous phrases. Neither contains standalone `and`.
+
+**Disposition:** Record these two as proposed inventory phrase corrections only. The corrected 120-query inventory file has not been edited; its row count, source-point membership, and approved research-baseline status remain unchanged pending the owner's approval of these exact phrase substitutions. No final-126 membership decision is made.
