@@ -78,7 +78,7 @@ function hasUnquotedBooleanOperator(value) {
       /[A-Za-z0-9]/.test(text[i - 1]) &&
       /[A-Za-z0-9]/.test(text[i + 1]);
     if ((ch === '"' || ch === "'") && !isWordApostrophe) { quote = ch; continue; }
-    if (/[A-Za-z]/.test(ch) && (i === 0 || !/[A-Za-z0-9_]/.test(text[i - 1]))) {
+    if (/[A-Za-z]/.test(ch) && (i === 0 || /\s/.test(text[i - 1]))) {
       const match = text.slice(i).match(/^(AND|NOT|OR)(?=\s|$)/);
       if (match) return true;
     }
