@@ -1,8 +1,8 @@
 # Holy Spirit 250-point source — editorial correction review draft
 
-**Status:** Research-only proposal. The four editorial decisions in Section Q are approved for this documentation and proposed-correction layer; they are not approved source text and do not authorize changes to the controlling source or inventory.  
-**Controlling source reviewed:** `docs/research/revised-holy-spirit-250-point-source.md` at commit `403e4845c1ac7f762ed4b37185874c02bedfdaa8`.  
-**Scope:** Reconcile the 16 flagged points and the separately held items using the exact wording in that source copy and the recorded KJV/BLB evidence.
+**Status:** Research-review record with owner-approved dispositions. The approved source-editorial corrections are applied in the revised 250-point source snapshot included in PR #1496; the consolidated remaining-point recommendations are approved for this research review only and do not authorize further source edits, inventory changes, production implementation, merging, or release.  
+**Baseline reviewed:** `docs/research/revised-holy-spirit-250-point-source.md` at commit `403e4845c1ac7f762ed4b37185874c02bedfdaa8`; the updated source snapshot is included in this PR.  
+**Scope:** Reconcile the 16 initially flagged points, the separately held items, the supplemental point-by-point register, and the consolidated review of all remaining points. The review does not claim a fresh complete contextual audit of all 250 points.
 
 ## Review rules
 
@@ -10,7 +10,7 @@
 2. Do not describe the Holy Spirit as the grammatical or stated agent where the passage does not identify Him as such.
 3. Keep exact KJV wording as the search phrase; paraphrases belong only in explanatory notes.
 4. A successful BLB Criteria search validates phrase retrieval, not the truth or doctrinal soundness of the source claim.
-5. Do not change the controlling 250-point source or approved 120-query research baseline through this review draft.
+5. Do not make further changes to the controlling 250-point source or corrected 120-query research baseline through this review document. The already owner-approved source corrections are recorded in the source snapshot and audit section below; the inventory remains a separate artifact.
 
 ## A. Sixteen flagged points
 
@@ -953,7 +953,7 @@ The corrected inventory was compared with the updated 250-point source without c
 
 Both proposed replacements were checked against the repository KJV corpus and match the cited verse as exact continuous phrases. Neither contains standalone `and`.
 
-**Disposition:** Record these two as proposed inventory phrase corrections only. The corrected 120-query inventory file has not been edited; its row count, source-point membership, and approved research-baseline status remain unchanged pending the owner's approval of these exact phrase substitutions. No final-126 membership decision is made.
+**Historical disposition (superseded below):** At this point in the review, the two substitutions were proposals and the inventory file had not yet been edited. The owner subsequently approved both exact substitutions; they were applied and verified on the separate diagnostics branch, as recorded in the next section. No final-126 membership decision is made.
 
 
 ## Owner-approved 120-query inventory phrase corrections applied — 2026-12-23
@@ -993,7 +993,7 @@ The two owner-approved KJV corrections remain:
 - Row 19 / point 90: `cleanse ourselves from all filthiness of the flesh` (2 Cor. 7:1).
 - Row 52 / point 208: `to the obtaining of the glory of our Lord Jesus Christ` (2 Thess. 2:14).
 
-The two corrected strings were checked against the repository KJV corpus as exact continuous wording. **A fresh live BLB Criteria Search was not completed for these two corrected strings in this cross-check.** The inventory retains its prior BLB evidence records; those records should not be represented as a new live run of the corrected strings.
+The two corrected strings were checked against the repository KJV corpus as exact continuous wording. The owner subsequently manually opened the official BLB KJV Criteria Search links and confirmed that each opens its intended verse; see the dated user-confirmed validation section below. This was manual user-reported validation, not an automated Playwright run or a result captured by the local batch runner.
 
 The three deferred phrases remain excluded. No final-126 membership decision or production specification is created by this cross-check.
 
