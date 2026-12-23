@@ -278,6 +278,10 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
     plain: buildBlbCriteriaSearchUrl('that I may make it manifest, as I ought to speak'),
     alreadyQuoted: buildBlbCriteriaSearchUrl('"that I may make it manifest, as I ought to speak"'),
     boolean: buildBlbCriteriaSearchUrl('faith AND hope OR "two words"'),
+    lowercaseAnd: buildBlbCriteriaSearchUrl('the Lord and Saviour Jesus Christ'),
+    lowercaseOr: buildBlbCriteriaSearchUrl('faith or hope'),
+    lowercaseNot: buildBlbCriteriaSearchUrl('not of works'),
+    punctuationAdjacent: buildBlbCriteriaSearchUrl('faith,OR,hope'),
     unaryNot: buildBlbCriteriaSearchUrl('NOT hope'),
     andNot: buildBlbCriteriaSearchUrl('faith AND NOT hope'),
     quotedBooleanWord: buildBlbCriteriaSearchUrl('"faith AND hope"'),
@@ -295,6 +299,18 @@ test('BLB Criteria URL builder quotes each text clause once and leaves commands 
   expect(result.alreadyQuoted).toBe(result.plain);
   expect(result.boolean).toBe(
     result.source + '?Criteria=%22faith%22+AND+%22hope%22+OR+%22two+words%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseAnd).toBe(
+    result.source + '?Criteria=%22the+Lord+and+Saviour+Jesus+Christ%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseOr).toBe(
+    result.source + '?Criteria=%22faith+or+hope%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.lowercaseNot).toBe(
+    result.source + '?Criteria=%22not+of+works%22&t=KJV#s=s_primary_0_1'
+  );
+  expect(result.punctuationAdjacent).toBe(
+    result.source + '?Criteria=%22faith%2COR%2Chope%22&t=KJV#s=s_primary_0_1'
   );
   expect(result.unaryNot).toBe(result.source + '?Criteria=NOT+%22hope%22&t=KJV#s=s_primary_0_1');
   expect(result.andNot).toBe(result.source + '?Criteria=%22faith%22+AND+NOT+%22hope%22&t=KJV#s=s_primary_0_1');
