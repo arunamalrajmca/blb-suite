@@ -77,9 +77,11 @@ function quoteBlbCriteriaClauses(value) {
     if (inDoubleQuotes && source[i] === '\\\\') { escaped = true; continue; }
     if (source[i] === '"') { inDoubleQuotes = !inDoubleQuotes; continue; }
     if (inDoubleQuotes) continue;
-    const match = source.slice(i).match(/^(AND|OR|NOT)\b/i);
-    if (!match || (i > 0 && /[\w]/.test(source[i - 1])) ||
-        (i + match[0].length < source.length && /[\w]/.test(source[i + match[0].length]))) continue;
+    // BLB Boolean keywords are explicit uppercase tokens separated by whitespace.
+    // Lowercase natural-language words (and/or/not) and punctuation-adjacent text
+    // remain part of the literal phrase instead of being reinterpreted as syntax.
+    const match = source.slice(i).match(/^(AND|OR|NOT)(?=\s|$)/);
+    if (!match || (i > 0 && !/\s/.test(source[i - 1]))) continue;
     const left = source.slice(start, i).trim();
     const operator = match[0].toUpperCase();
     if (!left) {
