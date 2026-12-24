@@ -1,6 +1,19 @@
 const { test, expect } = require('./fixtures');
 const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
 
+// Embed the test-only installer into the serialized worker callback. The
+// installer itself is never loaded by the shipped extension or evaluated via
+// dynamic code execution inside the extension service worker.
+const makeGenericClauseResearchEvaluator = () => new Function('selectionText', `
+  const installGenericClauseExtractionResearch = ${installGenericClauseExtractionResearch.toString()};
+  installGenericClauseExtractionResearch();
+  return (async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return compareGenericClauseExtraction(selectionText);
+  })();
+`);
+
 // These fixtures intentionally use ordinary article-style prose and no
 // Holy-Spirit source-point IDs or curated inventory phrases. They exercise
 // the shared corpus-driven classifier as a general selected-text service.
@@ -455,15 +468,10 @@ test('generic partial KJV quotation selected from an unrelated webpage routes to
 });
 
 
+
 test('generic clause research compares whole-selection and context-unit extraction', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(async installer => {
-    await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-    installer();
-    return compareGenericClauseExtraction(
-      'An unrelated article discusses a difficult question. The just shall live by faith.\\n\\nReaders may also consider that he gave his only begotten Son.'
-    );
-  }, installGenericClauseExtractionResearch);
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'An unrelated article discusses a difficult question. The just shall live by faith.\\n\\nReaders may also consider that he gave his only begotten Son.');
 
   expect(result.units.length).toBeGreaterThan(1);
   expect(result.candidates.length).toBeGreaterThan(0);
@@ -475,14 +483,8 @@ test('generic clause research compares whole-selection and context-unit extracti
 });
 
 test('generic clause research preserves conjunctions and source context', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(async installer => {
-    await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-    installer();
-    return compareGenericClauseExtraction(
-      'The article explains that grace and peace are central themes. The just shall live by faith.'
-    );
-  }, installGenericClauseExtractionResearch);
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The article explains that grace and peace are central themes. The just shall live by faith.');
 
   expect(result.source).toContain('grace and peace');
   expect(result.units.some(unit => unit.includes('grace and peace'))).toBe(true);
@@ -491,14 +493,8 @@ test('generic clause research preserves conjunctions and source context', async 
 });
 
 test('generic clause research returns an empty review queue for unrelated prose', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(async installer => {
-    await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-    installer();
-    return compareGenericClauseExtraction(
-      'This article compares publishing methods, archival systems, and modern research workflows.'
-    );
-  }, installGenericClauseExtractionResearch);
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'This article compares publishing methods, archival systems, and modern research workflows.');
 
   expect(result.candidates).toEqual([]);
   expect(result.reviewQueue).toEqual([]);
