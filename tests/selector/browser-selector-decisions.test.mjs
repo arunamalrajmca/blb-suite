@@ -482,6 +482,19 @@ test("test-only browser edits reuse the required reference workflow classifier",
   assert.match(workflow, /npx playwright test --config=playwright\.config\.js "\$\{specs\[@\]\}"/);
 });
 
+test("test-only residual-quality audit edits select their dedicated reference matrix", () => {
+  withFixture((root, base) => {
+    commitChange(root, "tests/browser/multiverse-disjoint-chapter-post.spec.js", "test('updated residual audit');\\n");
+    const output = select(root, base);
+    assert.match(output, /changed_specs=tests\\/browser\\/multiverse-disjoint-chapter-post\\.spec\\.js/);
+    assert.match(output, /reference_required=true/);
+    const selectedMatrix = selectReferenceMatrix(JSON.parse(referenceMatrixSource), {
+      changedSpecs: "tests/browser/multiverse-disjoint-chapter-post.spec.js"
+    });
+    assert.deepEqual(selectedMatrix.map(entry => entry.group), ["multiverse-disjoint-chapter-post"]);
+  });
+});
+
 test("MultiVerse tab-reuse regressions share the Group A runner with conservative full-suite coverage", () => {
   const workflow = readFileSync(
     new URL("../../.github/workflows/browser-e2e-groups.yml", import.meta.url),
