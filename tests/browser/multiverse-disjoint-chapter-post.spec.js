@@ -406,9 +406,6 @@ test('250-point selection compares production baseline with context-preserving a
     expect(reviewed?.qualityStatus).toBe('retained');
     expect(reviewed?.outputPhrase).toBe(phrase);
   }
-  for (const phrase of comparison.contextQualityTerms.filter(term => /\\band\\b/i.test(term))) {
-    expect(await Promise.resolve(phrase)).toBeTruthy();
-  }
   expect(comparison.contextQualityTerms).not.toContain('is love joy');
   expect(comparison.contextQualityTerms).not.toContain('spirit the word');
   for (const phrase of comparison.contextPreservingTerms) {
