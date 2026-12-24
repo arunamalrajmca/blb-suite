@@ -195,7 +195,7 @@ test("arbitrary webpage selection browser tests are routed to their dedicated Re
     commitChange(root, "tests/browser/arbitrary-webpage-selection-matrix.spec.js", "// changed arbitrary webpage selection coverage\n");
     const output = select(root, base);
     assert.match(output, /full_browser_suite=false/);
-    assert.match(output, /changed_specs=tests\\/browser\\/arbitrary-webpage-selection-matrix\\.spec\\.js/);
+    assert.ok(output.includes("changed_specs=tests/browser/arbitrary-webpage-selection-matrix.spec.js"));
     assert.match(output, /reference_required=true/);
     assert.match(output, /group_a_required=false/);
   });
