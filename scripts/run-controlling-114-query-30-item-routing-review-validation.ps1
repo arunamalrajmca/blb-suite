@@ -1,0 +1,46 @@
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$input = Join-Path $repoRoot 'inputs/controlling-114-query-30-item-routing-review-validation-input.json'
+$runner = Join-Path $repoRoot 'scripts/run-refined-blb-phrase-validation.js'
+$output = 'artifacts/controlling-114-query-30-item-routing-review-validation'
+
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw 'Node.js is required. Install Node.js, reopen PowerShell, and rerun this script.'
+}
+if (-not (Test-Path $input)) { throw "Validation input is missing: $input" }
+if (-not (Test-Path $runner)) { throw "Live BLB runner is missing: $runner" }
+
+$inputData = Get-Content $input -Raw | ConvertFrom-Json
+if ($inputData.expectedCount -ne 4 -or $inputData.phrases.Count -ne 4) {
+    throw "Expected exactly 4 proposed replacement phrases; found $($inputData.phrases.Count). No searches started."
+}
+
+$env:BLB_CANDIDATE_INPUT = 'inputs/controlling-114-query-30-item-routing-review-validation-input.json'
+$env:BLB_VALIDATION_OUTPUT_DIR = $output
+$env:BLB_SEARCH_CONCURRENCY = '2'
+$env:BLB_SEARCH_TIMEOUT_MS = '45000'
+
+Write-Host '[READY] Four proposed routing-anchor replacements' -ForegroundColor Green
+Write-Host '[INFO] Searches: 4 proposed phrases only; no baseline searches will be repeated.'
+Write-Host '[INFO] Concurrency: 2; heartbeat: every 30 seconds.'
+Write-Host '[INFO] Results: ' (Join-Path $repoRoot $output)
+Write-Host '[INFO] Keep the temporary Chromium window open until [COMPLETE].'
+Write-Host ''
+
+Push-Location $repoRoot
+try {
+    node $runner
+    $runnerExit = $LASTEXITCODE
+}
+finally {
+    Pop-Location
+    Remove-Item Env:BLB_CANDIDATE_INPUT -ErrorAction SilentlyContinue
+    Remove-Item Env:BLB_VALIDATION_OUTPUT_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:BLB_SEARCH_CONCURRENCY -ErrorAction SilentlyContinue
+    Remove-Item Env:BLB_SEARCH_TIMEOUT_MS -ErrorAction SilentlyContinue
+}
+if ($runnerExit -ne 0) {
+    throw "Live BLB validation exited with code $runnerExit. Keep the checkpoint and retry only unresolved searches."
+}
+Write-Host '[OK] All 4 searches completed. Review results.json and results.csv before accepting any anchor.' -ForegroundColor Green
