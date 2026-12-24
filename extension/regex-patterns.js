@@ -129,8 +129,8 @@ globalThis.BLBShared = Object.freeze({
       if (!trustedHost && /tamil|tamizh/i.test(raw)) return true;
       // Browser extension-management pages are intentionally excluded from the sensitive-site list.
       // Other browser-internal pages remain restricted.
-      if (/^(?:chrome|brave):\\/\\/extensions(?:[/?#]|$)/i.test(raw)) return false;
-      if (/^(?:chrome|brave):\\/\\//i.test(raw)) return true;
+      if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
+      if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
       if (!url) return this.isSensitiveSiteHostname(raw);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') {
         return this.isSensitiveSiteHostname(url.hostname);
