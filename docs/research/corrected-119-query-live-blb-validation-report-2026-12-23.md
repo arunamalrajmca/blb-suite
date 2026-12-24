@@ -22,7 +22,7 @@ The checks cover live search completion, extractable KJV verse links, and normal
 | Approved source | `docs/research/revised-holy-spirit-250-point-source.md` |
 | Source branch | `research/apply-approved-group-w-source-dispositions` |
 | Source blob SHA | `6d6a184a12eb9d148f38a697e207a120ad06448f` |
-| Validation input | `corrected-120-query-live-blb-input.json` (historical filename; content expects 119) |
+| Validation input | `inputs/corrected-120-query-live-blb-input.json` (historical filename; content expects 119) |
 | Validation input branch | `tools/local-live-blb-criteria-comparison` |
 | Validation input blob SHA | `415706087f8c9cdcaf78b20cca80372e4cc7dd44` |
 | Expected queries | 119 |
