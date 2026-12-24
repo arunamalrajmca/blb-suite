@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { installExperimentalResidualPhraseQualityHelpers } = require('../fixtures/experimental-residual-phrase-quality-helpers');
+const { installExperimentalResidualPhraseQualityHelpers } = require('../../docs/research/archive/residual-phrase-experiment/experimental-residual-phrase-quality-helpers');
 
 test.beforeEach(async ({ extensionWorker }) => {
   await extensionWorker.evaluate(installExperimentalResidualPhraseQualityHelpers);
@@ -111,7 +111,7 @@ test('250-point source selection preserves conjunctions for experimental residua
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
   const trace = await extensionWorker.evaluate(async rawSelection => {
@@ -297,11 +297,11 @@ test('250-point selection compares production baseline with context-preserving a
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
   const labels = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '../fixtures/context-residual-quality-labels.json'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/context-residual-quality-labels.json'),
     'utf8'
   ));
   const comparison = await extensionWorker.evaluate(async ({rawSelection, labelEntries}) => {
@@ -501,7 +501,7 @@ test('250-point selection experimental union preserves both extraction approache
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
   const result = await extensionWorker.evaluate(async rawSelection => {
@@ -582,7 +582,7 @@ test('builds a live Criteria Search review report for production and experimenta
   const fs = require('node:fs');
   const path = require('node:path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
 
@@ -734,7 +734,7 @@ small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background
 const holySpirit250Fs = require('node:fs');
 const holySpirit250Path = require('node:path');
 const holySpirit250PointFixture = holySpirit250Fs.readFileSync(
-  holySpirit250Path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+  holySpirit250Path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
   'utf8'
 );
 const holySpirit250CheckpointDirectory = process.env.BLB_CI_CHECKPOINT_DIR ||
@@ -1130,7 +1130,7 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
 
