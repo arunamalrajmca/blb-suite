@@ -274,6 +274,7 @@ export const mappedSpecs = new Set(["tests/browser/conditional-content-script-re
   "tests/browser/case-sensitive-routing-behavior.spec.js",
   "tests/browser/kjv-corpus-lazy-loading.spec.js",
   "tests/browser/generic-selection-extraction.spec.js",
+  "tests/browser/arbitrary-webpage-selection-matrix.spec.js",
   "tests/browser/explicit-reference-phrase-index-guard.spec.js",
   "tests/browser/redirect-toggle-isolation.spec.js",
   "tests/browser/multiverse-clipboard-reference-pattern.spec.js",
@@ -387,7 +388,8 @@ export const referenceRequiredSpecs = new Set([
   "tests/browser/pdf-selection-regressions.spec.js",
   "tests/browser/source-page-button-redirect-separation.spec.js",
   "tests/browser/master-toggle-four-action-recovery.spec.js",
-  "tests/browser/generic-selection-extraction.spec.js"
+  "tests/browser/generic-selection-extraction.spec.js",
+  "tests/browser/arbitrary-webpage-selection-matrix.spec.js"
 ]);
 
 
@@ -418,5 +420,6 @@ export const referenceDelegatedSpecs = new Set([
   "tests/browser/pr-422-feature-regressions.spec.js",
   "tests/browser/site-registration-opt-out-race.spec.js",
   "tests/browser/source-page-button-redirect-separation.spec.js",
-  "tests/browser/generic-selection-extraction.spec.js"
+  "tests/browser/generic-selection-extraction.spec.js",
+  "tests/browser/arbitrary-webpage-selection-matrix.spec.js"
 ]);
