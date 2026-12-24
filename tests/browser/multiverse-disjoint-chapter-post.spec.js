@@ -1293,3 +1293,129 @@ test('unique mixed-reference residual wording still opens its single KJV verse d
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
   expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
 });
+
+test('targeted exact KJV follow-up clauses resolve to their expected live BLB results', async ({ extensionWorker, page }, testInfo) => {
+  test.setTimeout(10 * 60 * 1000);
+  const phrases = [
+    {phrase:'the firstfruits of the Spirit', expected:['rom/8/23'], sourcePoint:32},
+    {phrase:'will also raise up us by his own power', expected:['1co/6/14'], sourcePoint:62},
+    {phrase:'strengthened with might by his Spirit in the inner man', expected:['eph/3/16'], sourcePoint:127},
+    {phrase:'put on the new man', expected:['eph/4/24','col/3/10'], sourcePoint:136},
+    {phrase:'fashioned like unto his glorious body', expected:['phl/3/21'], sourcePoint:164},
+    {phrase:'Rejoice evermore', expected:['1th/5/16'], sourcePoint:165},
+    {phrase:'labour of love', expected:['1th/1/3'], sourcePoint:188},
+    {phrase:'patience of hope', expected:['1th/1/3'], sourcePoint:188},
+    {phrase:'hold fast the form of sound words', expected:['2ti/1/13'], sourcePoint:231}
+  ];
+
+  const prepared = await extensionWorker.evaluate(async items => {
+    await ensureKjvVerseCorpusLoaded();
+    return items.map(item => {
+      const words = normalizeKjvPassageWords(item.phrase);
+      const matches = (KJV_CORPUS_VERSES || []).filter(entry => {
+        const verseWords = normalizeKjvPassageWords(entry[3]);
+        if (verseWords.length < words.length) return false;
+        for (let start = 0; start <= verseWords.length - words.length; start++) {
+          if (words.every((word, offset) => verseWords[start + offset] === word)) return true;
+        }
+        return false;
+      }).map(entry => String(Number(entry[0])) + ':' + Number(entry[1]) + ':' + Number(entry[2]));
+      const url = new URL(BLBShared.urls.blbSearch);
+      url.searchParams.set('Criteria', '"' + item.phrase + '"');
+      url.searchParams.set('t', 'KJV');
+      return {...item, corpusMatches:matches, searchUrl:url.toString()};
+    });
+  }, phrases);
+
+  const results = [];
+  for (let index = 0; index < prepared.length; index++) {
+    const item = prepared[index];
+    console.log('TARGETED_KJV_BL B_START ' + JSON.stringify({
+      item:index + 1,total:prepared.length,sourcePoint:item.sourcePoint,phrase:item.phrase
+    }));
+    expect(item.corpusMatches.length, item.phrase + ' must be exact continuous KJV wording').toBe(item.expected.length);
+
+    let response = null;
+    let navigationError = '';
+    try {
+      response = await page.goto(item.searchUrl, {waitUntil:'commit',timeout:30000});
+    } catch (error) {
+      navigationError = String(error?.message || error);
+    }
+
+    const expectedSearchUrl = new URL(item.searchUrl);
+    const isExpectedSearchFrame = frame => {
+      try {
+        const current = new URL(frame.url());
+        return current.hostname.toLowerCase() === expectedSearchUrl.hostname.toLowerCase() &&
+          current.pathname === '/search/search.cfm' &&
+          String(current.searchParams.get('Criteria') || '').trim() === '"' + item.phrase + '"' &&
+          String(current.searchParams.get('t') || 'KJV').toUpperCase() === 'KJV';
+      } catch {
+        return false;
+      }
+    };
+
+    let resultFrame = null;
+    let resultBody = '';
+    const deadline = Date.now() + 35000;
+    while (Date.now() < deadline && !resultFrame) {
+      for (const frame of page.frames()) {
+        if (!isExpectedSearchFrame(frame)) continue;
+        const body = await frame.locator('body').innerText().catch(() => '');
+        if (/occurs?\s+[\d,]+\s+times?\s+in\s+[\d,]+\s+verses?/i.test(body) ||
+            /no results|no verses found|no matches/i.test(body)) {
+          resultFrame = frame;
+          resultBody = body;
+          break;
+        }
+      }
+      if (!resultFrame) await page.waitForTimeout(300);
+    }
+
+    const summary = resultBody.match(/occurs?\s+([\d,]+)\s+times?\s+in\s+([\d,]+)\s+verses?/i);
+    const noResults = /no results|no verses found|no matches/i.test(resultBody);
+    const references = resultFrame
+      ? await resultFrame.locator('#wordsTbody > div[id^="bVerse_"] a[href^="/kjv/"]').evaluateAll(anchors =>
+          anchors.map(anchor => {
+            const match = new URL(anchor.href).pathname.match(/^\/kjv\/([^/]+)\/(\d+)\/(\d+)/i);
+            return match ? match[1].toLowerCase() + '/' + match[2] + '/' + match[3] : null;
+          }).filter(Boolean)
+        )
+      : [];
+    const result = {
+      phrase:item.phrase,
+      sourcePoint:item.sourcePoint,
+      expected:item.expected,
+      corpusMatches:item.corpusMatches,
+      httpStatus:response?.status() ?? null,
+      finalUrl:resultFrame?.url() || page.url(),
+      reportedOccurrences:summary ? Number(summary[1].replace(/,/g,'')) : null,
+      reportedVerseCount:summary ? Number(summary[2].replace(/,/g,'')) : null,
+      references,
+      noResults,
+      navigationError,
+      bodyExcerpt:resultBody.slice(0,900)
+    };
+    results.push(result);
+
+    expect(navigationError, item.phrase + ' navigation should complete').toBe('');
+    expect(response?.status(), item.phrase + ' should return HTTP 200').toBe(200);
+    expect(resultFrame, item.phrase + ' should render its requested KJV Criteria result frame').not.toBeNull();
+    expect(noResults, item.phrase + ' should return KJV results').toBe(false);
+    expect(summary, item.phrase + ' should render an occurrence summary').not.toBeNull();
+    expect(result.reportedVerseCount, item.phrase + ' result count should match the exact KJV corpus').toBe(item.expected.length);
+    for (const expectedRef of item.expected) {
+      expect(references, item.phrase + ' should include ' + expectedRef).toContain(expectedRef);
+    }
+    console.log('TARGETED_KJV_BL B_DONE ' + JSON.stringify({
+      item:index + 1,total:prepared.length,phrase:item.phrase,
+      verses:result.reportedVerseCount,refs:references
+    }));
+  }
+
+  await testInfo.attach('targeted-kjv-follow-up-live-blb-results.json', {
+    body:Buffer.from(JSON.stringify({purpose:'Research-only follow-up to the 31 historical KJV-only residual failures',results},null,2)),
+    contentType:'application/json'
+  });
+});
