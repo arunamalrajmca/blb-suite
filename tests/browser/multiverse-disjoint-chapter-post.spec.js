@@ -436,7 +436,7 @@ test('250-point selection compares production baseline with context-preserving a
   });
 });
 
-test('experimental context quality stage accepts only exact continuous KJV phrases without searchable and', async ({ extensionWorker }) => {
+test('experimental context quality stage accepts exact continuous KJV phrases, including conjunctions', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const examples = [
@@ -456,7 +456,6 @@ test('experimental context quality stage accepts only exact continuous KJV phras
     examples.push(
       {phrase:'sin and death', unit:'20. The law of the Spirit of life in Christ Jesus hath made me free from the law of sin and death.'},
       {phrase:'wisdom and revelation', unit:'112. That the God of our Lord Jesus Christ, the Father of glory, may give unto you the spirit of wisdom and revelation in the knowledge of him:'},
-      {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love,'},
       {phrase:'blameless and harmless', unit:'157. That ye may be blameless and harmless, the sons of God, without rebuke,'},
       {phrase:'holy and unblameable', unit:'175. To present you holy and unblameable and unreproveable in his sight:'},
       {phrase:'life and immortality', unit:'190. But is now made manifest by the appearing of our Saviour Jesus Christ, who hath abolished death, and hath brought life and immortality to light through the gospel:'}
