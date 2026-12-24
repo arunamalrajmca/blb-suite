@@ -25,6 +25,7 @@ test('required HTTP/HTTPS host permissions', () => {
 test('content-script coverage includes BLB and PDF-only local runtime patterns', () => {
   const m = JSON.parse(read('manifest.json'));
   const background = read('background.js');
+  const pdfHelpers = read('pdf-background-helpers.js');
   const localStart = background.indexOf('const LOCAL_FILE_CONTENT_SCRIPT_PATTERNS = Object.freeze([');
   const localEnd = background.indexOf(']);', localStart);
   assert(localStart >= 0 && localEnd > localStart, 'local-file runtime match patterns missing');
@@ -115,9 +116,10 @@ test('Rediscover, Sagacity, and TSK use the existing nested-page MultiVerse coll
 
 test('PDF preference keys and core injection are consistent across popup and background', () => {
   const background = read('background.js');
+  const pdfHelpers = read('pdf-background-helpers.js');
   const popup = read('popup.js');
-  assert(background.includes("if (/^https?:/i.test(raw) && looksPdf)"),
-    'background must classify hosted PDFs with the same synthetic key as popup.js');
+  assert(pdfHelpers.includes("if (/^https?:/i.test(raw) && looksPdf)"),
+    'background PDF helper must classify hosted PDFs with the same synthetic key as popup.js');
   assert(background.includes('const primaryFiles = files.filter(file => !optionalRedirectFiles.includes(file));'),
     'optional redirect scripts must be separated from the core content bundle');
   assert(background.includes('await injectOptionalRedirectFiles();'),
