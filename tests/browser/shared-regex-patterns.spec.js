@@ -835,6 +835,27 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   expect(result.stillSensitiveProvider).toBe(true);
 });
 
+test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
+  const keywords = ['gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace'];
+  const result = await extensionWorker.evaluate(keywords => keywords.map(keyword => {
+    const hostname = keyword + '.example';
+    return {
+      keyword,
+      trusted: BLBShared.isTrustedBibleRelatedHostname(hostname),
+      sensitiveUrl: BLBShared.isSensitiveSiteUrl('https://' + hostname + '/account/payments?next=medical')
+    };
+  }), keywords);
+
+  expect(result).toEqual(keywords.map(keyword => ({
+    keyword,
+    trusted: true,
+    sensitiveUrl: false
+  })));
+  expect(await extensionWorker.evaluate(() =>
+    BLBShared.isTrustedBibleRelatedHostname('example.com')
+  )).toBe(false);
+});
+
 test('dynamic registration pre-injection exclusions follow the shared hostname and URL-keyword policy', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     ordinary: sensitiveUrlExclusionPatternsForMatchPattern('https://example.com/*'),
