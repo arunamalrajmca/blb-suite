@@ -5853,7 +5853,11 @@ function isExperimentalUnionResidualPhraseQualityCandidate(phrase) {
   if (!words.length) return false;
   // Reject known weak fragments before corpus matching: a literal KJV occurrence
   // does not by itself make an incomplete or misleading residual useful.
-  if (KJV_PASSAGE_WEAK_SHORT.has(words.join(' '))) return false;
+  // Keep this experimental-only list separate from the production short-phrase
+  // policy; "spirit the word" is a malformed remnant of "the Spirit and the word".
+  const experimentalWeakFragments = new Set(['spirit the word']);
+  if (experimentalWeakFragments.has(words.join(' ')) ||
+      KJV_PASSAGE_WEAK_SHORT.has(words.join(' '))) return false;
   // Short legacy terms must pass the same KJV phrase-index gate as the
   // enhanced scanner; otherwise the union would reintroduce noisy pairs.
   if (words.length === 2) return isKjvScannerCandidate(words.join(' '), 2);
