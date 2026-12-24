@@ -1,4 +1,5 @@
 const { test, expect } = require('./fixtures');
+const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
 
 // These fixtures intentionally use ordinary article-style prose and no
 // Holy-Spirit source-point IDs or curated inventory phrases. They exercise
