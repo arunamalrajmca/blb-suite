@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { installExperimentalResidualPhraseQualityHelpers } = require('../fixtures/experimental-residual-phrase-quality-helpers');
+const { installExperimentalResidualPhraseQualityHelpers } = require('../../docs/research/archive/residual-phrase-experiment/experimental-residual-phrase-quality-helpers');
 
 test.beforeEach(async ({ extensionWorker }) => {
   await extensionWorker.evaluate(installExperimentalResidualPhraseQualityHelpers);
@@ -111,7 +111,7 @@ test('250-point source selection preserves conjunctions for experimental residua
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
     'utf8'
   );
   const trace = await extensionWorker.evaluate(async rawSelection => {
@@ -301,7 +301,7 @@ test('250-point selection compares production baseline with context-preserving a
     'utf8'
   );
   const labels = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '../fixtures/context-residual-quality-labels.json'),
+    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/context-residual-quality-labels.json'),
     'utf8'
   ));
   const comparison = await extensionWorker.evaluate(async ({rawSelection, labelEntries}) => {
