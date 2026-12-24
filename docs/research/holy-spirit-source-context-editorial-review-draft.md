@@ -1107,9 +1107,9 @@ The controlling historical failure list is from [workflow 51036215486](https://g
 The later 250-point live run, [workflow 51076386325](https://github.com/arunamalrajmca/blb-suite/actions/runs/51076386325), demonstrates the corrected candidate-level treatment:
 
 - 250/250 point records completed: 101 with one or more searchable exact-KJV candidates and 149 with no searchable residual.
-- 109 actual quoted KJV Criteria searches completed with HTTP 200.
+- 109 actual **unquoted** multiword BLB Criteria navigations completed with HTTP 200. This confirmed navigation and result-frame loading, not exact-phrase search semantics.
 - 55 rejected candidates across 50 points were preserved as diagnostics rather than turning the entire source point into a test failure.
-- This later run had no failed source-point records. It does not imply that every rejected phrase should be repaired or that every source statement deserves a Criteria query.
+- This later run had no failed source-point records. It does not imply that every rejected phrase should be repaired or that every source statement deserves a Criteria query. Exact quoted-phrase semantics for the nine new candidates are established separately by workflow 51506077314 below.
 
 The 31 historical point IDs are exactly: 21, 29, 32, 39, 44, 62, 73, 90, 110, 117, 125, 127, 130, 136, 145, 148, 152, 164, 165, 167, 174, 179, 183, 184, 188, 191, 208, 221, 229, 231, and 247.
 
