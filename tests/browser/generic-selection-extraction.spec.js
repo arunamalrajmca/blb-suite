@@ -355,3 +355,49 @@ test('generic classifier can find a partial KJV quotation inside unrelated artic
     to: 16
   });
 });
+
+
+test('generic classifier resolves exact KJV clauses across unrelated subjects and books', async ({ extensionWorker }) => {
+  const cases = [
+    { selection: 'In the beginning God created the heaven and the earth', book: 'genesis', chapter: 1, verse: 1 },
+    { selection: 'The LORD is my shepherd; I shall not want', book: 'psalms', chapter: 23, verse: 1 },
+    { selection: 'A soft answer turneth away wrath', book: 'proverbs', chapter: 15, verse: 1 },
+    { selection: 'I am the way, the truth, and the life', book: 'john', chapter: 14, verse: 6 },
+    { selection: 'be not conformed to this world', book: 'romans', chapter: 12, verse: 2 },
+    { selection: 'My grace is sufficient for thee', book: '2 corinthians', chapter: 12, verse: 9 },
+    { selection: 'I can do all things through Christ which strengtheneth me', book: 'philippians', chapter: 4, verse: 13 },
+    { selection: 'Casting all your care upon him; for he careth for you', book: '1 peter', chapter: 5, verse: 7 }
+  ];
+
+  const results = await extensionWorker.evaluate(async cases => {
+    await ensureKjvVerseCorpusLoaded();
+    const results = [];
+    for (const item of cases) {
+      const result = await classifySelectionForBlb(item.selection);
+      results.push({
+        selection: item.selection,
+        valid: result.valid,
+        type: result.type,
+        directRef: result.directRef && {
+          book: result.directRef.book,
+          chapter: result.directRef.chapter,
+          from: result.directRef.from,
+          to: result.directRef.to
+        }
+      });
+    }
+    return results;
+  }, cases);
+
+  expect(results).toHaveLength(cases.length);
+  for (let i = 0; i < cases.length; i++) {
+    expect(results[i].valid, cases[i].selection).toBe(true);
+    expect(results[i].type, cases[i].selection).toBe('KJV_REFERENCE_RANGE');
+    expect(results[i].directRef, cases[i].selection).toEqual({
+      book: cases[i].book,
+      chapter: cases[i].chapter,
+      from: cases[i].verse,
+      to: cases[i].verse
+    });
+  }
+});
