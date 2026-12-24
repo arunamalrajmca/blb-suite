@@ -267,3 +267,82 @@ test('case-sensitive omnibox searches open an unambiguous single verse directly'
   }
 });
 
+
+
+test('MV3 worker preserves multiple exact-case matches for MultiVerse routing', async ({ extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: true });
+  const captured = await extensionWorker.evaluate(async () => {
+    await ensureKjvOriginalCaseCorpusLoaded();
+    const originalOpen = openBlbMultiVerseRefs;
+    let routed = null;
+    try {
+      globalThis.openBlbMultiVerseRefs = async (refs, active, options) => {
+        routed = {
+          refs: refs.map(ref => ({
+            book: ref.book,
+            bookNumber: ref.bookNumber,
+            chapter: ref.chapter,
+            from: ref.from,
+            to: ref.to,
+            version: ref.version
+          })),
+          active,
+          preferredTabId: options?.preferredTabId ?? null
+        };
+        return { ok: true, count: refs.length, batchCount: 1, tabIds: [] };
+      };
+      await handleOmniboxCommand('cs LORD', 'newBackgroundTab');
+      return routed;
+    } finally {
+      globalThis.openBlbMultiVerseRefs = originalOpen;
+    }
+  });
+
+  expect(captured, 'multiple exact-case LORD matches must reach the MultiVerse manager').toBeTruthy();
+  expect(captured.refs.length).toBeGreaterThan(1);
+  expect(captured.refs.every(ref =>
+    Number.isInteger(ref.bookNumber) &&
+    Number.isInteger(ref.chapter) &&
+    Number.isInteger(ref.from) &&
+    ref.from === ref.to &&
+    ref.version === 'kjv'
+  )).toBe(true);
+});
+
+test('MV3 worker sends a zero-result exact-case query to BLB Criteria Search', async ({ extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: true });
+  const beforeIds = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => tab.id))
+  );
+  const query = 'LORD ZXQWVUQKJH';
+  try {
+    await extensionWorker.evaluate(async value => {
+      await handleOmniboxCommand('cs ' + value, 'newBackgroundTab');
+    }, query);
+
+    await expect.poll(async () => extensionWorker.evaluate(({ beforeIds, query }) =>
+      chrome.tabs.query({}).then(tabs => tabs.some(tab => {
+        if (beforeIds.includes(tab.id)) return false;
+        const url = String(tab.url || tab.pendingUrl || '');
+        if (!/^https:\/\/(?:www\.)?blueletterbible\.org\/search\/search\.cfm\?/i.test(url)) return false;
+        try {
+          const criteria = new URL(url).searchParams.get('Criteria') || '';
+          return decodeURIComponent(criteria.replace(/\+/g, ' ')).toLowerCase().includes(query.toLowerCase());
+        } catch (_) {
+          return url.toLowerCase().includes(encodeURIComponent(query).toLowerCase());
+        }
+      }))
+    , { beforeIds, query }), {
+      timeout: 10000,
+      intervals: [100, 200, 300]
+    }).toBe(true);
+  } finally {
+    await extensionWorker.evaluate(beforeIds => chrome.tabs.query({}).then(async tabs => {
+      for (const tab of tabs) {
+        if (!beforeIds.includes(tab.id) && Number.isInteger(tab.id)) {
+          await chrome.tabs.remove(tab.id).catch(() => {});
+        }
+      }
+    }), beforeIds);
+  }
+});
