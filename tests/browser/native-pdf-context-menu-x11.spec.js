@@ -167,7 +167,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     const pageCenterX = windowSize.X + viewportOffsetX
       + Math.round(viewport.width / 2) + 143;
     const centerY = windowSize.Y + viewportOffsetY
-      + Math.round(viewport.height / 2) + 201;
+      + Math.round(viewport.height / 2) + 179;
     console.log('Native PDF viewport-to-screen mapping: ' + JSON.stringify({
       windowSize, viewport, viewportOffsetX, viewportOffsetY, pageCenterX, centerY
     }));
