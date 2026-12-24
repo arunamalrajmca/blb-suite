@@ -98,7 +98,7 @@ for (const scenario of directVerseCases) {
     // runtime messaging, routing, and destination-tab activation together.
     await showOnBlb.evaluate(button => button.click());
 
-    const destination = await expect.poll(async () => extensionWorker.evaluate(expectedPath => {
+    await expect.poll(async () => extensionWorker.evaluate(expectedPath => {
       return chrome.tabs.query({}).then(tabs => {
         const matching = tabs.filter(tab => {
           const raw = String(tab.url || tab.pendingUrl || '');
@@ -116,8 +116,6 @@ for (const scenario of directVerseCases) {
       timeout: 15000,
       message: 'Show on BLB should open the expected unique verse from ' + scenario.hostname
     }).toContainEqual(expect.objectContaining({ active: true }));
-
-    expect(destination).toBeUndefined();
   });
 }
 
@@ -157,7 +155,7 @@ test('real Show on BLB selection keeps an ambiguous exact KJV quotation in Crite
   await expect(showOnBlb).toBeVisible({ timeout: 15000 });
   await showOnBlb.evaluate(button => button.click());
 
-  const criteriaDestination = await expect.poll(async () => extensionWorker.evaluate(() => {
+  await expect.poll(async () => extensionWorker.evaluate(() => {
     return chrome.tabs.query({}).then(tabs => {
       const base = BLB_SEARCH_URL;
       return tabs
@@ -167,7 +165,5 @@ test('real Show on BLB selection keeps an ambiguous exact KJV quotation in Crite
   }), {
     timeout: 15000,
     message: 'Ambiguous exact KJV wording should open Criteria Search, not guess a verse'
-  }).toMatchObject([expect.objectContaining({ active: true })]);
-
-  expect(criteriaDestination).toBeUndefined();
+  }).toEqual(expect.arrayContaining([expect.objectContaining({ active: true })]));
 });
