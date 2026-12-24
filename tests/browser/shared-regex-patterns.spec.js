@@ -246,7 +246,7 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     unrelatedRuLookalike: false
   });
 
-    const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
+    const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example', 'scripture.example', 'biblical.example', 'christianity.example', 'ministry.example', 'apostolic.example', 'disciple.example', 'messiah.example', 'calvary.example'];
     await extensionStorage.set({
       masterEnabled: true,
       pageSelectionButtonSites: Object.fromEntries(hosts.map(host => [host, true])),
@@ -836,7 +836,7 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
 });
 
 test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
-  const keywords = ['gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah'];
+  const keywords = ['gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah', 'scripture', 'biblical', 'christianity', 'ministry', 'apostolic', 'disciple', 'messiah', 'calvary'];
   const result = await extensionWorker.evaluate(keywords => keywords.map(keyword => {
     const hostname = keyword + '.example';
     return {
