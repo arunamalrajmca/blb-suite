@@ -1420,8 +1420,11 @@ test("full audit delegates performance and physical-input tests to workflows tri
     "the physical Alt+B test must have a dedicated native-browser owner");
   assert.ok(native.includes("tests/browser/native-prerender-activation.spec.js"),
     "both native prerender tests must execute in the Xvfb-backed browser workflow");
-  assert.ok(!native.includes("tests/browser/native-pdf-context-menu-x11.spec.js"),
-    "the native shortcut workflow must not execute or own the isolated PDF interaction");
+  assert.ok(native.includes("tests/browser/native-pdf-context-menu-x11.spec.js") &&
+    native.includes("native Chromium optional-host permission prompt accepts a real grant under X11"),
+    "the native shortcut workflow must retain the separate optional-host permission prompt regression");
+  assert.ok(!native.includes("native Chromium PDF viewer selection invokes the real extension context-menu item under X11"),
+    "the flaky native PDF viewer interaction must remain isolated from the shortcut workflow");
   assert.ok(nativePdf.includes("tests/browser/native-pdf-context-menu-x11.spec.js") &&
     nativePdf.includes("xvfb-run -a") &&
     nativePdf.includes("BLB_HEADFUL_EXTENSION_TESTS: '1'"),
