@@ -442,7 +442,7 @@ test('experimental context quality stage accepts exact continuous KJV phrases, i
     const examples = [
       {phrase:'the law through', unit:'21. fulfill the rightness of the law through love.'},
       {phrase:'christ through the', unit:'35. From the Father, by Christ, through the Spirit.'},
-      {phrase:'up the gift', unit:'229. He helps us in stirring up the gift of grace.'},
+      {phrase:'up the gift', unit:'229. He tells Timothy to stir up the gift of God.'},
       {phrase:'press toward the', unit:'162. I press toward the mark for the prize.'},
       {phrase:'joy and peace', unit:'52. The Lord fills us with joy and peace in believing.'},
       {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love.'},
@@ -1566,7 +1566,7 @@ test('experimental context quality stage rejects fragments, repairs obvious cont
   expect(byPhrase['the law through'].status).toBe('rejected');
   expect(byPhrase['christ through the'].status).toBe('rejected');
   expect(byPhrase['up the gift'].status).toBe('recovered');
-  expect(byPhrase['up the gift'].outputPhrase).toBe('stirring up the gift');
+  expect(byPhrase['up the gift'].outputPhrase).toBe('stir up the gift of god');
   expect(byPhrase['press toward the'].status).toBe('recovered');
   expect(byPhrase['press toward the'].outputPhrase).toBe('press toward the mark');
   expect(byPhrase['joy and peace'].status).toBe('retained');
