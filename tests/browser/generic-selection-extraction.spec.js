@@ -282,6 +282,7 @@ test('generic webpage selection spanning nested block elements preserves a conti
 
   const result = await extensionWorker.evaluate(async text => {
     await ensureKjvVerseCorpusLoaded();
+    // Browser selections across block elements can contain structural whitespace.
     const normalized = normalizeSelectedScriptureText(text);
     const classification = await classifySelectionForBlb(normalized);
     return { normalized, classification };
