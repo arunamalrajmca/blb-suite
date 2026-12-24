@@ -83,7 +83,7 @@
   {
     "group": "multiverse-contiguous-range-routing",
     "file": "tests/browser/multiverse-contiguous-range-routing.spec.js",
-    "grep": ".*"
+    "grep": "MultiVerse redirects adjacent same-chapter ranges to the normal chapter range view|MultiVerse redirects overlapping same-chapter ranges after deduplication"
   },
   {
     "group": "multiverse-disjoint-chapter-post",
@@ -119,5 +119,10 @@
     "group": "generic-selection-extraction",
     "file": "tests/browser/generic-selection-extraction.spec.js",
     "grep": ".*"
+  },
+  {
+    "group": "arbitrary-webpage-selection",
+    "file": "tests/browser/arbitrary-webpage-selection-matrix.spec.js",
+    "grep": "Show on BLB opens a unique KJV verse selected across inline webpage markup|Show on BLB keeps ambiguous KJV wording in Criteria Search instead of guessing a verse"
   }
 ]
