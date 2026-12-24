@@ -1,0 +1,32 @@
+{
+  "purpose": "Three targeted follow-up searches for the refined KJV phrase review",
+  "source": "refined-phrase-validation-review.md",
+  "productionRoutingChanged": false,
+  "expectedCount": 3,
+  "phrases": [
+    {
+      "index": "followup-1",
+      "originalPhrase": "eternal life",
+      "sourcePoint": 14,
+      "phrase": "raised up Christ from the dead",
+      "reference": "Romans 6:4; Romans 8:11; Colossians 2:12",
+      "reason": "Narrow the six-result query 'raised up from the dead' to test whether Christ-specific wording removes unrelated resurrection contexts."
+    },
+    {
+      "index": "followup-2",
+      "originalPhrase": "hold fast the form of sound words enabling",
+      "sourcePoint": 231,
+      "phrase": "keep by the Holy Ghost which dwelleth in us",
+      "reference": "2 Timothy 1:14",
+      "reason": "Test the KJV clause that explicitly identifies the Holy Ghost as the means by which the good thing is kept."
+    },
+    {
+      "index": "followup-3",
+      "originalPhrase": "grace of God",
+      "sourcePoint": 244,
+      "phrase": "teaching us that, denying ungodliness and worldly lusts",
+      "reference": "Titus 2:12",
+      "reason": "Test the KJV teaching clause that more directly supports the source point's claim about what grace teaches."
+    }
+  ]
+}
