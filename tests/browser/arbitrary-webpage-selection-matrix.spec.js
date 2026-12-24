@@ -14,6 +14,8 @@ async function enablePageSelectionForFixture(extensionWorker, extensionStorage, 
     pageSelectionButtonSites: { 'example.com': true }
   });
 
+  await page.goto(SOURCE_URL, { waitUntil: 'domcontentloaded' });
+
   await extensionWorker.evaluate(async originPattern => {
     if (!globalThis.__arbitrarySelectionOriginalContains) {
       globalThis.__arbitrarySelectionOriginalContains = chrome.permissions.contains;
@@ -24,7 +26,6 @@ async function enablePageSelectionForFixture(extensionWorker, extensionStorage, 
     await injectEnabledTabsForGrantedOrigins([originPattern]);
   }, SOURCE_ORIGIN);
 
-  await page.goto(SOURCE_URL, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => extensionWorker.evaluate(async url => {
     const [tab] = await chrome.tabs.query({ url });
     if (!Number.isInteger(tab?.id)) return false;
