@@ -10,6 +10,6 @@
     "test:static": "node scripts/validate-build.js && node scripts/audit-content-script-bundle.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.66.1"
   }
 }
