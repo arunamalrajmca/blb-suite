@@ -222,3 +222,48 @@ test('MV3 worker keeps the large exact-case corpus unloaded for a native-fallbac
     }), beforeIds);
   }
 });
+
+test('case-sensitive omnibox searches open an unambiguous single verse directly', async ({ extensionStorage, extensionWorker }) => {
+  await extensionStorage.set({ masterEnabled: true });
+  const beforeIds = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => tab.id))
+  );
+  const expected = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const match = findSingleKjvPhraseMatch('JAH');
+    if (!match) return null;
+    const book = BOOKS.find(item => Number(item.bookNumber) === Number(match[0]));
+    return book
+      ? 'https://www.blueletterbible.org/kjv/' + book.urlKey + '/' + match[1] + '/' + match[2] + '/'
+      : null;
+  });
+  expect(expected, 'JAH should have one case-insensitive KJV verse match').toBeTruthy();
+
+  try {
+    await extensionWorker.evaluate(async () => {
+      await handleOmniboxCommand('cs JAH', 'newBackgroundTab');
+    });
+    await expect.poll(async () => extensionWorker.evaluate(({ beforeIds, expectedUrl }) =>
+      chrome.tabs.query({}).then(tabs => tabs.some(tab =>
+        !beforeIds.includes(tab.id) &&
+        String(tab.url || tab.pendingUrl || '') === expectedUrl
+      ))
+    , { beforeIds, expectedUrl: expected }), {
+      timeout: 10000,
+      intervals: [100, 200, 300]
+    }).toBe(true);
+  } finally {
+    await extensionWorker.evaluate(({ beforeIds, expectedUrl }) =>
+      chrome.tabs.query({}).then(async tabs => {
+        for (const tab of tabs) {
+          if (!beforeIds.includes(tab.id) &&
+              String(tab.url || tab.pendingUrl || '') === expectedUrl &&
+              Number.isInteger(tab.id)) {
+            await chrome.tabs.remove(tab.id).catch(() => {});
+          }
+        }
+      })
+    , { beforeIds, expectedUrl: expected });
+  }
+});
+
