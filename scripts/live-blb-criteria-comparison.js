@@ -106,7 +106,7 @@ async function main() {
   if (allTerms.length !== 140) throw new Error('Expected 140 unique phrases; found ' + allTerms.length + '.');
   const allRows = allTerms.map(phrase => {
     const url = new URL(comparison.searchBaseUrl);
-    url.searchParams.set('Criteria', phrase);
+    url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     const quality = qualityByTerm.get(phrase);
     return { phrase, baseline: productionSet.has(phrase), experimental: experimentalSet.has(phrase),
