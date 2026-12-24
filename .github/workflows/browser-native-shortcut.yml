@@ -14,7 +14,6 @@ on:
       - 'tests/browser/native-prerender-activation.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
-      - '.github/workflows/browser-native-pdf-x11.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
       - 'package.json'
       - 'package-lock.json'
