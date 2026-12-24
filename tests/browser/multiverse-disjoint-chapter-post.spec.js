@@ -110,10 +110,12 @@ test('250-point source selection preserves conjunctions for experimental residua
     'utf8'
   );
   const trace = await extensionWorker.evaluate(async rawSelection => {
-    const normalizeExperimentalResidualBoundaryConnectors = value => String(value || '')
-      .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-      .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
-      .trim();
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
 
     await ensureKjvVerseCorpusLoaded();
     const normalized = normalizeSelectedScriptureText(rawSelection);
@@ -298,10 +300,12 @@ test('250-point selection compares production baseline with context-preserving a
     'utf8'
   ));
   const comparison = await extensionWorker.evaluate(async ({rawSelection, labelEntries}) => {
-    const normalizeExperimentalResidualBoundaryConnectors = value => String(value || '')
-      .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-      .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
-      .trim();
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
 
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
@@ -549,10 +553,12 @@ test('builds a live Criteria Search review report for production and experimenta
   );
 
   const comparison = await extensionWorker.evaluate(async rawSelection => {
-    const normalizeExperimentalResidualBoundaryConnectors = value => String(value || '')
-      .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-      .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
-      .trim();
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
 
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
@@ -768,10 +774,12 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
 
       try {
         const extracted = await extensionWorker.evaluate(async rawPoint => {
-    const normalizeExperimentalResidualBoundaryConnectors = value => String(value || '')
-      .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-      .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
-      .trim();
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
 
           await ensureKjvVerseCorpusLoaded();
           const normalized = normalizeSelectedScriptureText(rawPoint);
@@ -1162,10 +1170,12 @@ const mixedReferenceGraceLifeSelection = 'The Exercise of Godliness\n\nScripture
 
 async function captureMixedReferenceDestinations(extensionWorker, selection) {
   return extensionWorker.evaluate(async selectionText => {
-    const normalizeExperimentalResidualBoundaryConnectors = value => String(value || '')
-      .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-      .replace(/(?:\\s*\\b(?:and|or)\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
-      .trim();
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
 
     const decision = await classifySelectionForBlb(selectionText);
     const originalOpen = openBlbDestination;
