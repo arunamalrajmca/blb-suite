@@ -283,11 +283,9 @@ function installExperimentalResidualPhraseQualityHelpers() {
     if (!outputPhrase || hardReject.has(outputPhrase) || isWeak(recoveredWords)) {
       return {phrase, status:'rejected', outputPhrase:null, reason:'incomplete or malformed after source-context recovery', sourcePoint};
     }
-    // Criteria candidates must be exact, continuous KJV wording. The standalone
-    // conjunction "and" is not searchable and must not be carried into a query.
-    if (recoveredWords.includes('and')) {
-      return {phrase, status:'rejected', outputPhrase:null, reason:'standalone and is a non-searchable connector', sourcePoint};
-    }
+    // A conjunction is valid when it is part of an exact, continuous KJV
+    // phrase. Corpus verification, not the presence of "and", determines
+    // whether the recovered wording is searchable.
     if (!findExactKjvPhraseInLoadedCorpus(recoveredWords)) {
       return {phrase, status:'rejected', outputPhrase:null, reason:'not an exact continuous KJV phrase', sourcePoint};
     }
