@@ -237,3 +237,119 @@ test('generic KJV clause from an unrelated webpage opens Criteria Search when it
   expect(outcome.searches.length).toBeGreaterThan(0);
   expect(outcome.searches.some(tab => new URL(tab.url).searchParams.has('Criteria'))).toBe(true);
 });
+
+
+test('generic classifier resolves a partial exact KJV quotation without a curated phrase rule', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb('that he gave his only begotten Son');
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic webpage selection spanning nested block elements preserves a continuous KJV clause', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML = [
+      '<section><p>For God so loved</p>',
+      '<div><blockquote><p>the world</p></blockquote></div></section>'
+    ].join('');
+    document.body.append(article);
+    const range = document.createRange();
+    range.selectNodeContents(article);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const result = await extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    const normalized = normalizeSelectedScriptureText(text);
+    return { normalized, classification: classifySelectionForBlb(normalized) };
+  }, selectedText);
+
+  expect(result.normalized).toBe('For God so loved the world');
+  expect(result.classification.valid).toBe(true);
+  expect(result.classification.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.classification.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic webpage selection preserves a partial KJV quotation across nested inline markup', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML =
+      '<p id="partial-kjv">that he gave his <em>only begotten</em> <strong>Son</strong></p>';
+    document.body.append(article);
+    const paragraph = document.getElementById('partial-kjv');
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const result = await extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(normalizeSelectedScriptureText(text));
+  }, selectedText);
+
+  expect(selectedText).toBe('that he gave his only begotten Son');
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic classifier can find a partial KJV quotation inside unrelated article wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(
+      'The article quotes the words “that he gave his only begotten Son” as part of its explanation.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
