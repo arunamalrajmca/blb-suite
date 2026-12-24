@@ -24,7 +24,7 @@ export const featureSpecs = [
     specs: ["tests/browser/audit-defect-regressions.spec.js"]
   },
   {
-    paths: ["extension/background.js", "extension/manifest.json"],
+    paths: ["extension/background.js", "extension/pdf-background-helpers.js", "extension/manifest.json"],
     specs: [
       "tests/browser/conditional-content-script-registration.spec.js",
       "tests/browser/popup-master-toggle-regression.spec.js",
