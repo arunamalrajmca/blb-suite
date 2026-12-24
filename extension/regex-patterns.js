@@ -119,29 +119,31 @@ globalThis.BLBShared = Object.freeze({
     // navigations and SPA URL changes are always reclassified.
     if (raw === lastSensitiveSiteUrlInput) return lastSensitiveSiteUrlResult;
     const result = (() => {
+      // Parse a changed URL once, then reuse it for trusted-host and URL
+      // classification. Startup feature gates commonly call this function
+      // independently, so avoid duplicate URL construction on each new URL.
+      let url = null;
+      try { url = new URL(raw); } catch (_) {}
       // Trusted hosts bypass sensitive URL path/query keywords.
-      let trustedHost = false;
-      try { trustedHost = isTrustedBibleRelatedHostname(new URL(raw).hostname); } catch (_) {}
+      const trustedHost = Boolean(url && isTrustedBibleRelatedHostname(url.hostname));
       if (!trustedHost && /tamil|tamizh/i.test(raw)) return true;
       // Browser extension-management pages are intentionally excluded from the sensitive-site list.
       // Other browser-internal pages remain restricted.
-      if (/^(?:chrome|brave):\/\/extensions(?:[/?#]|$)/i.test(raw)) return false;
-      if (/^(?:chrome|brave):\/\//i.test(raw)) return true;
-      try {
-        const url = new URL(raw);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') return this.isSensitiveSiteHostname(raw);
-        // Classify only the host, path, and decoded query parameters. URL fragments
-        // are client-side state and often contain opaque/base64 application payloads;
-        // scanning them creates false positives on ordinary Google Search pages.
-        const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
-        const containsSensitiveKeyword = !trustedHost && searchableParts.some(part => {
-          const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
-          return this.sensitiveSiteUrlKeywordPattern.test(normalized);
-        });
-        return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
-      } catch (_) {
-        return this.isSensitiveSiteHostname(raw);
+      if (/^(?:chrome|brave):\\/\\/extensions(?:[/?#]|$)/i.test(raw)) return false;
+      if (/^(?:chrome|brave):\\/\\//i.test(raw)) return true;
+      if (!url) return this.isSensitiveSiteHostname(raw);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        return this.isSensitiveSiteHostname(url.hostname);
       }
+      // Classify only the host, path, and decoded query parameters. URL fragments
+      // are client-side state and often contain opaque/base64 application payloads;
+      // scanning them creates false positives on ordinary Google Search pages.
+      const searchableParts = [url.hostname, url.pathname, ...Array.from(url.searchParams.values())];
+      const containsSensitiveKeyword = !trustedHost && searchableParts.some(part => {
+        const normalized = String(part || '').toLowerCase().replace(/%[0-9a-f]{2}/gi, ' ');
+        return this.sensitiveSiteUrlKeywordPattern.test(normalized);
+      });
+      return containsSensitiveKeyword || this.isSensitiveSiteHostname(url.hostname);
     })();
     lastSensitiveSiteUrlInput = raw;
     lastSensitiveSiteUrlResult = result;
