@@ -1,0 +1,141 @@
+{
+  "purpose": "Live BLB Criteria validation of exact KJV anchors proposed by the 250-point source-context review. This input excludes the three anchors already manually verified by the user and excludes removals/holds with no approved searchable phrase.",
+  "source": "PR #1495 source-review-correction-validation inventory",
+  "productionRoutingChanged": false,
+  "expectedCount": 19,
+  "phrases": [
+    {
+      "sourcePoint": 12,
+      "originalPhrase": "Believers are buried with Christ by baptism into death",
+      "phrase": "buried with him by baptism into death",
+      "reference": "Romans 6:4",
+      "reason": "Exact continuous KJV phrase; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 13,
+      "originalPhrase": "Believers are risen with Christ through faith in God's operation",
+      "phrase": "risen with him through the faith of the operation of God",
+      "reference": "Colossians 2:12",
+      "reason": "Exact continuous KJV phrase; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 13,
+      "originalPhrase": "God hath raised us up together",
+      "phrase": "raised us up together",
+      "reference": "Ephesians 2:6",
+      "reason": "Exact continuous KJV phrase; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 33,
+      "originalPhrase": "The Spirit makes intercession for us",
+      "phrase": "maketh intercession for us",
+      "reference": "Romans 8:26",
+      "reason": "Exact KJV clause fragment; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 34,
+      "originalPhrase": "All things work together for good",
+      "phrase": "all things work together for good",
+      "reference": "Romans 8:28",
+      "reason": "Exact continuous KJV phrase; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 36,
+      "originalPhrase": "Paul's conscience bears witness in the Holy Ghost",
+      "phrase": "my conscience also bearing me witness in the Holy Ghost",
+      "reference": "Romans 9:1",
+      "reason": "Exact continuous KJV wording; validates the context rather than an unsupported apostleship claim."
+    },
+    {
+      "sourcePoint": 64,
+      "originalPhrase": "One God the Father, and one Lord Jesus Christ",
+      "phrase": "one God the Father of whom are all things",
+      "reference": "1 Corinthians 8:6",
+      "reason": "Exact KJV phrase; validates the Father clause without attributing it to the Spirit."
+    },
+    {
+      "sourcePoint": 64,
+      "originalPhrase": "One God the Father, and one Lord Jesus Christ",
+      "phrase": "one Lord Jesus Christ by whom are all things",
+      "reference": "1 Corinthians 8:6",
+      "reason": "Exact KJV phrase; validates the Lord Jesus Christ clause separately."
+    },
+    {
+      "sourcePoint": 98,
+      "originalPhrase": "He that ministers the Spirit",
+      "phrase": "he therefore that ministereth to you the Spirit",
+      "reference": "Galatians 3:5",
+      "reason": "Exact continuous KJV wording, including 'therefore'; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 103,
+      "originalPhrase": "Born after the Spirit",
+      "phrase": "born after the Spirit",
+      "reference": "Galatians 4:29",
+      "reason": "Exact KJV phrase; use only with the Hagar/Sarah allegory context retained."
+    },
+    {
+      "sourcePoint": 118,
+      "originalPhrase": "We are God's workmanship",
+      "phrase": "we are his workmanship",
+      "reference": "Ephesians 2:10",
+      "reason": "Exact KJV phrase; the source explanation must not assign the workmanship specifically to the Spirit."
+    },
+    {
+      "sourcePoint": 123,
+      "originalPhrase": "The mystery revealed by the Spirit",
+      "phrase": "prophets by the Spirit",
+      "reference": "Ephesians 3:5",
+      "reason": "Exact continuous KJV phrase after excluding the conjunction 'and'; validate actual BLB result and verse link."
+    },
+    {
+      "sourcePoint": 126,
+      "originalPhrase": "By His Spirit in the inner man",
+      "phrase": "by his Spirit in the inner man",
+      "reference": "Ephesians 3:16",
+      "reason": "Exact KJV phrase; do not substitute 'through His Word' for the verse's wording."
+    },
+    {
+      "sourcePoint": 147,
+      "originalPhrase": "The helmet of salvation and the sword of the Spirit",
+      "phrase": "helmet of salvation",
+      "reference": "Ephesians 6:17",
+      "reason": "Exact KJV phrase; verify helmet/salvation separately from sword/Word."
+    },
+    {
+      "sourcePoint": 147,
+      "originalPhrase": "The helmet of salvation and the sword of the Spirit",
+      "phrase": "sword of the Spirit which is the word of God",
+      "reference": "Ephesians 6:17",
+      "reason": "Exact KJV phrase; verify sword/Word separately from helmet/salvation."
+    },
+    {
+      "sourcePoint": 152,
+      "originalPhrase": "Fruits of righteousness by Jesus Christ",
+      "phrase": "fruits of righteousness which are by Jesus Christ",
+      "reference": "Philippians 1:11",
+      "reason": "Exact KJV phrase; keeps the stated agency with Jesus Christ."
+    },
+    {
+      "sourcePoint": 163,
+      "originalPhrase": "Our conversation is in heaven",
+      "phrase": "our conversation is in heaven",
+      "reference": "Philippians 3:20",
+      "reason": "Exact KJV phrase; retain the KJV meaning of heavenly citizenship, not speech."
+    },
+    {
+      "sourcePoint": 196,
+      "originalPhrase": "Comfort from the Lord Jesus Christ and God the Father",
+      "phrase": "comfort your hearts",
+      "reference": "2 Thessalonians 2:17",
+      "reason": "Exact KJV phrase; retain the preceding verse's attribution of comfort to the Lord Jesus Christ and God the Father."
+    },
+    {
+      "sourcePoint": 173,
+      "originalPhrase": "By Christ all things were created",
+      "phrase": "by him were all things created",
+      "reference": "Colossians 1:16",
+      "reason": "New candidate only; it remains pending until the live BLB Criteria result is captured and reconciled."
+    }
+  ]
+}
