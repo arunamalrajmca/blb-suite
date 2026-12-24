@@ -35,10 +35,10 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
 const BLBPDFBackgroundHelpers = BLBPDFBackgroundHelpersModule.createPdfBackgroundHelpers({
   chrome,
   hostnameFromTabUrl,
-  isSuiteEnabled,
+  isSuiteEnabled: (...args) => isSuiteEnabled(...args),
   isPageButtonEnabledForHostname: (...args) => isPageButtonEnabledForHostname(...args)
 });
-const {
+let {
   isSupportedLocalFileUrl,
   isLocalFileSchemeAccessAllowed,
   pageSelectionSettingKeyFromTab,
