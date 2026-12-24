@@ -1,0 +1,32 @@
+{
+  "purpose": "Three newly revised source-point anchors absent from the retained 126-candidate inventory; validate each as a quoted KJV phrase against live BLB Criteria Search.",
+  "source": "docs/research/revised-holy-spirit-250-point-source.md at 403e4845c1ac7f762ed4b37185874c02bedfdaa8",
+  "productionRoutingChanged": false,
+  "expectedCount": 3,
+  "phrases": [
+    {
+      "index": "gap-point-10",
+      "originalPhrase": "He spiritually baptizes us into Jesus Christ",
+      "sourcePoint": 10,
+      "phrase": "\"baptized into Jesus Christ\"",
+      "reference": "Romans 6:3",
+      "reason": "The revised source separates baptism into Jesus Christ and His death from Galatians 2:20 crucifixion and no longer asserts that Romans 6:3 explicitly names the Spirit as baptizing agent. Test the exact KJV baptism clause as a possible source anchor."
+    },
+    {
+      "index": "gap-point-25",
+      "originalPhrase": "He gives us life because He is life",
+      "sourcePoint": 25,
+      "phrase": "\"spiritually minded is life and peace\"",
+      "reference": "Romans 8:6",
+      "reason": "The revised source narrows this point to the exact Romans 8:6 statement. The separate Romans 8:10, 2 Corinthians 3:6, and Galatians 6:8 statements remain outside this three-query follow-up."
+    },
+    {
+      "index": "gap-point-51",
+      "originalPhrase": "The Scriptures He inspired provide comfort and hope through patience",
+      "sourcePoint": 51,
+      "phrase": "\"comfort of the scriptures\"",
+      "reference": "Romans 15:4",
+      "reason": "The revised source narrows this point to Romans 15:4 and separates the formerly grouped references. Test the exact KJV clause as a possible source anchor."
+    }
+  ]
+}
