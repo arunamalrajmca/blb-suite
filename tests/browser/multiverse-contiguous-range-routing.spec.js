@@ -34,8 +34,6 @@ test('MultiVerse redirects overlapping same-chapter ranges after deduplication',
   expect(result.url).toBe('https://www.blueletterbible.org/kjv/jhn/3/16-20/');
 });
 
-const { test, expect } = require('./fixtures');
-
 test('source point 007 alternate anchor — live exact-phrase BLB Criteria Search', async ({ extensionWorker, page }, testInfo) => {
   test.setTimeout(90_000);
 
