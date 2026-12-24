@@ -191,26 +191,6 @@ test('unique mixed-reference residual wording still opens its single KJV verse d
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
   expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
 });
-test('ambiguous mixed-reference residual wording retains the classifier Criteria query', async ({ extensionWorker }) => {
-  const selection = 'Romans 3:23, John 3:16, and the Lord Jesus Christ';
-  const result = await captureMixedReferenceDestinations(extensionWorker, selection);
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(1);
-  const actualQuery = mixedReferenceCriteriaQueryFromUrl(result.destinations.find(item => item.url.includes('Criteria=')).url);
-  expect(actualQuery).not.toBe('');
-  expect(actualQuery).toBe(result.classifierQuery);
-  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
-});
-
-test('unique mixed-reference residual wording still opens its single KJV verse directly', async ({ extensionWorker }) => {
-  const selection = 'Romans 3:23 and John 3:16 — young man named Eutychus';
-  const result = await captureMixedReferenceDestinations(extensionWorker, selection);
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
-  expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
-});
-
-
 test('250-point mixed-reference selection preserves source conjunctions and filters weak residual fragments', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
