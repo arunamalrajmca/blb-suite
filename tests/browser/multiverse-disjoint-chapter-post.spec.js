@@ -1110,6 +1110,15 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
   );
 
   const result = await extensionWorker.evaluate(async rawSelection => {
+    // The worker callback has an isolated scope; the Node-side helper is not
+    // available here, so define the same normalizer in the worker context.
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\s*(?:(?:[,;&:()[\]{}.!?\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\b\s*(?:[,;&:()[\]{}.!?\-–—]+\s*)*)+$/i, '')
+        .trim();
+    }
+
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
     const originalReferenceUrls = (decision.refs || []).map(ref => ref.url).sort();
