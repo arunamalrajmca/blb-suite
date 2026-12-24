@@ -1438,12 +1438,15 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
     workflow.includes("default: false"),
     "the 250-point live BLB source audit must be an explicit opt-in"
   );
-  assert.ok(
-    workflow.includes('--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"'),
-    "routine References checks must retain generic regressions while excluding fixed-source audit cases"
+  const routineExclusion = '--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"';
+  assert.equal(
+    workflow.split(routineExclusion).length - 1,
+    2,
+    "both matrix and focused routine test paths must exclude fixed-source audit cases"
   );
   assert.ok(
-    workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]'),
-    "only an explicit workflow-dispatch input may run the 250-point live BLB audit"
+    workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]') &&
+    workflow.includes("Running the explicitly requested 250-point live BLB source audit serially."),
+    "only an explicit workflow-dispatch input may run the serial 250-point live BLB audit"
   );
 });
