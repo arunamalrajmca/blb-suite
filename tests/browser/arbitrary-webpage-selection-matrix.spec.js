@@ -3,6 +3,26 @@ const { test, expect } = require('./fixtures');
 // Exercise the user's real Show on BLB selection control on multiple unrelated
 // webpage origins. The pages are deterministic HTML fixtures served at distinct
 // HTTPS origins; no live publisher content or curated topical source is required.
+async function waitForPageContentScript(extensionWorker, sourceUrl) {
+  await expect.poll(() => extensionWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({ url });
+    if (!Number.isInteger(tab?.id)) return false;
+    try {
+      const [injected] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        world: 'ISOLATED',
+        func: () => window.__blbSuiteContentScriptLoadedV2 === true
+      });
+      return injected?.result === true;
+    } catch (_) {
+      return false;
+    }
+  }, sourceUrl), {
+    timeout: 15000,
+    message: 'The extension content script should activate on ' + sourceUrl
+  }).toBe(true);
+}
+
 const directVerseCases = [
   {
     hostname: 'www.gov.scot',
@@ -75,6 +95,7 @@ for (const scenario of directVerseCases) {
     }));
 
     await page.goto(sourceUrl, { waitUntil: 'domcontentloaded' });
+    await waitForPageContentScript(extensionWorker, sourceUrl);
 
     const selectedText = await page.evaluate(() => {
       const target = document.getElementById('arbitrary-selection-target');
@@ -138,6 +159,7 @@ test('real Show on BLB selection keeps an ambiguous exact KJV quotation in Crite
       '</article></main></body></html>'
   }));
   await page.goto(sourceUrl, { waitUntil: 'domcontentloaded' });
+  await waitForPageContentScript(extensionWorker, sourceUrl);
 
   const selectedText = await page.evaluate(() => {
     const target = document.getElementById('ambiguous-kjv-selection');
