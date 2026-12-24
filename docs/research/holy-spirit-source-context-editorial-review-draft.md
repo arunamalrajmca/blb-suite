@@ -1153,19 +1153,19 @@ The “current inventory anchor” column refers to the separate controlling 114
 
 ### Targeted follow-up phrases
 
-Nine additional exact clauses are being checked through actual quoted BLB KJV Criteria Search, not mocked results:
+Nine additional exact clauses were checked through actual quoted BLB KJV Criteria Search, not mocked results. The focused Playwright run [51506077314](https://github.com/arunamalrajmca/blb-suite/actions/runs/51506077314) passed all 27 focused tests, including all nine live searches. Each query returned HTTP 200, the exact KJV corpus count, and every expected verse reference:
 
 | Source point | Exact candidate | Reference | Why it is being checked |
 |---:|---|---|---|
-| 32 | `the firstfruits of the Spirit` | Rom. 8:23 | Covers the firstfruits clause separately from redemption. |
-| 62 | `will also raise up us by his own power` | 1 Cor. 6:14 | Covers the first cited resurrection statement separately from 2 Cor. 4:14. |
-| 127 | `strengthened with might by his Spirit in the inner man` | Eph. 3:16 | Directly expresses the Spirit's strengthening, unlike the result clause in v. 17. |
-| 136 | `put on the new man` | Eph. 4:24; Col. 3:10 | Complements the existing put-off clause. |
-| 164 | `fashioned like unto his glorious body` | Phil. 3:21 | Complements the existing body-change phrase. |
-| 165 | `Rejoice evermore` | 1 Thess. 5:16 | Covers the second cited exhortation. |
-| 188 | `labour of love` | 1 Thess. 1:3 | Covers the second item in the triad. |
-| 188 | `patience of hope` | 1 Thess. 1:3 | Covers the third item in the triad. |
-| 231 | `hold fast the form of sound words` | 2 Tim. 1:13 | Separates v. 13 from the existing v. 14 anchor. |
+| 32 | `the firstfruits of the Spirit` | Rom. 8:23 | PASS — 1 verse, Rom. 8:23. Covers the firstfruits clause separately from redemption. |
+| 62 | `will also raise up us by his own power` | 1 Cor. 6:14 | PASS — 1 verse, 1 Cor. 6:14. Covers the first cited resurrection statement separately from 2 Cor. 4:14. |
+| 127 | `strengthened with might by his Spirit in the inner man` | Eph. 3:16 | PASS — 1 verse, Eph. 3:16. Directly expresses the Spirit's strengthening, unlike the result clause in v. 17. |
+| 136 | `put on the new man` | Eph. 4:24; Col. 3:10 | PASS — 2 verses, Eph. 4:24 and Col. 3:10. Complements the existing put-off clause. |
+| 164 | `fashioned like unto his glorious body` | Phil. 3:21 | PASS — 1 verse, Phil. 3:21. Complements the existing body-change phrase. |
+| 165 | `Rejoice evermore` | 1 Thess. 5:16 | PASS — 1 verse, 1 Thess. 5:16. Covers the second cited exhortation. |
+| 188 | `labour of love` | 1 Thess. 1:3 | PASS — 2 verses, 1 Thess. 1:3 and Heb. 6:10. Exact but not unique; it includes the intended source verse. |
+| 188 | `patience of hope` | 1 Thess. 1:3 | PASS — 1 verse, 1 Thess. 1:3. Covers the third item in the triad. |
+| 231 | `hold fast the form of sound words` | 2 Tim. 1:13 | PASS — 1 verse, 2 Tim. 1:13. Separates v. 13 from the existing v. 14 anchor. |
 
 These nine are research candidates only. Even if live validation succeeds, they are **not** additions to the controlling 114-query inventory and do not authorize a production change.
 
@@ -1178,4 +1178,4 @@ These nine are research candidates only. Even if live validation succeeds, they 
 - The old diagnostic fixture's point 183/184 wording is superseded by the approved source revision: current point 183 is Col. 3:17, while current point 184 consolidates Col. 3:23–24. The current inventory's two point-184 mappings are correct.
 - The approved 250-point source and controlling 114-query inventory remain unchanged. No production/runtime code, PR merge, or release is authorized by this review.
 
-**Conclusion:** The 31 historical failures are reconciled as a mixture of expected non-verbatim candidate rejections, already-validated exact anchors, partial-coverage opportunities, and source-context/mapping holds. The nine targeted exact clauses are the only new live-search checks in this follow-up; the fixed 250-point audit is not being repeated.
+**Conclusion:** The 31 historical failures are reconciled as a mixture of expected non-verbatim candidate rejections, already-validated exact anchors, partial-coverage opportunities, and source-context/mapping holds. The nine targeted exact clauses all passed live BLB validation. They remain research-only and are not additions to the controlling inventory. The fixed 250-point audit was not repeated.
