@@ -1481,9 +1481,9 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
     "only an explicit workflow-dispatch input may run the serial 250-point live BLB audit"
   );
   assert.ok(
-    workflow.includes("Running the complete 139-candidate context-preserving quality comparison.") &&
-    workflow.includes('--grep "250-point selection compares production baseline with context-preserving and conjunction-split experiments"'),
-    "the full 139-candidate comparison must run in routine References checks"
+    !workflow.includes("Running the complete 139-candidate context-preserving quality comparison.") &&
+    !workflow.includes('--grep "250-point selection compares production baseline with context-preserving and conjunction-split experiments"'),
+    "the source-specific 139-candidate comparison must remain outside routine References checks"
   );
   assert.ok(
     workflow.includes('elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]') &&
