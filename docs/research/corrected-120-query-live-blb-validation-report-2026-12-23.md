@@ -23,7 +23,7 @@ The validation checks:
 | Approved source | `docs/research/revised-holy-spirit-250-point-source.md` |
 | Source branch | `research/apply-approved-group-w-source-dispositions` |
 | Source blob SHA | `6d6a184a12eb9d148f38a697e207a120ad06448f` |
-| Validation input | `corrected-120-query-live-blb-input.json` |
+| Validation input | `inputs/corrected-120-query-live-blb-input.json` |
 | Validation input SHA | `cba2b71df5e12c07dc1c5509dc2783a9144bfec8` |
 | Expected queries | 120 |
 | Distinct phrases | 120 |
