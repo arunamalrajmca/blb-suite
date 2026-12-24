@@ -423,8 +423,10 @@ jobs:
                 echo "Running the explicitly requested nine-phrase live BLB follow-up serially."
                 npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results" --max-failures=0 --workers=1
               else
-                echo "Skipping optional fixed-source live BLB audits; running generic regressions only."
+                echo "Skipping optional fixed-source live BLB audits; running generic regressions."
                 npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"
+                echo "Running the complete 139-candidate context-preserving quality comparison."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "250-point selection compares production baseline with context-preserving and conjunction-split experiments" --max-failures=0 --workers=1
               fi
             elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
