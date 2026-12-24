@@ -60,7 +60,7 @@ if ((Test-Path $outputDir) -and -not $reuseQuotedCheckpoint) {
     Write-Host "[RESUME] Canonical quoted-KJV checkpoint detected; successful searches will be preserved."
 }
 
-$inputFile = Join-Path $repoRoot 'shell-only-criteria-followup-input.json'
+$inputFile = Join-Path $repoRoot 'inputs/shell-only-criteria-followup-input.json'
 if (-not (Test-Path $inputFile)) { Stop-Run "Missing source-context input: $inputFile" }
 $input = Get-Content $inputFile -Raw | ConvertFrom-Json
 if ($input.expectedCount -ne 44 -or $input.phrases.Count -ne 44) {
@@ -99,7 +99,7 @@ Write-Host "[SETUP] Checking/installing Playwright Chromium..."
 npx playwright install chromium
 if ($LASTEXITCODE -ne 0) { Stop-Run "Chromium installation failed. No BLB searches were started." }
 
-$env:BLB_CANDIDATE_INPUT = 'shell-only-criteria-followup-input.json'
+$env:BLB_CANDIDATE_INPUT = 'inputs/shell-only-criteria-followup-input.json'
 $env:BLB_VALIDATION_OUTPUT_DIR = 'artifacts/shell-only-criteria-followup'
 $env:BLB_SEARCH_CONCURRENCY = '2'
 $env:BLB_SEARCH_TIMEOUT_MS = '45000'
