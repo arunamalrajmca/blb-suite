@@ -1077,3 +1077,17 @@ The current controlling research inventory is the **114-entry** file at `final-1
 The controlling audit is `docs/research/controlling-114-query-final-consistency-audit-2026-12-23.md` on the same diagnostics branch (blob `e2eec23f8e024a77318f9c9c2b2dbe64feed39fd`). Use those current artifacts for inventory count, membership, phrase text, and routing reconciliation. The historical 120-query and 126-candidate sections in this review are not current membership lists.
 
 This clarification changes no inventory entry, source wording, production code, routing, package, or release artifact.
+
+## Point 7 — exact KJV anchor and source-context review — 2026-12-24
+
+**Source statement:** “He is given to us and indwells us” (Romans 5:5; 8:9, 11; 1 Corinthians 3:16, 6:19; 1 Thessalonians 4:8).
+
+**Question reviewed:** Whether the phrase extracted as `is given to us` is a sound destination for the source statement, and whether the exact KJV wording provides a better anchor.
+
+**Live BLB evidence:** The proposed exact KJV phrase `which is given unto us` was submitted as a quoted KJV Criteria Search to the real Blue Letter Bible. The page returned HTTP 200 and reported **1 occurrence in 1 KJV verse**. The sole Primary result was **Romans 5:5**, whose text reads: “the love of God is shed abroad in our hearts by the Holy Ghost which is given unto us.” The captured result is preserved in the point-007 Playwright diagnostic artifact from [workflow run 51498979535](https://github.com/arunamalrajmca/blb-suite/actions/runs/51498979535), artifact [17732048854](https://github.com/arunamalrajmca/blb-suite/actions/runs/51498979535/artifacts/17732048854). The targeted live-browser test passed 1/1.
+
+**Context finding:** Romans 5:5 directly supports the clause that the Holy Ghost is given unto us. The exact phrase is therefore a sound, unique anchor for that clause. It does not, by itself, establish the separate indwelling clause; that clause remains supported by the distinct statements in Romans 8:9, Romans 8:11, 1 Corinthians 3:16, and 1 Corinthians 6:19. First Thessalonians 4:8 also expressly says God has given unto us His holy Spirit.
+
+**Disposition for this research review:** Accept `which is given unto us` as the exact KJV search anchor for the “given to us” clause at point 7, with Romans 5:5 as its destination. Do not use the shorter residual `is given to us` as the anchor for this source claim: its previously observed BLB destination, Romans 12:6, concerns gifts given according to grace and does not support the Holy Spirit being given to believers. Retain the distinction between the giving and indwelling clauses when describing the evidence.
+
+**Limits:** This is a phrase-retrieval and immediate-context finding, not a fresh independent audit of every cited verse in point 7. No controlling 250-point source wording, corrected query inventory, production code, routing, package, or release artifact was changed by this review entry.
