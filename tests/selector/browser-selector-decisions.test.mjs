@@ -1427,13 +1427,23 @@ test("registration diagnostics cancel older runs for the same PR without cancell
   assert.ok(workflow.includes("cancel-in-progress: true"));
 });
 
-test("routine focused behavior checks exclude the opt-in 250-point live BLB benchmark", () => {
+test("routine References checks exclude the fixed 250-point live BLB audit unless explicitly requested", () => {
   const workflow = readFileSync(
     new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
     "utf8"
   );
   assert.ok(
-    workflow.includes('--grep-invert "250 independently tracked Holy Spirit source points — live BLB KJV Criteria Search"'),
-    "routine focused PR checks must not navigate BLB for all 250 fixed Holy Spirit source points"
+    workflow.includes("run_holy_spirit_250_point_audit") &&
+    workflow.includes("type: boolean") &&
+    workflow.includes("default: false"),
+    "the 250-point live BLB source audit must be an explicit opt-in"
+  );
+  assert.ok(
+    workflow.includes('--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"'),
+    "routine References checks must retain generic regressions while excluding fixed-source audit cases"
+  );
+  assert.ok(
+    workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]'),
+    "only an explicit workflow-dispatch input may run the 250-point live BLB audit"
   );
 });
