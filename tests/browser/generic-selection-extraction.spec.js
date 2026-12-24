@@ -401,3 +401,54 @@ test('generic classifier resolves exact KJV clauses across unrelated subjects an
     });
   }
 });
+
+
+test('generic partial KJV quotation selected from an unrelated webpage routes to its unique verse', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML =
+      '<p>One sentence in this unrelated article quotes:</p>' +
+      '<blockquote><p id="partial-route">that he gave his <em>only begotten</em> Son</p></blockquote>';
+    document.body.append(article);
+    const target = document.getElementById('partial-route');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text: normalizeSelectedScriptureText(text),
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      destinations: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(selectedText).toBe('that he gave his only begotten Son');
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.destinations.length).toBeGreaterThan(0);
+  expect(outcome.destinations.some(tab => tab.active)).toBe(true);
+});
