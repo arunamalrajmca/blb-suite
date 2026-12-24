@@ -61,7 +61,7 @@
         },
         {
           "testTitle": "native Chromium optional-host permission prompt accepts a real grant under X11",
-          "workflow": ".github/workflows/browser-native-pdf-x11.yml",
+          "workflow": ".github/workflows/browser-native-shortcut.yml",
           "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "environment": "x11-headed-chromium"
