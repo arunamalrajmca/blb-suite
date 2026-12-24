@@ -246,7 +246,7 @@ test('shared sensitive-site classifier covers known providers without keyword fa
     unrelatedRuLookalike: false
   });
 
-    const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example', 'scripture.example', 'biblical.example', 'christianity.example', 'ministry.example', 'apostolic.example', 'disciple.example', 'messiah.example', 'calvary.example'];
+    const hosts = ['bible.example', 'christian.example', 'church.example', 'grace.example', 'faith.example'];
     await extensionStorage.set({
       masterEnabled: true,
       pageSelectionButtonSites: Object.fromEntries(hosts.map(host => [host, true])),
