@@ -1179,3 +1179,38 @@ These nine are research candidates only. Even if live validation succeeds, they 
 - The approved 250-point source and controlling 114-query inventory remain unchanged. No production/runtime code, PR merge, or release is authorized by this review.
 
 **Conclusion:** The 31 historical failures are reconciled as a mixture of expected non-verbatim candidate rejections, already-validated exact anchors, partial-coverage opportunities, and source-context/mapping holds. The nine targeted exact clauses all passed live BLB validation. They remain research-only and are not additions to the controlling inventory. The fixed 250-point audit was not repeated.
+
+## R. PR #1513 residual-quality audit — 2026-12-24
+
+### R.1 CI evidence boundaries
+
+- PR #1513's routine focused browser job completed **26/26** tests. Its `--grep-invert` excludes `250-point` diagnostics, the live Criteria Search review-report test, the 250 individual source-point live tests, and the targeted nine-phrase live follow-up. This is intentional workflow scope, not a failed check.
+- The nine-phrase live follow-up was executed earlier in workflow run [51506077314](https://github.com/arunamalrajmca/blb-suite/actions/runs/51506077314), before the later exclusion was added. The test appears as test 24/27, passed in 14.2 seconds, and the focused job completed 27/27. Its assertions check exact KJV corpus match counts, live BLB HTTP 200 responses, the requested KJV Criteria result frame, returned verse counts, and expected references. The nine-phrase result is therefore historical live evidence; it was not rerun by PR #1513's routine checks.
+- The 139-candidate context-preserving comparison is also excluded from routine PR checks. The fixture contains 139 unique entries: 52 `strong`, 43 `recover`, and 44 `reject`. The test file contains assertions for those totals and classification outcomes, but PR #1513's routine 26-test run does not execute that full 250-point comparison. Do not describe the 139 classifications as freshly CI-validated.
+
+### R.2 Overbroad rejection of internal conjunctions
+
+The experimental classifier in `tests/fixtures/experimental-residual-phrase-quality-helpers.js` currently rejects a candidate whenever `recoveredWords.includes('and')`. That is broader than rejecting a standalone or incomplete boundary conjunction. It also rejects exact continuous KJV phrases where `and` is an internal word.
+
+A check against the repository's 31,102-verse KJV corpus confirms that the following six entries labelled `strong` are exact continuous KJV phrases:
+
+| Candidate | KJV reference |
+|---|---|
+| `sin and death` | Romans 8:2 |
+| `wisdom and revelation` | Ephesians 1:17 |
+| `rooted and grounded` | Ephesians 3:17 |
+| `blameless and harmless` | Philippians 2:15 |
+| `holy and unblameable` | Colossians 1:22 |
+| `life and immortality` | 2 Timothy 1:10 |
+
+The same blanket condition also rejects exact candidates labelled `recover`, including `joy and peace` (Romans 15:13) and `be sincere and without offence` (Philippians 1:10). This does not automatically establish that every candidate is contextually useful; it does establish that the current rejection rule is too broad to serve as a reliable KJV-phrase quality gate.
+
+The classifier attempts to extend incomplete edge fragments before this rejection. Consequently, candidates such as `everlasting consolation and` and `good word and` can be extended from their source point to complete KJV wording, yet are still rejected solely because the completed phrase contains `and`.
+
+### R.3 Research disposition
+
+- Keep the helper test-only and disconnected from production.
+- Do not promote its current quality-stage output as a complete or generic extraction solution.
+- A follow-up should distinguish a standalone/boundary connector from an internal conjunction, preserve exact continuous KJV phrases containing internal `and`, and then rerun the opt-in 250-point comparison.
+- Review the source context and relevance of all 139 candidates after that correction. Exact corpus presence alone is not proof of contextual relevance, and the editorial labels are not automatic approval.
+- No controlling source wording, approved inventory, production routing, extension code, package, or release is changed by this audit.
