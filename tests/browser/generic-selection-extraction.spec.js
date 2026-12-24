@@ -237,3 +237,218 @@ test('generic KJV clause from an unrelated webpage opens Criteria Search when it
   expect(outcome.searches.length).toBeGreaterThan(0);
   expect(outcome.searches.some(tab => new URL(tab.url).searchParams.has('Criteria'))).toBe(true);
 });
+
+
+test('generic classifier resolves a partial exact KJV quotation without a curated phrase rule', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb('that he gave his only begotten Son');
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic webpage selection spanning nested block elements preserves a continuous KJV clause', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML = [
+      '<section><p>For God so loved</p>',
+      '<div><blockquote><p>the world</p></blockquote></div></section>'
+    ].join('');
+    document.body.append(article);
+    const range = document.createRange();
+    range.selectNodeContents(article);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const result = await extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    // Browser selections across block elements can contain structural whitespace.
+    const normalized = normalizeSelectedScriptureText(text);
+    const classification = await classifySelectionForBlb(normalized);
+    return { normalized, classification };
+  }, selectedText);
+
+  expect(result.normalized).toBe('For God so loved the world');
+  expect(result.classification.valid).toBe(true);
+  expect(result.classification.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.classification.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic webpage selection preserves a partial KJV quotation across nested inline markup', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML =
+      '<p id="partial-kjv">that he gave his <em>only begotten</em> <strong>Son</strong></p>';
+    document.body.append(article);
+    const paragraph = document.getElementById('partial-kjv');
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const result = await extensionWorker.evaluate(async text => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(normalizeSelectedScriptureText(text));
+  }, selectedText);
+
+  expect(selectedText).toBe('that he gave his only begotten Son');
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+test('generic classifier can find a partial KJV quotation inside unrelated article wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(
+      'The article quotes the words “that he gave his only begotten Son” as part of its explanation.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.directRef).toMatchObject({
+    book: 'john',
+    chapter: 3,
+    from: 16,
+    to: 16
+  });
+});
+
+
+test('generic classifier resolves exact KJV clauses across unrelated subjects and books', async ({ extensionWorker }) => {
+  const cases = [
+    { selection: 'In the beginning God created the heaven and the earth', book: 'genesis', chapter: 1, verse: 1 },
+    { selection: 'The LORD is my shepherd; I shall not want', book: 'psalms', chapter: 23, verse: 1 },
+    { selection: 'A soft answer turneth away wrath', book: 'proverbs', chapter: 15, verse: 1 },
+    { selection: 'I am the way, the truth, and the life', book: 'john', chapter: 14, verse: 6 },
+    { selection: 'be not conformed to this world', book: 'romans', chapter: 12, verse: 2 },
+    { selection: 'My grace is sufficient for thee', book: '2 corinthians', chapter: 12, verse: 9 },
+    { selection: 'I can do all things through Christ which strengtheneth me', book: 'philippians', chapter: 4, verse: 13 },
+    { selection: 'Casting all your care upon him; for he careth for you', book: '1 peter', chapter: 5, verse: 7 }
+  ];
+
+  const results = await extensionWorker.evaluate(async cases => {
+    await ensureKjvVerseCorpusLoaded();
+    const results = [];
+    for (const item of cases) {
+      const result = await classifySelectionForBlb(item.selection);
+      results.push({
+        selection: item.selection,
+        valid: result.valid,
+        type: result.type,
+        directRef: result.directRef && {
+          book: result.directRef.book,
+          chapter: result.directRef.chapter,
+          from: result.directRef.from,
+          to: result.directRef.to
+        }
+      });
+    }
+    return results;
+  }, cases);
+
+  expect(results).toHaveLength(cases.length);
+  for (let i = 0; i < cases.length; i++) {
+    expect(results[i].valid, cases[i].selection).toBe(true);
+    expect(results[i].type, cases[i].selection).toBe('KJV_REFERENCE_RANGE');
+    expect(results[i].directRef, cases[i].selection).toEqual({
+      book: cases[i].book,
+      chapter: cases[i].chapter,
+      from: cases[i].verse,
+      to: cases[i].verse
+    });
+  }
+});
+
+
+test('generic partial KJV quotation selected from an unrelated webpage routes to its unique verse', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+
+  const selectedText = await page.evaluate(() => {
+    const article = document.createElement('article');
+    article.innerHTML =
+      '<p>One sentence in this unrelated article quotes:</p>' +
+      '<blockquote><p id="partial-route">that he gave his <em>only begotten</em> Son</p></blockquote>';
+    document.body.append(article);
+    const target = document.getElementById('partial-route');
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
+  });
+
+  const outcome = await extensionWorker.evaluate(async ({ text, sourceUrl }) => {
+    const sourceTab = (await chrome.tabs.query({ url: sourceUrl }))[0];
+    if (!sourceTab?.id) throw new Error('The unrelated source webpage tab was not found');
+    const result = await openSharedSelectionAction({
+      tabId: sourceTab.id,
+      tabUrl: sourceUrl,
+      text: normalizeSelectedScriptureText(text),
+      contextualReferenceResolved: true,
+      behavior: { activeIfNew: true, activateExisting: true }
+    });
+    const tabs = await chrome.tabs.query({});
+    return {
+      result,
+      destinations: tabs
+        .filter(tab => String(tab.url || tab.pendingUrl || '').includes('/kjv/jhn/3/16/'))
+        .map(tab => ({ active: !!tab.active, url: tab.url || tab.pendingUrl || '' }))
+    };
+  }, { text: selectedText, sourceUrl: page.url() });
+
+  expect(selectedText).toBe('that he gave his only begotten Son');
+  expect(outcome.result.ok).toBe(true);
+  expect(outcome.destinations.length).toBeGreaterThan(0);
+  expect(outcome.destinations.some(tab => tab.active)).toBe(true);
+});
