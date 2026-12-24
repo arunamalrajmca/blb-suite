@@ -779,8 +779,8 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            echo "Excluding the opt-in 250-point live BLB benchmark from routine focused PR checks."
-            npx playwright test --config=playwright.config.js "${specs[@]}" --grep-invert "250 independently tracked Holy Spirit source points — live BLB KJV Criteria Search"
+            echo "Excluding fixed-source 250-point diagnostics and live BLB navigations from routine focused PR checks."
+            npx playwright test --config=playwright.config.js "${specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"
       - name: Upload focused behavior diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
