@@ -159,8 +159,15 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(viewport?.height).toBeGreaterThan(0);
     const viewportOffsetX = Math.round((windowSize.WIDTH - viewport.width) / 2);
     const viewportOffsetY = windowSize.HEIGHT - viewport.height;
-    const pageCenterX = windowSize.X + viewportOffsetX + Math.round(viewport.width / 2);
-    const centerY = windowSize.Y + viewportOffsetY + Math.round(viewport.height / 2);
+    // The native PDF viewer's content area is not the full browser viewport:
+    // the toolbar occupies its top edge and the default thumbnail pane shifts
+    // the rendered page right. The captured X11 failure screenshot places the
+    // generated page's centered text at (+143px, +201px) from the viewport
+    // center. Include those viewer chrome offsets when mapping to screen space.
+    const pageCenterX = windowSize.X + viewportOffsetX
+      + Math.round(viewport.width / 2) + 143;
+    const centerY = windowSize.Y + viewportOffsetY
+      + Math.round(viewport.height / 2) + 201;
     console.log('Native PDF viewport-to-screen mapping: ' + JSON.stringify({
       windowSize, viewport, viewportOffsetX, viewportOffsetY, pageCenterX, centerY
     }));
