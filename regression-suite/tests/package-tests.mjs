@@ -31,7 +31,9 @@ test('content-script coverage includes BLB and PDF-only local runtime patterns',
   assert(localStart >= 0 && localEnd > localStart, 'local-file runtime match patterns missing');
   const localMatches = [...background.slice(localStart, localEnd).matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(localMatches, ['file:///*.pdf']);
-  const localUrlCheck = pdfHelpers.match(/function isSupportedLocalFileUrl\\(url\\) \\{[\\s\\S]*?\\n    \\}/)?.[0] || '';
+  const localUrlStart = pdfHelpers.indexOf('function isSupportedLocalFileUrl(url) {');
+  const localUrlEnd = pdfHelpers.indexOf('\n    }', localUrlStart);
+  const localUrlCheck = pdfHelpers.slice(localUrlStart, localUrlEnd);
   assert(localUrlCheck.includes('\\.pdf') && !/html|htm/i.test(localUrlCheck), 'local content-script eligibility must remain PDF-only');
   assert(background.includes('BLB_RUNTIME_CONTENT_SCRIPT_PATTERNS'), 'BLB HTTPS origins must use runtime registration');
   assert.deepEqual((m.content_scripts || []).map(entry => ({
