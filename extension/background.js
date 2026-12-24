@@ -1565,6 +1565,16 @@ async function handleCaseSensitiveBCommand(queryText, disposition = 'currentTab'
   if (!hasApostrophe) {
     await ensureKjvCaseSensitiveWordsLoaded();
     if (!shouldUseCaseSensitiveRouting(parsed.query)) {
+      // Words outside the generated case-sensitive set have only one
+      // capitalization form in the KJV corpus, so case cannot change their
+      // result set. Reuse the ordinary exact-phrase single-result check before
+      // falling back to BLB's native Criteria Search.
+      await ensureKjvVerseCorpusLoaded();
+      const singleMatch = findSingleKjvPhraseMatch(parsed.query);
+      if (singleMatch) {
+        await openSingleKjvVerse(singleMatch, disposition);
+        return true;
+      }
       await openCaseSensitiveNativeSearch(parsed.rawQuery, disposition);
       return true;
     }
