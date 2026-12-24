@@ -191,6 +191,19 @@ try {
     entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
   'generic selection extraction changes must allocate their dedicated References matrix job: ' + matrix.output);
 
+  // Keep fixed-source BLB diagnostics out of routine generic regression jobs.
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: 'tests/browser/multiverse-contiguous-range-routing.spec.js'
+  });
+  const contiguousRange = matrix.entries.find(entry => entry.group === 'multiverse-contiguous-range-routing');
+  assert.ok(contiguousRange, 'generic MultiVerse range regressions must retain their References matrix job');
+  assert.equal(contiguousRange.grep,
+    'MultiVerse redirects adjacent same-chapter ranges to the normal chapter range view|MultiVerse redirects overlapping same-chapter ranges after deduplication',
+    'routine MultiVerse range coverage must exclude the fixed-source live BLB probe');
+  const referenceWorkflow = fs.readFileSync(path.join(root, '.github/workflows/browser-e2e-reference.yml'), 'utf8');
+  assert.doesNotMatch(referenceWorkflow, /Running the complete 139-candidate context-preserving quality comparison/,
+    'the source-specific 139-candidate research comparison must not run in routine References CI');
+
   // Arbitrary webpage selection is a distinct end-to-end path through the
   // injected Show on BLB control and belongs to the References matrix.
   matrix = referenceMatrixResult({
