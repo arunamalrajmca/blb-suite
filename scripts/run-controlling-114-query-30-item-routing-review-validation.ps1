@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$input = Join-Path $repoRoot 'controlling-114-query-30-item-routing-review-validation-input.json'
+$input = Join-Path $repoRoot 'inputs/controlling-114-query-30-item-routing-review-validation-input.json'
 $runner = Join-Path $repoRoot 'scripts/run-refined-blb-phrase-validation.js'
 $output = 'artifacts/controlling-114-query-30-item-routing-review-validation'
 
@@ -16,7 +16,7 @@ if ($inputData.expectedCount -ne 4 -or $inputData.phrases.Count -ne 4) {
     throw "Expected exactly 4 proposed replacement phrases; found $($inputData.phrases.Count). No searches started."
 }
 
-$env:BLB_CANDIDATE_INPUT = 'controlling-114-query-30-item-routing-review-validation-input.json'
+$env:BLB_CANDIDATE_INPUT = 'inputs/controlling-114-query-30-item-routing-review-validation-input.json'
 $env:BLB_VALIDATION_OUTPUT_DIR = $output
 $env:BLB_SEARCH_CONCURRENCY = '2'
 $env:BLB_SEARCH_TIMEOUT_MS = '45000'
