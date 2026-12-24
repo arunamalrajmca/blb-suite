@@ -1077,3 +1077,105 @@ The current controlling research inventory is the **114-entry** file at `final-1
 The controlling audit is `docs/research/controlling-114-query-final-consistency-audit-2026-12-23.md` on the same diagnostics branch (blob `e2eec23f8e024a77318f9c9c2b2dbe64feed39fd`). Use those current artifacts for inventory count, membership, phrase text, and routing reconciliation. The historical 120-query and 126-candidate sections in this review are not current membership lists.
 
 This clarification changes no inventory entry, source wording, production code, routing, package, or release artifact.
+
+## Point 7 — exact KJV anchor and source-context review — 2026-12-24
+
+**Source statement:** “He is given to us and indwells us” (Romans 5:5; 8:9, 11; 1 Corinthians 3:16, 6:19; 1 Thessalonians 4:8).
+
+**Question reviewed:** Whether the phrase extracted as `is given to us` is a sound destination for the source statement, and whether the exact KJV wording provides a better anchor.
+
+**Live BLB evidence:** The proposed exact KJV phrase `which is given unto us` was submitted as a quoted KJV Criteria Search to the real Blue Letter Bible. The page returned HTTP 200 and reported **1 occurrence in 1 KJV verse**. The sole Primary result was **Romans 5:5**, whose text reads: “the love of God is shed abroad in our hearts by the Holy Ghost which is given unto us.” The captured result is preserved in the point-007 Playwright diagnostic artifact from [workflow run 51498979535](https://github.com/arunamalrajmca/blb-suite/actions/runs/51498979535), artifact [17732048854](https://github.com/arunamalrajmca/blb-suite/actions/runs/51498979535/artifacts/17732048854). The targeted live-browser test passed 1/1.
+
+**Context finding:** Romans 5:5 directly supports the clause that the Holy Ghost is given unto us. The exact phrase is therefore a sound, unique anchor for that clause. It does not, by itself, establish the separate indwelling clause; that clause remains supported by the distinct statements in Romans 8:9, Romans 8:11, 1 Corinthians 3:16, and 1 Corinthians 6:19. First Thessalonians 4:8 also expressly says God has given unto us His holy Spirit.
+
+**Disposition for this research review:** Accept `which is given unto us` as the exact KJV search anchor for the “given to us” clause at point 7, with Romans 5:5 as its destination. Do not use the shorter residual `is given to us` as the anchor for this source claim: its previously observed BLB destination, Romans 12:6, concerns gifts given according to grace and does not support the Holy Spirit being given to believers. Retain the distinction between the giving and indwelling clauses when describing the evidence.
+
+**Limits:** This is a phrase-retrieval and immediate-context finding, not a fresh independent audit of every cited verse in point 7. No controlling 250-point source wording, corrected query inventory, production code, routing, package, or release artifact was changed by this review entry.
+
+## Consolidated reconciliation of the 31 historical KJV-only/verbatim failures — 2026-12-24
+
+### Diagnostic provenance and corrected interpretation
+
+The controlling historical failure list is from [workflow 51036215486](https://github.com/arunamalrajmca/blb-suite/actions/runs/51036215486), artifact [17537698798](https://github.com/arunamalrajmca/blb-suite/actions/runs/51036215486/artifacts/17537698798).
+
+- 250 source-point records were accounted for.
+- 99 points passed with one or more exact KJV candidates.
+- 120 points passed with no searchable KJV residual.
+- 31 points were marked FAIL because at least one generated candidate was rejected by the exact-KJV/verbatim gate.
+- These were **not 31 BLB navigation failures**. The failing candidates were rejected before BLB submission; some of those points also contained other exact candidates.
+
+The later 250-point live run, [workflow 51076386325](https://github.com/arunamalrajmca/blb-suite/actions/runs/51076386325), demonstrates the corrected candidate-level treatment:
+
+- 250/250 point records completed: 101 with one or more searchable exact-KJV candidates and 149 with no searchable residual.
+- 109 actual **unquoted** multiword BLB Criteria navigations completed with HTTP 200. This confirmed navigation and result-frame loading, not exact-phrase search semantics.
+- 55 rejected candidates across 50 points were preserved as diagnostics rather than turning the entire source point into a test failure.
+- This later run had no failed source-point records. It does not imply that every rejected phrase should be repaired or that every source statement deserves a Criteria query. Exact quoted-phrase semantics for the nine new candidates are established separately by workflow 51506077314 below.
+
+The 31 historical point IDs are exactly: 21, 29, 32, 39, 44, 62, 73, 90, 110, 117, 125, 127, 130, 136, 145, 148, 152, 164, 165, 167, 174, 179, 183, 184, 188, 191, 208, 221, 229, 231, and 247.
+
+### Point-by-point reconciliation
+
+The “current inventory anchor” column refers to the separate controlling 114-query research inventory and its archived exact-phrase BLB evidence. This review does not edit that inventory.
+
+| Point | Historical rejected candidate(s) | Reconciliation / current exact anchor | Disposition |
+|---:|---|---|---|
+| 21 | `the law through love` | Current inventory: `the righteousness of the law might be fulfilled in us` (Rom. 8:4). The revised source now states the verse's actual wording; “through love” is not in this verse. | RESOLVED — exact validated anchor exists; reject the paraphrase. |
+| 29 | `adoption because he will` | Current inventory: `the Spirit of adoption, whereby we cry, Abba, Father` (Rom. 8:15). The separate redemption-of-the-body clause belongs to Rom. 8:23. | RESOLVED — exact validated anchor exists; keep the clauses distinct. |
+| 32 | `until the redemption of our physical bodies` | Current inventory: `the redemption of our body` (Rom. 8:23). Additional exact candidate for review: `the firstfruits of the Spirit` (Rom. 8:23). | PARTIAL — redemption anchor is validated; firstfruits candidate receives targeted live validation separately. |
+| 39 | `casting away of israel` | Current inventory: `the casting away of them` (Rom. 11:15). The revised source correctly limits the verse's claim to Israel's casting away and the world's reconciliation. | RESOLVED — exact validated anchor exists; reject the paraphrase. |
+| 44 | `able to put on the lord`; `lord jesus christ` | Current inventory: `put ye on the Lord Jesus Christ` (Rom. 13:14). The shorter accepted fragment was too broad to serve as the best anchor. | RESOLVED — use the fuller exact validated clause. |
+| 62 | `the father will resurrect us` | Current inventory: `shall raise up us also` (2 Cor. 4:14). Additional exact candidate: `will also raise up us by his own power` (1 Cor. 6:14). Neither verse says the resurrection is carried out through the Spirit. | PARTIAL — existing anchor is validated; the 1 Cor. 6:14 clause receives targeted live validation; preserve the source's agent qualification. |
+| 73 | `the father also anoints us` | Current inventory: `hath anointed us` (2 Cor. 1:21). The revised source correctly identifies God as the subject and does not assign the action explicitly to the Spirit. | RESOLVED — exact validated anchor exists; reject the paraphrase. |
+| 90 | `cleanse ourselves from all filthiness of flesh`; `fear of god` | Current inventory has both `cleanse ourselves from all filthiness of the flesh` and `perfecting holiness in the fear of God` (2 Cor. 7:1). | RESOLVED — both useful exact anchors are already validated. |
+| 110 | `spiritual blessings in heavenly places that we have`; `by jesus christ`; `the holy spirit` | Current inventory: `who hath blessed us with all spiritual blessings in heavenly places in Christ` (Eph. 1:3). Ephesians 1:3 does not say the blessings are mediated through the Holy Spirit; sealing with the Spirit is stated separately in Eph. 1:13. | RESOLVED — exact validated anchor exists; retain the source's agent distinction. |
+| 117 | `made us sit together in heavenly places in christ`; `the father through the spirit` | Current inventory: `made us sit together in heavenly places in Christ Jesus` (Eph. 2:6). The revised source identifies God as the agent, not the Spirit. | RESOLVED — use the complete exact validated clause. |
+| 125 | `god because we are in christ` | Current inventory: `access with confidence` (Eph. 3:12). The revised source correctly describes access through faith in Christ. | RESOLVED — exact validated anchor exists. |
+| 127 | `christ may dwell in our hearts`; `will of god` | The approved source now assigns point 127 only to the Spirit's strengthening in Eph. 3:16: `To be strengthened with might by his Spirit in the inner man`. The separate Eph. 3:17 prayer clause is point 128 and is not a separate direct action of the Spirit. | RESOLVED — the exact Eph. 3:16 phrase passed live validation (1 verse); the old paraphrase and point conflation are superseded. |
+| 130 | `may be filled with all the fullness of god`; `will of god` | Current inventory: `filled with all the fulness of God` (Eph. 3:19). KJV spelling is `fulness`. | RESOLVED — exact validated anchor exists. |
+| 136 | `us put off the old man`; `the old man` | Current inventory: `put off concerning the former conversation the old man` (Eph. 4:22). Additional exact clause: `put on the new man` (Eph. 4:24; Col. 3:10). | PARTIAL — the first clause is validated; the second receives targeted live validation. Keep the two instructions separate. |
+| 145 | `able to stand on the spiritual battlefield` | Current inventory: `having done all, to stand` (Eph. 6:13). The revised source distinguishes the whole armour (Eph. 6:11–17) from the sword of the Spirit/Word (v. 17); the text does not say the entire armour is supplied through the Word and sound doctrines of grace. | RESOLVED — exact validated anchor exists; retain the context qualification. |
+| 148 | `the father will carry` | Current inventory: `he which hath begun a good work in you` (Phil. 1:6). The later run also retained the exact phrase `until the day of Jesus Christ`. The verse does not identify the Spirit and Word as the means. | RESOLVED — exact validated anchor exists; reject the agent paraphrase. |
+| 152 | `us with the fruits of righteousness` | The approved source now explicitly records that the fruits of righteousness in Phil. 1:11 are by Jesus Christ, not by the Spirit. The old source wording was too ambiguous for a Spirit-specific claim. | RESOLVED — attribution corrected; properly excluded from the Holy-Spirit query inventory. |
+| 164 | `fashioned like unto christ's glorious body` | Current inventory: `shall change our vile body` (Phil. 3:21). Additional exact clause: `fashioned like unto his glorious body` (Phil. 3:21). The verse identifies the Lord Jesus Christ as agent. | PARTIAL — existing anchor is validated; the fuller second clause receives targeted live validation. |
+| 165 | `should rejoice in the lord` | Current inventory: `Rejoice in the Lord alway` (Phil. 4:4). Additional exact clause: `Rejoice evermore` (1 Thess. 5:16). These are direct exhortations, not an explicit statement that the Spirit teaches the action. | PARTIAL — existing anchor is validated; the second cited exhortation receives targeted live validation. |
+| 167 | `one another in the spirit` | Current inventory: `your love in the Spirit` (Col. 1:8). The verse describes the Colossians' love in the Spirit; it does not contain “one another.” | RESOLVED — exact validated anchor exists. |
+| 174 | `christ through the spirit`; `wills that all things consist by christ` | Current inventory: `by him all things consist` (Col. 1:17). The context identifies “him” as Christ; the verse does not state that the Father wills this through the Spirit. | RESOLVED — exact validated anchor exists; reject the agent paraphrase. |
+| 179 | `seek those things that are above` | Current inventory: `seek those things which are above` (Col. 3:1). KJV uses `which`, not `that`. | RESOLVED — exact validated anchor exists. |
+| 183 | `do all things heartly` | This old diagnostic fixture's point 183 text (Col. 3:23) is superseded. The approved source (`6d6a184a12eb9d148f38a697e207a120ad06448f`) now assigns point 183 to Col. 3:17: `whatsoever ye do in word or deed, do all in the name of the Lord Jesus`. The Col. 3:23–24 instruction is consolidated in approved point 184. | SUPERSEDED BY APPROVED SOURCE REVISION — the old point-183 candidate is no longer the current point-183 statement; no inventory change is needed. |
+| 184 | `we shall receive the reward of the inheritance` | The approved source point 184 now covers Col. 3:23–24. Current inventory entries `whatsoever ye do, do it heartily, as to the Lord` (Col. 3:23) and `of the Lord ye shall receive the reward of the inheritance` (Col. 3:24) both correctly map to point 184. KJV uses `ye`, not `we`. | RESOLVED — exact validated anchors and current mapping exist. |
+| 188 | `in the work of faith`; `of love and patience of hope` | Current inventory: `your work of faith` (1 Thess. 1:3). Additional exact clauses: `labour of love` (1 Thess. 1:3; also Heb. 6:10) and `patience of hope` (1 Thess. 1:3). The first phrase is exact but not unique. | PARTIAL — the first clause is validated; the other two receive targeted live validation. Keep the three clauses separate. |
+| 191 | `the spirit through the power of the gospel` | The approved source now uses the verse's actual statement: `Our gospel came not unto you in word only, but also in power, and in the Holy Ghost, and in much assurance` (1 Thess. 1:5). The generalized outreach mechanism in the old statement is removed. | RESOLVED — source wording corrected to the cited verse; reject the old paraphrase. |
+| 208 | `gospel to the obtaining of the glory of christ`; `the word and the spirit` | Current inventory: `to the obtaining of the glory of our Lord Jesus Christ` (2 Thess. 2:14). The verse says God called believers by the gospel; it does not explicitly identify the Spirit as agent. | RESOLVED — exact validated anchor exists; reject the added agent wording. |
+| 221 | `as he did with timothy`; `nourished up in the words of faith` | Current inventory: `nourished up in the words of faith` (1 Tim. 4:6). The latter is exact; the “as He did with Timothy” fragment is not KJV wording. | RESOLVED — retain the exact validated phrase and reject the fragment. |
+| 229 | `stirring up the gift` | The revised source corrects the citation to 2 Tim. 1:6, not 1 Tim. 1:6. Current inventory: `stir up the gift of God, which is in thee` (2 Tim. 1:6). | RESOLVED — reference correction and exact validated anchor exist. |
+| 231 | `hold fast the form of sound words enabling` | Current inventory: `the Holy Ghost which dwelleth in us` (2 Tim. 1:14). The separate v. 13 clause is `hold fast the form of sound words` (2 Tim. 1:13). | PARTIAL — v. 14 anchor is validated; v. 13 receives targeted live validation. Do not combine the two verses into one phrase. |
+| 247 | `good works`; `affirm constantly that we should be careful to maintain good works` | Current inventory: `that they which have believed in God might be careful to maintain good works` (Tit. 3:8). This preserves the KJV subject and verb phrase rather than the paraphrase. | RESOLVED — exact validated anchor exists. |
+
+### Targeted follow-up phrases
+
+Nine additional exact clauses were checked through actual quoted BLB KJV Criteria Search, not mocked results. The focused Playwright run [51506077314](https://github.com/arunamalrajmca/blb-suite/actions/runs/51506077314) passed all 27 focused tests, including all nine live searches. Each query returned HTTP 200, the exact KJV corpus count, and every expected verse reference:
+
+| Source point | Exact candidate | Reference | Why it is being checked |
+|---:|---|---|---|
+| 32 | `the firstfruits of the Spirit` | Rom. 8:23 | PASS — 1 verse, Rom. 8:23. Covers the firstfruits clause separately from redemption. |
+| 62 | `will also raise up us by his own power` | 1 Cor. 6:14 | PASS — 1 verse, 1 Cor. 6:14. Covers the first cited resurrection statement separately from 2 Cor. 4:14. |
+| 127 | `strengthened with might by his Spirit in the inner man` | Eph. 3:16 | PASS — 1 verse, Eph. 3:16. Directly expresses the Spirit's strengthening, unlike the result clause in v. 17. |
+| 136 | `put on the new man` | Eph. 4:24; Col. 3:10 | PASS — 2 verses, Eph. 4:24 and Col. 3:10. Complements the existing put-off clause. |
+| 164 | `fashioned like unto his glorious body` | Phil. 3:21 | PASS — 1 verse, Phil. 3:21. Complements the existing body-change phrase. |
+| 165 | `Rejoice evermore` | 1 Thess. 5:16 | PASS — 1 verse, 1 Thess. 5:16. Covers the second cited exhortation. |
+| 188 | `labour of love` | 1 Thess. 1:3 | PASS — 2 verses, 1 Thess. 1:3 and Heb. 6:10. Exact but not unique; it includes the intended source verse. |
+| 188 | `patience of hope` | 1 Thess. 1:3 | PASS — 1 verse, 1 Thess. 1:3. Covers the third item in the triad. |
+| 231 | `hold fast the form of sound words` | 2 Tim. 1:13 | PASS — 1 verse, 2 Tim. 1:13. Separates v. 13 from the existing v. 14 anchor. |
+
+These nine are research candidates only. Even if live validation succeeds, they are **not** additions to the controlling 114-query inventory and do not authorize a production change.
+
+### Consolidated result and remaining boundaries
+
+- All 31 historical FAIL records now have an individual disposition.
+- The later 250-point run establishes that candidate-level rejection is not a source-point test failure: rejected candidates are preserved, and valid candidates from the same point can still be searched.
+- Existing exact validated inventory phrases resolve most of the 31 points. The nine additional clauses above address partial coverage only.
+- Points 127, 152, and 191 are resolved by the approved source revision: point 127 is the Spirit's strengthening in Eph. 3:16 (with Eph. 3:17 kept separate at point 128); point 152 correctly attributes the fruits to Christ; point 191 now states how the gospel came to the Thessalonians in 1 Thess. 1:5.
+- The old diagnostic fixture's point 183/184 wording is superseded by the approved source revision: current point 183 is Col. 3:17, while current point 184 consolidates Col. 3:23–24. The current inventory's two point-184 mappings are correct.
+- The approved 250-point source and controlling 114-query inventory remain unchanged. No production/runtime code, PR merge, or release is authorized by this review.
+
+**Conclusion:** The 31 historical failures are reconciled as a mixture of expected non-verbatim candidate rejections, already-validated exact anchors, partial-coverage opportunities, and source-context/mapping holds. The nine targeted exact clauses all passed live BLB validation. They remain research-only and are not additions to the controlling inventory. The fixed 250-point audit was not repeated.

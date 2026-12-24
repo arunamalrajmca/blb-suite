@@ -1427,3 +1427,33 @@ test("registration diagnostics cancel older runs for the same PR without cancell
   assert.ok(workflow.includes("cancel-in-progress: true"));
 });
 
+test("routine References checks exclude the fixed 250-point live BLB audit unless explicitly requested", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    workflow.includes("run_holy_spirit_250_point_audit") &&
+    workflow.includes("run_holy_spirit_31_point_followup") &&
+    workflow.includes("type: boolean") &&
+    workflow.includes("default: false"),
+    "both fixed-source live BLB audits must be explicit opt-ins"
+  );
+  const routineExclusion = '--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"';
+  assert.equal(
+    workflow.split(routineExclusion).length - 1,
+    2,
+    "both matrix and focused routine test paths must exclude fixed-source audit cases"
+  );
+  assert.ok(
+    workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]') &&
+    workflow.includes("Running the explicitly requested 250-point live BLB source audit serially."),
+    "only an explicit workflow-dispatch input may run the serial 250-point live BLB audit"
+  );
+  assert.ok(
+    workflow.includes('elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]') &&
+    workflow.includes('--grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results"') &&
+    workflow.includes("Running the explicitly requested nine-phrase live BLB follow-up serially."),
+    "only an explicit workflow-dispatch input may run the nine-phrase live BLB follow-up"
+  );
+});
