@@ -907,6 +907,7 @@ test("dedicated store-only verifiers and tests skip HARD-GATE runtime/package su
 test("shared runtime changes retain broad HARD-GATE coverage", () => {
   for (const path of [
     "extension/background.js",
+    "extension/pdf-background-helpers.js",
     "extension/content.js",
     "extension/reference-core.js"
   ]) {
@@ -1308,6 +1309,10 @@ test("full audit delegates performance and physical-input tests to workflows tri
     new URL("../../.github/workflows/browser-native-shortcut.yml", import.meta.url),
     "utf8"
   );
+  const nativePdf = readFileSync(
+    new URL("../../.github/workflows/browser-native-pdf-x11.yml", import.meta.url),
+    "utf8"
+  );
   const performance = readFileSync(
     new URL("../../.github/workflows/browser-e2e-performance.yml", import.meta.url),
     "utf8"
@@ -1416,8 +1421,15 @@ test("full audit delegates performance and physical-input tests to workflows tri
     "the physical Alt+B test must have a dedicated native-browser owner");
   assert.ok(native.includes("tests/browser/native-prerender-activation.spec.js"),
     "both native prerender tests must execute in the Xvfb-backed browser workflow");
-  assert.ok(native.includes("tests/browser/native-pdf-context-menu-x11.spec.js"),
-    "native PDF context-menu interaction must execute in the Xvfb-backed browser workflow");
+  assert.ok(native.includes("tests/browser/native-pdf-context-menu-x11.spec.js") &&
+    native.includes("native Chromium optional-host permission prompt accepts a real grant under X11"),
+    "the native shortcut workflow must retain the separate optional-host permission prompt regression");
+  assert.ok(!native.includes("native Chromium PDF viewer selection invokes the real extension context-menu item under X11"),
+    "the flaky native PDF viewer interaction must remain isolated from the shortcut workflow");
+  assert.ok(nativePdf.includes("tests/browser/native-pdf-context-menu-x11.spec.js") &&
+    nativePdf.includes("xvfb-run -a") &&
+    nativePdf.includes("BLB_HEADFUL_EXTENSION_TESTS: '1'"),
+    "native PDF context-menu interaction must execute in its dedicated Xvfb-backed browser workflow");
   assert.ok(native.includes(".github/workflows/manual-full-test-audit.yml"),
     "full-audit changes must trigger the native shortcut workflow");
   assert.ok(performance.includes("tests/browser/performance-batch.spec.js --workers=1"),

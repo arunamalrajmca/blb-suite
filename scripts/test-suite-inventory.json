@@ -54,7 +54,7 @@
         },
         {
           "testTitle": "native Chromium PDF viewer selection invokes the real extension context-menu item under X11",
-          "workflow": ".github/workflows/browser-native-shortcut.yml",
+          "workflow": ".github/workflows/browser-native-pdf-x11.yml",
           "requiredText": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "testFile": "tests/browser/native-pdf-context-menu-x11.spec.js",
           "environment": "x11-headed-chromium"
@@ -1289,6 +1289,21 @@
         }
       ],
       "gap": "Passive Tool View bootstrap is directly exercised; the enabled full-bundle handoff is covered by the same MultiVerse feature suite."
+    },
+    {
+      "path": "extension/pdf-background-helpers.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/pdf-selection-regressions.spec.js",
+          "requiredText": [
+            "recognizes local PDFs and browser PDF-viewer URLs without treating ordinary pages as PDFs",
+            "PDF menu visibility requires a PDF tab, master switch, and explicit Show on BLB preference",
+            "local PDF context-menu handoff opens a selected full Bible reference through the PDF-safe path"
+          ]
+        }
+      ],
+      "gap": "PDF URL classification, preference eligibility, and local-PDF handoff are directly exercised; finer branch-level coverage is not yet measured."
     }
   ]
 }

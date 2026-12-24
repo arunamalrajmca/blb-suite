@@ -12,7 +12,8 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "books.js",
   "book-aliases.js",
   "reference-core.js",
-  "source-page-collector-sites.js"
+  "source-page-collector-sites.js",
+  "pdf-background-helpers.js"
 ];
 
 // Import dependencies individually so a failed resource is identified by filename
@@ -30,6 +31,21 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
     throw error;
   }
 }
+
+const BLBPDFBackgroundHelpers = BLBPDFBackgroundHelpersModule.createPdfBackgroundHelpers({
+  chrome,
+  hostnameFromTabUrl,
+  isSuiteEnabled: (...args) => isSuiteEnabled(...args),
+  isPageButtonEnabledForHostname: (...args) => isPageButtonEnabledForHostname(...args)
+});
+let {
+  isSupportedLocalFileUrl,
+  isLocalFileSchemeAccessAllowed,
+  pageSelectionSettingKeyFromTab,
+  isPdfViewerTab,
+  shouldShowPdfSelectionContextMenu
+} = BLBPDFBackgroundHelpers;
+
 // The background worker loads the vocabulary as data only when a word lookup needs it.
 // Content scripts keep their existing synchronous lazy Set implementation.
 let KJV_CORPUS_WORD_INDEX = null;
@@ -2338,21 +2354,6 @@ async function hasHostAccessForTab(tab) {
   if (!pattern || !chrome.permissions?.contains) return false;
   try { return await chrome.permissions.contains({origins:[pattern]}); }
   catch (_) { return false; }
-}
-
-function isSupportedLocalFileUrl(url) {
-  const value = String(url || '');
-  return /^file:\/\//i.test(value) && /\.pdf(?:$|[?#])/i.test(value);
-}
-
-async function isLocalFileSchemeAccessAllowed() {
-  try {
-    return await new Promise(resolve => {
-      chrome.extension.isAllowedFileSchemeAccess(allowed => resolve(allowed === true));
-    });
-  } catch (_) {
-    return false;
-  }
 }
 
 // Local PDFs and Chromium's built-in PDF viewer use browser-managed file
@@ -7322,26 +7323,6 @@ function hostnameFromTabUrl(url) {
   }
 }
 
-function pageSelectionSettingKeyFromTab(tab) {
-  const raw = String(tab?.url || tab?.pendingUrl || '');
-  const title = String(tab?.title || '');
-  let decoded = raw;
-  try { decoded = decodeURIComponent(raw); } catch (_) {}
-  const looksPdf = /\.pdf(?:$|[?#&\/])/i.test(decoded) || /\.pdf(?:$|\s|[?#[\]])/i.test(title);
-  // Match popup.js getSiteKey(): hosted PDFs use one shared PDF preference,
-  // not a preference attached to the hostname serving the PDF bytes.
-  if (/^file:/i.test(raw) && looksPdf) return '__blb_local_pdf__';
-  if (/^https?:/i.test(raw) && looksPdf) return '__blb_pdf_viewer__';
-  if (/^(?:chrome|brave)-extension:/i.test(raw) && (looksPdf || /pdf/i.test(raw))) return '__blb_pdf_viewer__';
-  if (/^(?:brave|chrome):\/\//i.test(raw) && (looksPdf || /pdf/i.test(raw))) return '__blb_pdf_viewer__';
-  return hostnameFromTabUrl(raw);
-}
-
-function isPdfViewerTab(tab) {
-  const key = pageSelectionSettingKeyFromTab(tab);
-  return key === '__blb_local_pdf__' || key === '__blb_pdf_viewer__';
-}
-
 async function isPageButtonEnabledForHostname(hostname) {
   const siteKey = normalizeSiteHostname(hostname);
   if (!siteKey || (siteKey !== BLB_HOSTNAME && siteKey.endsWith('.blueletterbible.org'))) return false;
@@ -7372,14 +7353,6 @@ async function shouldShowBlbContextMenu(tab, selectionText) {
   if (isSensitiveSiteUrl(tab?.url || '')) return false;
   if (!(await hasSelectionActionPermissionForTab(tab))) return false;
   return await isPageButtonEnabledForHostname(siteKey);
-}
-
-async function shouldShowPdfSelectionContextMenu(tab) {
-  if (!tab || !isPdfViewerTab(tab) || !(await isSuiteEnabled())) return false;
-  return await isPageButtonEnabledForHostname(
-    pageSelectionSettingKeyFromTab(tab),
-    tab.title || ''
-  );
 }
 
 // One native item serves web pages and PDF viewers. Keeping a single registered

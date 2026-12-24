@@ -14,13 +14,12 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+const pdfHelpers = fs.readFileSync(path.join(root, 'extension/pdf-background-helpers.js'), 'utf8');
 const start = background.indexOf('function sameSenderDocumentUrl(left, right) {');
 const end = background.indexOf('\nfunction contentScriptSenderDocumentId(sender)', start);
 assert.ok(start >= 0 && end > start, 'sender-document helpers must remain a bounded source section');
-const helperStart = background.indexOf('function pageSelectionSettingKeyFromTab(tab) {');
-const helperEnd = background.indexOf('\nasync function isPageButtonEnabledForHostname', helperStart);
-assert.ok(helperStart >= 0 && helperEnd > helperStart, 'PDF viewer classification helpers must remain a bounded source section');
-const pdfHelpers = background.slice(helperStart, helperEnd);
+assert.ok(pdfHelpers.includes('function isPdfViewerTab(tab)'),
+  'PDF viewer classification must be exercised from the extracted production helper module');
 const source = background.slice(start, end);
 
 function createHarness({liveTab, currentDocumentId, tabsError = null, executeScriptError = null}) {
@@ -44,9 +43,18 @@ function createHarness({liveTab, currentDocumentId, tabsError = null, executeScr
           return [{documentId:currentDocumentId, result:true}];
         }
       }
-    }
+    },
+    isSuiteEnabled: async () => true,
+    isPageButtonEnabledForHostname: async () => true
   };
-  vm.runInNewContext(pdfHelpers + '\n' + source + '\nglobalThis.__checkSender = isLiveContentScriptSenderDocument;', sandbox);
+  const pdfHelperSetup = `
+    const pdfHelpers = BLBPDFBackgroundHelpersModule.createPdfBackgroundHelpers({
+      chrome, hostnameFromTabUrl, isSuiteEnabled, isPageButtonEnabledForHostname
+    });
+    const {isPdfViewerTab} = pdfHelpers;
+  `;
+  vm.runInNewContext(pdfHelpers + '\n' + pdfHelperSetup + '\n' + source +
+    '\nglobalThis.__checkSender = isLiveContentScriptSenderDocument;', sandbox);
   return {
     check: sender => sandbox.__checkSender(sender),
     get executeScriptCalls() { return executeScriptCalls; }
