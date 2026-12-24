@@ -9,12 +9,10 @@ on:
       - 'extension/manifest.json'
       - 'tests/browser/fixtures.js'
       - 'tests/browser/native-pdf-context-menu-x11.spec.js'
-      - '.github/workflows/browser-native-pdf-x11.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
       - 'package.json'
       - 'package-lock.json'
       - 'playwright.config.js'
-      - 'scripts/test-suite-inventory.json'
       - 'scripts/test-suite-inventory.mjs'
       - 'scripts/ci-section-checkpoint.mjs'
   push:
