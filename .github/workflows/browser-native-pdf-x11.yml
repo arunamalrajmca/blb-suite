@@ -1,0 +1,119 @@
+name: BLB Suite — Native PDF Viewer Regression (X11)
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'extension/background.js'
+      - 'extension/manifest.json'
+      - 'tests/browser/fixtures.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
+      - '.github/workflows/browser-native-pdf-x11.yml'
+      - '.github/actions/ci-section-checkpoint/action.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.js'
+      - 'scripts/test-suite-inventory.json'
+      - 'scripts/test-suite-inventory.mjs'
+      - 'scripts/ci-section-checkpoint.mjs'
+  push:
+    branches: [ main ]
+    paths:
+      - 'extension/background.js'
+      - 'extension/manifest.json'
+      - 'tests/browser/fixtures.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
+      - '.github/workflows/browser-native-pdf-x11.yml'
+      - '.github/actions/ci-section-checkpoint/action.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.js'
+      - 'scripts/test-suite-inventory.json'
+      - 'scripts/test-suite-inventory.mjs'
+      - 'scripts/ci-section-checkpoint.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: native-pdf-x11-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-pdf:
+    name: Native Chromium PDF viewer selection under X11
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cache npm downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install dependencies
+        run: npm install --prefer-online --no-audit --no-fund
+      - name: Verify delegated browser test ownership inventory
+        run: node scripts/test-suite-inventory.mjs
+      - name: Install Chromium when the exact Playwright browser cache is unavailable
+        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
+        run: npx playwright install chromium
+      - name: Install missing Chromium runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_bin="$(find "$HOME/.cache/ms-playwright" -type f -path '*/chrome-linux*/chrome' -print -quit)"
+          if [[ -z "$browser_bin" ]] || ldd "$browser_bin" | grep -q 'not found'; then
+            npx playwright install-deps chromium
+          else
+            echo "Cached Chromium runtime dependencies are already present; skipping apt dependency installation."
+          fi
+      - name: Install X11 automation only when missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v Xvfb >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1 || ! command -v import >/dev/null 2>&1; then
+            sudo apt-get install -y xvfb xdotool imagemagick
+          else
+            echo "Xvfb and xdotool are already installed; skipping apt installation."
+          fi
+      - name: Run the native PDF viewer selection regression in X11
+        env:
+          BLB_HEADFUL_EXTENSION_TESTS: '1'
+        uses: ./.github/actions/ci-section-checkpoint
+        with:
+          section: native-pdf-x11-regression
+          cache_prefix: blb-ci-v1-native-pdf-x11-${{ github.sha }}-${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-pdf-x11.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          fingerprint: ${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-pdf-x11.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          run: >-
+            BLB_HEADFUL_EXTENSION_TESTS=1
+            xvfb-run -a --server-args='-screen 0 1280x900x24'
+            npx playwright test
+            tests/browser/native-pdf-context-menu-x11.spec.js
+            --grep "native Chromium PDF viewer selection invokes the real extension context-menu item under X11"
+      - name: Upload native PDF diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blb-suite-native-pdf-x11-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
