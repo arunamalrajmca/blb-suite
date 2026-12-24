@@ -283,7 +283,8 @@ test('generic webpage selection spanning nested block elements preserves a conti
   const result = await extensionWorker.evaluate(async text => {
     await ensureKjvVerseCorpusLoaded();
     const normalized = normalizeSelectedScriptureText(text);
-    return { normalized, classification: classifySelectionForBlb(normalized) };
+    const classification = await classifySelectionForBlb(normalized);
+    return { normalized, classification };
   }, selectedText);
 
   expect(result.normalized).toBe('For God so loved the world');
