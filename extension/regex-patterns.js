@@ -58,7 +58,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_S
 
 // Trusted Bible-related hosts bypass URL-path/query keyword suppression.
 // Curated sensitive-hostname rules remain intact.
-const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['blueletterbible', 'bible', 'christian', 'church', 'grace', 'faith', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah']);
+const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['blueletterbible', 'bible', 'christian', 'church', 'grace', 'faith', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah', 'scripture', 'biblical', 'christianity', 'ministry', 'apostolic', 'disciple', 'messiah', 'calvary']);
 function isTrustedBibleRelatedHostname(value) {
   let host = String(value || '').trim().toLowerCase();
 
