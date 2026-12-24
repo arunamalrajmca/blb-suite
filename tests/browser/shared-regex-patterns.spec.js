@@ -833,6 +833,13 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   expect(result.sensitiveTamil).toEqual([false, false, false, false, false]);
   expect(result.ordinarySensitive).toBe(true);
   expect(result.stillSensitiveProvider).toBe(true);
+  // The general `bible` keyword already covers the Blue Letter Bible hostname.
+  expect(await extensionWorker.evaluate(() =>
+    BLBShared.trustedHostnameKeywords.includes('blueletterbible')
+  )).toBe(false);
+  expect(await extensionWorker.evaluate(() =>
+    BLBShared.isTrustedBibleRelatedHostname('www.blueletterbible.org')
+  )).toBe(true);
 });
 
 test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
