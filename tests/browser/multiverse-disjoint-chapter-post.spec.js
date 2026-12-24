@@ -1303,7 +1303,7 @@ test('targeted exact KJV follow-up clauses resolve to their expected live BLB re
     {phrase:'put on the new man', expected:['eph/4/24','col/3/10'], sourcePoint:136},
     {phrase:'fashioned like unto his glorious body', expected:['phl/3/21'], sourcePoint:164},
     {phrase:'Rejoice evermore', expected:['1th/5/16'], sourcePoint:165},
-    {phrase:'labour of love', expected:['1th/1/3'], sourcePoint:188},
+    {phrase:'labour of love', expected:['1th/1/3','heb/6/10'], sourcePoint:188},
     {phrase:'patience of hope', expected:['1th/1/3'], sourcePoint:188},
     {phrase:'hold fast the form of sound words', expected:['2ti/1/13'], sourcePoint:231}
   ];
