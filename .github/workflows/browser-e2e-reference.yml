@@ -51,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      run_holy_spirit_31_point_followup:
+        description: "Run the focused nine-phrase live BLB follow-up"
+        required: false
+        type: boolean
+        default: false
 
 # Give every workflow execution its own concurrency group.
 # This prevents an older or stuck References run from holding a newer run pending.
@@ -414,9 +419,12 @@ jobs:
               if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]; then
                 echo "Running the explicitly requested 250-point live BLB source audit serially."
                 npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=1
+              elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]; then
+                echo "Running the explicitly requested nine-phrase live BLB follow-up serially."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results" --max-failures=0 --workers=1
               else
-                echo "Skipping the optional 250-point live BLB source audit; running generic and targeted regressions only."
-                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"
+                echo "Skipping optional fixed-source live BLB audits; running generic regressions only."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"
               fi
             elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
@@ -779,8 +787,8 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            echo "Excluding fixed-source 250-point diagnostics and live BLB navigations from routine focused PR checks."
-            npx playwright test --config=playwright.config.js "${specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"
+            echo "Excluding fixed-source 250-point diagnostics and targeted live BLB navigations from routine focused PR checks."
+            npx playwright test --config=playwright.config.js "${specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"
       - name: Upload focused behavior diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
