@@ -486,7 +486,7 @@ test("test-only residual-quality audit edits select their dedicated reference ma
   withFixture((root, base) => {
     commitChange(root, "tests/browser/multiverse-disjoint-chapter-post.spec.js", "test('updated residual audit');\\n");
     const output = select(root, base);
-    assert.match(output, /changed_specs=tests\\/browser\\/multiverse-disjoint-chapter-post\\.spec\\.js/);
+    assert.ok(output.includes("changed_specs=tests/browser/multiverse-disjoint-chapter-post.spec.js"));
     assert.match(output, /reference_required=true/);
     const selectedMatrix = selectReferenceMatrix(JSON.parse(referenceMatrixSource), {
       changedSpecs: "tests/browser/multiverse-disjoint-chapter-post.spec.js"
