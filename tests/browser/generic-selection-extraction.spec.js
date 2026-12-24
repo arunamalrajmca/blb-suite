@@ -471,7 +471,7 @@ test('generic partial KJV quotation selected from an unrelated webpage routes to
 
 test('generic clause research compares whole-selection and context-unit extraction', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
-    'An unrelated article discusses a difficult question. The just shall live by faith.\\n\\nReaders may also consider that he gave his only begotten Son.');
+    'An unrelated article discusses a difficult question. The just shall live by faith.\\n\\nReaders may also consider “that he gave his only begotten Son.”');
 
   expect(result.units.length).toBeGreaterThan(1);
   expect(result.candidates.length).toBeGreaterThan(0);
