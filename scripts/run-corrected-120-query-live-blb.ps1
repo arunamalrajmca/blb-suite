@@ -27,7 +27,7 @@ if ($changes.Count -gt 0) {
 }
 Write-Host "[OK] Working tree clean."
 
-$inputFile = Join-Path $repoRoot 'corrected-120-query-live-blb-input.json'
+$inputFile = Join-Path $repoRoot 'inputs/corrected-120-query-live-blb-input.json'
 if (-not (Test-Path $inputFile)) { Stop-Run "Missing validation input: $inputFile" }
 $input = Get-Content $inputFile -Raw | ConvertFrom-Json
 if ($input.expectedCount -ne 120 -or $input.phrases.Count -ne 120) {
@@ -71,7 +71,7 @@ Write-Host "[SETUP] Checking/installing Playwright Chromium..."
 npx playwright install chromium
 if ($LASTEXITCODE -ne 0) { Stop-Run "Chromium installation failed. No BLB searches were started." }
 
-$env:BLB_CANDIDATE_INPUT = 'corrected-120-query-live-blb-input.json'
+$env:BLB_CANDIDATE_INPUT = 'inputs/corrected-120-query-live-blb-input.json'
 $env:BLB_VALIDATION_OUTPUT_DIR = 'artifacts/corrected-120-query-live-blb'
 $env:BLB_SEARCH_CONCURRENCY = '2'
 $env:BLB_SEARCH_TIMEOUT_MS = '45000'
