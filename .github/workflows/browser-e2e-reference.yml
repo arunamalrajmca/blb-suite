@@ -402,8 +402,10 @@ jobs:
               exit 1
             fi
             if [[ "$MATRIX_GROUP" == "multiverse-disjoint-chapter-post" ]]; then
-              # Keep all 250 source-point cases running so one bad item cannot hide later results.
-              npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=2
+              # BLB Criteria Search is a live external service. Serialize source-point
+              # navigations to avoid overlapping requests/rate-limit interference while
+              # still continuing through all 250 points and checkpointing each result.
+              npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=1
             elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
             else
