@@ -1,4 +1,9 @@
 const { test, expect } = require('./fixtures');
+const { installExperimentalResidualPhraseQualityHelpers } = require('../fixtures/experimental-residual-phrase-quality-helpers');
+
+test.beforeEach(async ({ extensionWorker }) => {
+  await extensionWorker.evaluate(installExperimentalResidualPhraseQualityHelpers);
+});
 
 function normalizeExperimentalResidualBoundaryConnectors(text) {
   return String(text || '')
