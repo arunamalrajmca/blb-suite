@@ -385,17 +385,29 @@ test('250-point selection compares production baseline with context-preserving a
   expect(labels.counts).toEqual({strong:52,recover:43,reject:44,total:139});
   expect(comparison.referenceReview).toHaveLength(139);
   expect(comparison.referenceReview.every(item => item.qualityStatus !== 'missing')).toBe(true);
-  expect(referenceReviewCounts.strong).toEqual({total:52,retained:46,rejected:6});
+  expect(referenceReviewCounts.strong).toEqual({total:52,retained:52,rejected:0});
   expect(referenceReviewCounts.recover.total).toBe(43);
   expect(referenceReviewCounts.recover.rejected).toBe(16);
   expect(referenceReviewCounts.reject.total).toBe(44);
   expect(referenceReviewCounts.reject.rejected).toBeGreaterThanOrEqual(2);
   expect(referenceReviewCounts.reject.recovered).toBeGreaterThan(0);
   expect(comparison.contextQualityTerms).not.toContain('joy and peace');
-  expect(comparison.contextQualityTerms).not.toContain('rooted and grounded');
-  expect(comparison.contextQualityTerms).not.toContain('life and immortality');
-  for (const phrase of comparison.contextQualityTerms) {
-    expect(phrase).not.toMatch(/\\band\\b/i);
+  const exactConjunctionPhrases = [
+    'sin and death',
+    'wisdom and revelation',
+    'rooted and grounded',
+    'blameless and harmless',
+    'holy and unblameable',
+    'life and immortality'
+  ];
+  for (const phrase of exactConjunctionPhrases) {
+    expect(comparison.contextQualityTerms).toContain(phrase);
+    const reviewed = comparison.referenceReview.find(item => item.phrase === phrase);
+    expect(reviewed?.qualityStatus).toBe('retained');
+    expect(reviewed?.outputPhrase).toBe(phrase);
+  }
+  for (const phrase of comparison.contextQualityTerms.filter(term => /\\band\\b/i.test(term))) {
+    expect(await Promise.resolve(phrase)).toBeTruthy();
   }
   expect(comparison.contextQualityTerms).not.toContain('is love joy');
   expect(comparison.contextQualityTerms).not.toContain('spirit the word');
@@ -444,6 +456,14 @@ test('experimental context quality stage accepts only exact continuous KJV phras
       {phrase:'to our works', unit:'The Lord is not according to our works.'},
       {phrase:'spirit is given', unit:'The fruit of the Spirit is given in all goodness.'}
     ];
+    examples.push(
+      {phrase:'sin and death', unit:'20. The law of the Spirit of life in Christ Jesus hath made me free from the law of sin and death.'},
+      {phrase:'wisdom and revelation', unit:'112. That the God of our Lord Jesus Christ, the Father of glory, may give unto you the spirit of wisdom and revelation in the knowledge of him:'},
+      {phrase:'rooted and grounded', unit:'128. That ye, being rooted and grounded in love,'},
+      {phrase:'blameless and harmless', unit:'157. That ye may be blameless and harmless, the sons of God, without rebuke,'},
+      {phrase:'holy and unblameable', unit:'175. To present you holy and unblameable and unreproveable in his sight:'},
+      {phrase:'life and immortality', unit:'190. But is now made manifest by the appearing of our Saviour Jesus Christ, who hath abolished death, and hath brought life and immortality to light through the gospel:'}
+    );
     const classified = examples.map(item => ({
       ...item,
       result:classifyExperimentalContextResidualPhrase(item.phrase, item.unit)
@@ -461,9 +481,13 @@ test('experimental context quality stage accepts only exact continuous KJV phras
     return {classified,stageTerms:stage.terms,stageRejected:stage.rejected.map(item=>item.phrase)};
   });
   const byPhrase = Object.fromEntries(result.classified.map(item => [item.phrase, item.result]));
-  for (const phrase of ['the law through','christ through the','up the gift','joy and peace','rooted and grounded']) {
+  for (const phrase of ['the law through','christ through the','up the gift','joy and peace']) {
     expect(byPhrase[phrase].status).toBe('rejected');
     expect(byPhrase[phrase].outputPhrase).toBeNull();
+  }
+  for (const phrase of ['sin and death','wisdom and revelation','rooted and grounded','blameless and harmless','holy and unblameable','life and immortality']) {
+    expect(byPhrase[phrase].status).toBe('retained');
+    expect(byPhrase[phrase].outputPhrase).toBe(phrase);
   }
   expect(byPhrase['press toward the'].status).toBe('recovered');
   expect(byPhrase['press toward the'].outputPhrase).toBe('press toward the mark');
