@@ -150,33 +150,28 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
 
-    // Derive the native pointer target from the actual Playwright viewport
-    // and X11 window geometry. Fixed offsets are unreliable: Chromium may
-    // start with the PDF thumbnail sidebar open or closed, and the browser
-    // chrome height varies between CI images.
-    const viewport = pdfPage.viewportSize();
-    expect(viewport?.width).toBeGreaterThan(0);
-    expect(viewport?.height).toBeGreaterThan(0);
-    const viewportOffsetX = Math.round((windowSize.WIDTH - viewport.width) / 2);
-    const viewportOffsetY = windowSize.HEIGHT - viewport.height;
-    // The native PDF viewer's content area is not the full browser viewport:
-    // the toolbar occupies its top edge and the default thumbnail pane shifts
-    // the rendered page right. The captured X11 failure screenshot places the
-    // generated page's centered text at (+143px, +201px) from the viewport
-    // center. Include those viewer chrome offsets when mapping to screen space.
-    const pageCenterX = windowSize.X + viewportOffsetX
-      + Math.round(viewport.width / 2) + 143;
-    const centerY = windowSize.Y + viewportOffsetY
-      + Math.round(viewport.height / 2) + 179;
-    console.log('Native PDF viewport-to-screen mapping: ' + JSON.stringify({
-      windowSize, viewport, viewportOffsetX, viewportOffsetY, pageCenterX, centerY
-    }));
-    // The generated PDF centers "John 3:16" on the page. Start just inside
-    // the first glyph and finish just beyond the last glyph so the native PDF
-    // text layer selects the complete reference rather than an adjacent blank
-    // region (which would expose only the ordinary page context menu).
-    const selectionStartX = pageCenterX - 68;
-    const selectionEndX = pageCenterX + 72;
+    // Chromium opens its native PDF viewer with the thumbnail sidebar visible
+    // in this fresh X11 profile. Keep it open: clicking the browser-owned
+    // toolbar toggle is unreliable under X11 and can leave the text shifted.
+    // The open sidebar moves the rendered page center about 150px right of the
+    // browser-window center, so target the actual page center directly.
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    // The open thumbnail sidebar shifts the PDF page right. The captured X11
+    // screenshot places the text center about 156px right of the window center,
+    // with the first and last glyphs around 727px and 860px.
+    const pageCenterX = centerX + 156;
+    // Include the browser chrome in the measured window height: the text sits
+    // at roughly 80.5% of the X11 window height. Use absolute screen coordinates;
+    // --window sends synthetic events that Chromium's PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.805);
+    // Begin inside the first J (not in the blank margin before it), and finish
+    // just beyond the final glyph. Starting outside the text produces no text
+    // selection and therefore only the ordinary PDF page context menu.
+    // The latest failure screenshot showed the drag now selects text, but
+    // Chromium's context menu reported only "hn 3:16". Move the start farther
+    // left so the initial J and following o are included in the native range.
+    const selectionStartX = pageCenterX - 84;
+    const selectionEndX = pageCenterX + 69;
     console.log('Native PDF selection drag coordinates: ' + JSON.stringify({
       pageCenterX, centerY, selectionStartX, selectionEndX
     }));
