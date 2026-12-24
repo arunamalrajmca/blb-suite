@@ -805,7 +805,7 @@ try {
   ]) {
     const workflow = fs.readFileSync(path.join(root, file), 'utf8');
     const shallowCheckouts = workflow.match(/fetch-depth: 2/g) || [];
-    const targetFetches = workflow.match(/git fetch --no-tags origin "\\$BASE_REF"/g) || [];
+    const targetFetches = workflow.match(/git fetch --no-tags origin "\$BASE_REF"/g) || [];
     const mergeBases = workflow.match(/git merge-base FETCH_HEAD HEAD/g) || [];
     assert.equal(shallowCheckouts.length, expectedShallowCheckouts,
       file + ' must use shallow merge checkouts for routine base-diff jobs');
