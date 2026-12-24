@@ -12,6 +12,7 @@ on:
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
       - '.github/actions/ci-section-checkpoint/action.yml'
@@ -30,6 +31,7 @@ on:
       - 'tests/browser/fixtures.js'
       - 'tests/browser/service-worker-shortcut-headed.spec.js'
       - 'tests/browser/native-prerender-activation.spec.js'
+      - 'tests/browser/native-pdf-context-menu-x11.spec.js'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
       - '.github/workflows/browser-native-pdf-x11.yml'
@@ -107,14 +109,16 @@ jobs:
         uses: ./.github/actions/ci-section-checkpoint
         with:
           section: native-x11-regressions
-          cache_prefix: blb-ci-v1-native-x11-${{ github.sha }}-${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
-          fingerprint: ${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          cache_prefix: blb-ci-v1-native-x11-${{ github.sha }}-${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          fingerprint: ${{ hashFiles('extension/background.js', 'extension/manifest.json', 'tests/browser/fixtures.js', 'tests/browser/service-worker-shortcut-headed.spec.js', 'tests/browser/native-prerender-activation.spec.js', 'tests/browser/native-pdf-context-menu-x11.spec.js', 'scripts/test-suite-inventory.json', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-native-shortcut.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
           run: >-
             BLB_HEADFUL_EXTENSION_TESTS=1
             xvfb-run -a --server-args='-screen 0 1280x900x24'
             npx playwright test
             tests/browser/service-worker-shortcut-headed.spec.js
             tests/browser/native-prerender-activation.spec.js
+            tests/browser/native-pdf-context-menu-x11.spec.js
+            --grep "native Chromium optional-host permission prompt accepts a real grant under X11"
       - name: Upload native shortcut diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
