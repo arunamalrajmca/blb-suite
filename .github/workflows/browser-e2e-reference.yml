@@ -45,6 +45,12 @@ on:
     branches: [ main ]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      run_holy_spirit_250_point_audit:
+        description: "Run the optional 250-point live BLB source audit"
+        required: false
+        type: boolean
+        default: false
 
 # Give every workflow execution its own concurrency group.
 # This prevents an older or stuck References run from holding a newer run pending.
@@ -402,10 +408,16 @@ jobs:
               exit 1
             fi
             if [[ "$MATRIX_GROUP" == "multiverse-disjoint-chapter-post" ]]; then
-              # BLB Criteria Search is a live external service. Serialize source-point
-              # navigations to avoid overlapping requests/rate-limit interference while
-              # still continuing through all 250 points and checkpointing each result.
-              npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=1
+              # The 250-point Holy Spirit set is an optional source audit, not the
+              # routine generic extraction regression suite. Keep generic routing and
+              # quality tests in normal CI; run the fixed live BLB audit only by opt-in.
+              if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]; then
+                echo "Running the explicitly requested 250-point live BLB source audit serially."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=1
+              else
+                echo "Skipping the optional 250-point live BLB source audit; running generic and targeted regressions only."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"
+              fi
             elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
             else
