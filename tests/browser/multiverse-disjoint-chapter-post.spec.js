@@ -740,7 +740,7 @@ test('builds a live Criteria Search review report for production and experimenta
   const rows = allTerms.map(phrase => {
     const result = qualityByTerm.get(phrase);
     const url = new URL(comparison.searchBaseUrl);
-    url.searchParams.set('Criteria', phrase);
+    url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     return {
       phrase,
@@ -837,7 +837,7 @@ small{color:#555}.warning{border-left:4px solid #a66;padding:8px 12px;background
 test('live BLB Criteria Search connectivity probe captures one real result page', async ({ page }, testInfo) => {
   const phrase = 'grace and peace';
   const searchUrl = new URL('https://www.blueletterbible.org/search/search.cfm');
-  searchUrl.searchParams.set('Criteria', phrase);
+  searchUrl.searchParams.set('Criteria', '"' + phrase + '"');
   searchUrl.searchParams.set('t', 'KJV');
 
   const requestFailures = [];
@@ -963,7 +963,7 @@ test('live BLB evaluates every production and experimental residual phrase again
 
   const rows = allTerms.map(phrase => {
     const url = new URL(comparison.searchBaseUrl);
-    url.searchParams.set('Criteria', phrase);
+    url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     const quality = qualityByTerm.get(phrase);
     return {
