@@ -27,7 +27,7 @@ if ($changes.Count -gt 0) {
 }
 Write-Host "[OK] Working tree clean."
 
-$inputFile = Join-Path $repoRoot 'source-context-correction-live-blb-input.json'
+$inputFile = Join-Path $repoRoot 'inputs/source-context-correction-live-blb-input.json'
 if (-not (Test-Path $inputFile)) { Stop-Run "Missing source-context input: $inputFile" }
 $input = Get-Content $inputFile -Raw | ConvertFrom-Json
 if ($input.expectedCount -ne 19 -or $input.phrases.Count -ne 19) {
@@ -64,7 +64,7 @@ Write-Host "[SETUP] Checking/installing Playwright Chromium..."
 npx playwright install chromium
 if ($LASTEXITCODE -ne 0) { Stop-Run "Chromium installation failed. No BLB searches were started." }
 
-$env:BLB_CANDIDATE_INPUT = 'source-context-correction-live-blb-input.json'
+$env:BLB_CANDIDATE_INPUT = 'inputs/source-context-correction-live-blb-input.json'
 $env:BLB_VALIDATION_OUTPUT_DIR = 'artifacts/source-context-correction-live-blb'
 $env:BLB_SEARCH_CONCURRENCY = '2'
 $env:BLB_SEARCH_TIMEOUT_MS = '45000'
