@@ -153,10 +153,10 @@ for (const path of changed) {
       // These regressions have dedicated workflow routing: the source-page
       // refresh matrix, Group B ScriptTagger injection, Group A context-menu
       // lifecycle runner, the generic arbitrary-webpage selection matrix, and the
-      // fixed-source residual-quality research matrix.
+      // residual-quality regression matrix.
       // Keep them out of changed_browser_specs so dedicated jobs do not suppress
-      // themselves. The residual-quality comparison is deliberately test-only,
-      // but its explicit audit must run when this spec is edited.
+      // themselves. Experimental quality-helper tests remain test-only; the
+      // fixed-source live BLB audit is opt-in and excluded from routine CI.
       specs.add(path);
       continue;
     }
