@@ -8,7 +8,7 @@ const { extractVerseTextSegments, countExactPhraseVerseMatches } = require('./li
 
 const ROOT = path.resolve(__dirname, '..');
 const EXTENSION_SOURCE = path.join(ROOT, 'extension');
-const INPUT_PATH = path.resolve(ROOT, process.env.BLB_CANDIDATE_INPUT || 'refined-phrase-validation-input.json');
+const INPUT_PATH = path.resolve(ROOT, process.env.BLB_CANDIDATE_INPUT || 'inputs/refined-phrase-validation-input.json');
 const OUT_DIR = path.resolve(ROOT, process.env.BLB_VALIDATION_OUTPUT_DIR || 'artifacts/refined-blb-phrase-validation');
 const CHECKPOINT = path.join(OUT_DIR, 'checkpoint.json');
 const FINAL_JSON = path.join(OUT_DIR, 'results.json');
