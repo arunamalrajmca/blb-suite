@@ -48,6 +48,17 @@ done
 grep -Fq "!scripts/ast-*-audit.js" "$reference_workflow"
 grep -Fq "!scripts/ast-*-audit.test.js" "$reference_workflow"
 
+# Comparison-base resolution is shared by the two routine routing workflows.
+base_resolver=".github/actions/resolve-ci-base/action.yml"
+grep -Fq 'git fetch --no-tags origin "$BASE_REF"' "$base_resolver"
+grep -Fq 'git merge-base FETCH_HEAD HEAD' "$base_resolver"
+grep -Fq 'echo "sha=$FALLBACK_SHA"' "$base_resolver"
+for workflow in "$hard_gate" "$reference_workflow"; do
+  [[ $(grep -Fc 'uses: ./.github/actions/resolve-ci-base' "$workflow") -eq 2 ]]
+  ! grep -Fq 'git fetch --no-tags origin "$BASE_REF"' "$workflow"
+  ! grep -Fq 'git merge-base FETCH_HEAD HEAD' "$workflow"
+done
+
 echo "PASS: CI efficiency contracts."
 
 # The AST job is intentionally skipped on main pushes; the regression gate must accept that one scoped skip.

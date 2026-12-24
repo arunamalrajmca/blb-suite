@@ -796,27 +796,34 @@ try {
     console.log('PASS: first-push fallback enables package and behavioral regression validation');
   }
 
-  // Routine PR routing jobs need the synthetic merge commit and its parents,
-  // not the complete PR-branch history. Keep the explicit target-branch fetch
-  // and merge-base calculation so target-branch advances remain supported.
+  // Routine PR routing jobs use the shared comparison-base action. The
+  // action retains the explicit target-branch fetch and merge-base calculation,
+  // while the workflows keep shallow checkouts of the synthetic merge commit.
+  const baseResolver = fs.readFileSync(path.join(root, '.github/actions/resolve-ci-base/action.yml'), 'utf8');
+  assert.ok(baseResolver.includes('git fetch --no-tags origin "$BASE_REF"'),
+    'shared comparison-base action must fetch the current target branch');
+  assert.ok(baseResolver.includes('git merge-base FETCH_HEAD HEAD'),
+    'shared comparison-base action must resolve the current target-branch merge base');
+  assert.ok(baseResolver.includes('echo "sha=$FALLBACK_SHA"'),
+    'shared comparison-base action must preserve the push-event fallback SHA');
   for (const [file, expectedShallowCheckouts] of [
     ['.github/workflows/browser-tests.yml', 2],
     ['.github/workflows/browser-e2e-reference.yml', 2]
   ]) {
     const workflow = fs.readFileSync(path.join(root, file), 'utf8');
     const shallowCheckouts = workflow.match(/fetch-depth: 2/g) || [];
-    const targetFetches = workflow.match(/git fetch --no-tags origin "\$BASE_REF"/g) || [];
-    const mergeBases = workflow.match(/git merge-base FETCH_HEAD HEAD/g) || [];
+    const resolverCalls = workflow.match(/uses: \.\/\.github\/actions\/resolve-ci-base/g) || [];
     assert.equal(shallowCheckouts.length, expectedShallowCheckouts,
       file + ' must use shallow merge checkouts for routine base-diff jobs');
-    assert.equal(targetFetches.length, expectedShallowCheckouts,
-      file + ' must continue fetching the current target branch');
-    assert.equal(mergeBases.length, expectedShallowCheckouts,
-      file + ' must continue resolving the current target-branch merge base');
+    assert.equal(resolverCalls.length, expectedShallowCheckouts,
+      file + ' must use the shared comparison-base action for every base-diff job');
+    assert.ok(!workflow.includes('git fetch --no-tags origin "$BASE_REF"') &&
+      !workflow.includes('git merge-base FETCH_HEAD HEAD'),
+      file + ' must not duplicate comparison-base shell logic');
     assert.doesNotMatch(workflow, /fetch-depth: 0/,
       file + ' must not fetch complete repository history for routine routing');
   }
-  console.log('PASS: routine CI uses shallow merge checkouts while retaining target-branch merge-base resolution');
+  console.log('PASS: routine CI uses shallow checkouts and the shared comparison-base action');
 
   // Workflow-only edits are covered by workflow linting and routing contracts,
   // not by rerunning extension behavior suites unrelated to the workflow change.

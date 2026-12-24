@@ -1,0 +1,39 @@
+name: Resolve CI comparison base
+description: Resolve the current pull-request target merge base or preserve the event's before SHA.
+inputs:
+  is-pull-request:
+    description: Whether this workflow run was triggered by a pull_request event.
+    required: true
+  base-ref:
+    description: Target branch name for a pull request.
+    required: false
+    default: ""
+  fallback-sha:
+    description: Event before SHA for push events; empty for manual dispatch.
+    required: false
+    default: ""
+outputs:
+  sha:
+    description: Resolved comparison base SHA, or the supplied fallback SHA.
+    value: ${{ steps.resolve.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        IS_PULL_REQUEST: ${{ inputs.is-pull-request }}
+        BASE_REF: ${{ inputs.base-ref }}
+        FALLBACK_SHA: ${{ inputs.fallback-sha }}
+      run: |
+        set -euo pipefail
+        if [[ "$IS_PULL_REQUEST" == "true" ]]; then
+          if [[ -z "$BASE_REF" ]]; then
+            echo "::error::A pull-request target branch is required to resolve the comparison base."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BASE_REF"
+          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
+        else
+          echo "sha=$FALLBACK_SHA" >> "$GITHUB_OUTPUT"
+        fi
