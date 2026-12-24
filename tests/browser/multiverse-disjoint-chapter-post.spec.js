@@ -477,8 +477,9 @@ test('experimental context quality stage accepts exact continuous KJV phrases, i
     return {classified,stageTerms:stage.terms,stageRejected:stage.rejected.map(item=>item.phrase)};
   });
   const byPhrase = Object.fromEntries(result.classified.map(item => [item.phrase, item.result]));
+  console.log('EXPERIMENTAL_CONTEXT_CLASSIFICATION_DIAGNOSTICS', JSON.stringify(result.classified.map(item => ({phrase:item.phrase,status:item.result.status,outputPhrase:item.result.outputPhrase,reason:item.result.reason}))));
   for (const phrase of ['the law through','christ through the','up the gift']) {
-    expect(byPhrase[phrase].status).toBe('rejected');
+    expect(byPhrase[phrase].status, 'Expected rejection for non-continuous KJV phrase: ' + phrase).toBe('rejected');
     expect(byPhrase[phrase].outputPhrase).toBeNull();
   }
   for (const phrase of ['sin and death','joy and peace','wisdom and revelation','rooted and grounded','blameless and harmless','holy and unblameable','life and immortality']) {
