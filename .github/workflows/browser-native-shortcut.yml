@@ -119,6 +119,9 @@ jobs:
             npx playwright test
             tests/browser/service-worker-shortcut-headed.spec.js
             tests/browser/native-prerender-activation.spec.js
+            && BLB_HEADFUL_EXTENSION_TESTS=1
+            xvfb-run -a --server-args='-screen 0 1280x900x24'
+            npx playwright test
             tests/browser/native-pdf-context-menu-x11.spec.js
             --grep "native Chromium optional-host permission prompt accepts a real grant under X11"
       - name: Upload native shortcut diagnostics
