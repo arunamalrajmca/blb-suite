@@ -1427,3 +1427,14 @@ test("registration diagnostics cancel older runs for the same PR without cancell
   assert.ok(workflow.includes("cancel-in-progress: true"));
 });
 
+test("focused behavior runner serializes the live 250-point BLB Criteria Search spec", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    workflow.includes('grep -Fxq "tests/browser/multiverse-disjoint-chapter-post.spec.js"') &&
+    workflow.includes('npx playwright test --config=playwright.config.js "${specs[@]}" --max-failures=0 --workers=1'),
+    "focused runs containing live BLB source-point navigation must use one worker and continue through all 250 points"
+  );
+});
