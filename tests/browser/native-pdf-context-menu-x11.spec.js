@@ -160,10 +160,11 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
     // screenshot places the text center about 156px right of the window center,
     // with the first and last glyphs around 727px and 860px.
     const pageCenterX = centerX + 156;
-    // Include the browser chrome in the measured window height: the text sits
-    // at roughly 80.5% of the X11 window height. Use absolute screen coordinates;
-    // --window sends synthetic events that Chromium's PDF text layer ignores.
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.805);
+    // The captured X11 rendering places the selectable glyphs at roughly 79%
+    // of the outer window height. 80.5% lands below the glyphs and opens only
+    // the ordinary page menu. Use absolute screen coordinates; --window sends
+    // synthetic events that Chromium's PDF text layer ignores.
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.79);
     // Begin inside the first J (not in the blank margin before it), and finish
     // just beyond the final glyph. Starting outside the text produces no text
     // selection and therefore only the ordinary PDF page context menu.

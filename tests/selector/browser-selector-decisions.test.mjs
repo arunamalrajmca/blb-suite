@@ -907,6 +907,7 @@ test("dedicated store-only verifiers and tests skip HARD-GATE runtime/package su
 test("shared runtime changes retain broad HARD-GATE coverage", () => {
   for (const path of [
     "extension/background.js",
+    "extension/pdf-background-helpers.js",
     "extension/content.js",
     "extension/reference-core.js"
   ]) {
