@@ -1560,10 +1560,13 @@ test('experimental context quality stage rejects fragments, repairs obvious cont
     }));
   });
   const byPhrase = Object.fromEntries(result.map(item => [item.phrase, item.result]));
-  expect(byPhrase['the law through'].status).toBe('recovered');
-  expect(byPhrase['the law through'].outputPhrase).toBe('the law through love');
-  expect(byPhrase['christ through the'].status).toBe('recovered');
-  expect(byPhrase['christ through the'].outputPhrase).toBe('christ through the spirit');
+  // These source-unit examples are paraphrases, not continuous KJV wording.
+  // Context recovery must not turn them into plausible-sounding but unverifiable
+  // scripture phrases merely because adjacent words complete the sentence.
+  expect(byPhrase['the law through'].status).toBe('rejected');
+  expect(byPhrase['the law through'].reason).toBe('not an exact continuous KJV phrase');
+  expect(byPhrase['christ through the'].status).toBe('rejected');
+  expect(byPhrase['christ through the'].reason).toBe('not an exact continuous KJV phrase');
   expect(byPhrase['up the gift'].status).toBe('recovered');
   expect(byPhrase['up the gift'].outputPhrase).toBe('stirring up the gift');
   expect(byPhrase['press toward the'].status).toBe('recovered');
