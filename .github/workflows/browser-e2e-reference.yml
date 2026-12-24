@@ -767,7 +767,12 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}"
+            if printf '%s\\n' "${specs[@]}" | grep -Fxq "tests/browser/multiverse-disjoint-chapter-post.spec.js"; then
+              echo "Serializing live BLB Criteria Search source-point tests to avoid overlapping external requests."
+              npx playwright test --config=playwright.config.js "${specs[@]}" --max-failures=0 --workers=1
+            else
+              npx playwright test --config=playwright.config.js "${specs[@]}"
+            fi
       - name: Upload focused behavior diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
