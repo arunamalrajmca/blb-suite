@@ -11,6 +11,7 @@ on:
       - '.github/workflows/browser-tests.yml'
       - '.github/workflows/manual-full-test-audit.yml'
       - '.github/workflows/browser-native-shortcut.yml'
+      - '.github/workflows/browser-native-pdf-x11.yml'
       - '.github/workflows/browser-e2e-performance.yml'
       - '.github/workflows/experimental-master-toggle-registration-diagnostics.yml'
       - '.github/workflows/browser-e2e-reference.yml'
@@ -76,8 +77,8 @@ jobs:
           fi
       - name: Validate workflow and composite-action YAML
         run: |
-          actionlint -ignore 'SC2129|SC2235' .github/workflows/ci-checkpoint-contract-validation.yml .github/workflows/ast-audit-regressions.yml .github/workflows/browser-tests.yml .github/workflows/manual-full-test-audit.yml .github/workflows/browser-native-shortcut.yml .github/workflows/browser-e2e-performance.yml .github/workflows/experimental-master-toggle-registration-diagnostics.yml .github/workflows/browser-e2e-reference.yml .github/workflows/browser-e2e-groups.yml .github/workflows/browser-e2e-focused-regressions.yml
-          ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file) }' .github/actions/ci-section-checkpoint/action.yml .github/workflows/ast-audit-regressions.yml .github/workflows/browser-tests.yml .github/workflows/manual-full-test-audit.yml .github/workflows/browser-native-shortcut.yml .github/workflows/browser-e2e-performance.yml .github/workflows/experimental-master-toggle-registration-diagnostics.yml .github/workflows/browser-e2e-reference.yml .github/workflows/browser-e2e-groups.yml .github/workflows/browser-e2e-focused-regressions.yml
+          actionlint -ignore 'SC2129|SC2235' .github/workflows/ci-checkpoint-contract-validation.yml .github/workflows/ast-audit-regressions.yml .github/workflows/browser-tests.yml .github/workflows/manual-full-test-audit.yml .github/workflows/browser-native-shortcut.yml .github/workflows/browser-native-pdf-x11.yml .github/workflows/browser-e2e-performance.yml .github/workflows/experimental-master-toggle-registration-diagnostics.yml .github/workflows/browser-e2e-reference.yml .github/workflows/browser-e2e-groups.yml .github/workflows/browser-e2e-focused-regressions.yml
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file) }' .github/actions/ci-section-checkpoint/action.yml .github/workflows/ast-audit-regressions.yml .github/workflows/browser-tests.yml .github/workflows/manual-full-test-audit.yml .github/workflows/browser-native-shortcut.yml .github/workflows/browser-native-pdf-x11.yml .github/workflows/browser-e2e-performance.yml .github/workflows/experimental-master-toggle-registration-diagnostics.yml .github/workflows/browser-e2e-reference.yml .github/workflows/browser-e2e-groups.yml .github/workflows/browser-e2e-focused-regressions.yml
       - name: Validate CI workflow efficiency contracts
         run: bash scripts/ci-workflow-efficiency-contracts.sh
       - name: Validate complete test ownership and production-module coverage
