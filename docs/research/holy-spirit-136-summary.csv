@@ -1,0 +1,52 @@
+Measure,Count
+Experimental CSV candidates,136
+Candidate phrases with a BLB search attempt across combined evidence,136
+New individual non-exact candidate queries,131
+Exact candidate phrases covered by prior 86-case evidence,5
+Original run cases,24
+Supplementary run cases,62
+New individual candidate BLB Criteria Search tests,131
+Exact candidate/query phrase matches excluded from new run,5
+Candidates without an exact tested-query phrase match,131
+New candidate tests processed,131
+New candidate tests with KJV result text,101
+New candidate tests with zero KJV results,30
+New candidate tests with navigation errors,0
+New candidate tests with test errors,0
+Structured passage links captured in new run,0
+Visible KJV reference labels extracted from new run,813
+Total KJV verses reported across new candidate searches,1317
+Candidates with prior context-review records (unique rows),56
+New context-mapping candidates reviewed in batches 4-8,80
+Candidates mapped to a revised point or Appendix B,135
+Candidates requiring source reassignment,1
+Candidates with at least one same-revised-point BLB test case,23
+Same-point candidates with non-exact phrase/query wording,18
+Additional candidates with cross-point-only cited-reference overlap,13
+Mapped candidates with neither same-point test nor cross-point citation overlap,99
+Candidate-by-candidate first-pass result reviews documented,131
+Immediate-context review completed for all returned references,14
+Manual doctrinal approval,0
+Final-126 membership decided,0
+Original paginated candidate result sets fully reconciled,7
+Original paginated candidate result pages captured,21
+Original paginated candidate-reference entries captured,854
+Distinct reference labels across seven original candidate searches,797
+Reference labels shared across multiple original candidate searches,55
+Within-candidate duplicate references in original pagination captures,0
+Original pagination capture errors,0
+Candidate 6 eternal-life query reported occurrences,64
+Candidate 6 eternal-life query reported verses,30
+Candidate 6 source mapping status,UNMAPPED — REASSIGNMENT REQUIRED
+Candidates with all returned references immediate-context checked,14
+Candidate 6 returned references immediate-context checked,30
+Candidate 6 context window,preceding verse + result verse + following verse
+All returned-reference context windows completed across exhaustive candidates,1099
+Remaining original paginated candidates awaiting exhaustive context windows,0
+Boundary-aware context windows regenerated,18 all-result documents
+Quoted exact-phrase candidate variants captured,14
+New quoted single-page candidate variants captured,7
+New quoted single-page returned-reference entries,95
+Quoted variants with source-specific target present,9
+Quoted variants with mapped target absent,4
+Quoted variants with source mapping unresolved,1
