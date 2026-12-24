@@ -1434,11 +1434,12 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
   );
   assert.ok(
     workflow.includes("run_holy_spirit_250_point_audit") &&
+    workflow.includes("run_holy_spirit_31_point_followup") &&
     workflow.includes("type: boolean") &&
     workflow.includes("default: false"),
-    "the 250-point live BLB source audit must be an explicit opt-in"
+    "both fixed-source live BLB audits must be explicit opt-ins"
   );
-  const routineExclusion = '--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation"';
+  const routineExclusion = '--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"';
   assert.equal(
     workflow.split(routineExclusion).length - 1,
     2,
@@ -1448,5 +1449,11 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
     workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]') &&
     workflow.includes("Running the explicitly requested 250-point live BLB source audit serially."),
     "only an explicit workflow-dispatch input may run the serial 250-point live BLB audit"
+  );
+  assert.ok(
+    workflow.includes('elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]') &&
+    workflow.includes('--grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results"') &&
+    workflow.includes("Running the explicitly requested nine-phrase live BLB follow-up serially."),
+    "only an explicit workflow-dispatch input may run the nine-phrase live BLB follow-up"
   );
 });
