@@ -290,7 +290,7 @@ test('shared sensitive-site classifier covers known providers without keyword fa
 });
 
 
-test('payments URLs suppress selection injection and context-menu eligibility despite saved opt-ins', async ({ extensionWorker }) => {
+test('sensitive payment URLs suppress injection while trusted BLB destinations remain eligible', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await chrome.storage.local.set({
       masterEnabled: true,
@@ -311,6 +311,8 @@ test('payments URLs suppress selection injection and context-menu eligibility de
         doubleClickBlbSites: { 'example.com': true }
       }),
       contextMenu: await shouldShowBlbContextMenu(tab, 'John 3:16'),
+      blbPaymentSensitive: BLBShared.isSensitiveSiteUrl('https://www.blueletterbible.org/payments/checkout'),
+      blbTrustedHostname: BLBShared.isTrustedBibleRelatedHostname('blueletterbible.org'),
       blbPaymentScripts: contentScriptFilesForTab({ url: 'https://www.blueletterbible.org/payments/checkout' }, {
         redirectEnabled: false,
         pageSelectionButtonSites: { 'blueletterbible.org': true },
@@ -326,7 +328,11 @@ test('payments URLs suppress selection injection and context-menu eligibility de
   expect(result.scripts).not.toContain('content.js');
   expect(result.shouldInject).toBe(false);
   expect(result.contextMenu).toBe(false);
-  expect(result.blbPaymentScripts).not.toContain('content.js');
+  // BLB itself is trusted by hostname; URL-keyword suppression must not
+  // disable the extension on its own Bible destination.
+  expect(result.blbTrustedHostname).toBe(true);
+  expect(result.blbPaymentSensitive).toBe(false);
+  expect(result.blbPaymentScripts).toContain('content.js');
   expect(result.blbNormalScripts).toContain('content.js');
 });
 
