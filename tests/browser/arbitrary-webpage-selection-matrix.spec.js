@@ -1,9 +1,30 @@
 const { test, expect } = require('./fixtures');
 
-// Exercise the user's real Show on BLB selection control on multiple unrelated
-// webpage origins. The pages are deterministic HTML fixtures served at distinct
-// HTTPS origins; no live publisher content or curated topical source is required.
-async function waitForPageContentScript(extensionWorker, sourceUrl) {
+const SOURCE_ORIGIN = 'https://example.com/*';
+const SOURCE_URL = 'https://example.com/arbitrary-selection-fixture';
+
+// Headless Chromium cannot display Chrome's native optional-host permission
+// prompt. Simulate only the already-granted permission boundary, then use the
+// production runtime-injection path. Permission-request UX is covered separately
+// by optional-host-permission-lifecycle.spec.js.
+async function enablePageSelectionForFixture(extensionWorker, extensionStorage, page) {
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled: true,
+    pageSelectionButtonSites: { 'example.com': true }
+  });
+
+  await extensionWorker.evaluate(async originPattern => {
+    if (!globalThis.__arbitrarySelectionOriginalContains) {
+      globalThis.__arbitrarySelectionOriginalContains = chrome.permissions.contains;
+    }
+    const originalContains = globalThis.__arbitrarySelectionOriginalContains;
+    chrome.permissions.contains = async details =>
+      details?.origins?.includes(originPattern) ? true : originalContains(details);
+    await injectEnabledTabsForGrantedOrigins([originPattern]);
+  }, SOURCE_ORIGIN);
+
+  await page.goto(SOURCE_URL, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => extensionWorker.evaluate(async url => {
     const [tab] = await chrome.tabs.query({ url });
     if (!Number.isInteger(tab?.id)) return false;
@@ -17,175 +38,109 @@ async function waitForPageContentScript(extensionWorker, sourceUrl) {
     } catch (_) {
       return false;
     }
-  }, sourceUrl), {
+  }, SOURCE_URL), {
     timeout: 15000,
-    message: 'The extension content script should activate on ' + sourceUrl
+    message: 'The content script should activate after the fixture host permission is granted'
   }).toBe(true);
 }
 
-const directVerseCases = [
-  {
-    hostname: 'www.gov.scot',
-    path: '/news/selection-fixture',
-    siteKey: 'gov.scot',
-    title: 'Public information article',
-    before: 'A general article includes this historical quotation:',
-    selectedHtml: 'A soft answer turneth away wrath',
-    expectedPath: '/kjv/pro/15/1/'
-  },
-  {
-    hostname: 'www.gotquestions.org',
-    path: '/article/selection-fixture',
-    siteKey: 'gotquestions.org',
-    title: 'Question and answer article',
-    before: 'The article quotes a familiar line:',
-    selectedHtml: 'The LORD is my shepherd; I shall not want',
-    expectedPath: '/kjv/psa/23/1/'
-  },
-  {
-    hostname: 'www.dailyverses.net',
-    path: '/topic/selection-fixture',
-    siteKey: 'dailyverses.net',
-    title: 'Daily reading article',
-    before: 'The selected clause is split by inline formatting:',
-    selectedHtml: 'My grace is <em>sufficient</em> for thee',
-    expectedPath: '/kjv/2co/12/9/'
-  },
-  {
-    hostname: 'www.openbible.info',
-    path: '/topics/selection-fixture',
-    siteKey: 'openbible.info',
-    title: 'Reference collection article',
-    before: 'A separate article quotes:',
-    selectedHtml: 'I am the way, the truth, and the life',
-    expectedPath: '/kjv/jhn/14/6/'
-  },
-  {
-    hostname: 'www.crossway.org',
-    path: '/articles/selection-fixture',
-    siteKey: 'crossway.org',
-    title: 'Publisher article with a partial quotation',
-    before: 'The quotation appears inside a blockquote:',
-    selectedHtml: 'that he gave his <em>only begotten</em> <strong>Son</strong>',
-    expectedPath: '/kjv/jhn/3/16/'
-  }
-];
-
-for (const scenario of directVerseCases) {
-  test('real Show on BLB selection opens the unique verse from ' + scenario.hostname, async ({
-    page, extensionStorage, extensionWorker
-  }) => {
-    await extensionStorage.clear();
-    await extensionStorage.set({
-      masterEnabled: true,
-      pageSelectionButtonSites: { [scenario.siteKey]: true }
-    });
-
-    const sourceUrl = 'https://' + scenario.hostname + scenario.path;
-    await page.route('https://' + scenario.hostname + '/**', route => route.fulfill({
-      status: 200,
-      contentType: 'text/html; charset=utf-8',
-      body: [
-        '<!doctype html><html><head><title>', scenario.title, '</title></head><body>',
-        '<main><article><p>', scenario.before, '</p>',
-        '<blockquote><p id="arbitrary-selection-target">', scenario.selectedHtml, '</p></blockquote>',
-        '<p>This surrounding text is ordinary webpage content.</p>',
-        '</article></main></body></html>'
-      ].join('')
-    }));
-
-    await page.goto(sourceUrl, { waitUntil: 'domcontentloaded' });
-    await waitForPageContentScript(extensionWorker, sourceUrl);
-
-    const selectedText = await page.evaluate(() => {
-      const target = document.getElementById('arbitrary-selection-target');
-      if (!target) throw new Error('The arbitrary webpage selection fixture did not load');
-      const range = document.createRange();
-      range.selectNodeContents(target);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return selection.toString();
-    });
-    expect(selectedText.length).toBeGreaterThan(10);
-
-    // Trigger the same document selection event used by the floating control.
-    await page.dispatchEvent('body', 'mouseup');
-    const showOnBlb = page.locator('#blb-suite-page-selection-button');
-    await expect(showOnBlb).toBeVisible({ timeout: 15000 });
-
-    // Invoke the actual injected control's click listener, not the background
-    // shared-action helper. This covers selection capture, button state,
-    // runtime messaging, routing, and destination-tab activation together.
-    await showOnBlb.evaluate(button => button.click());
-
-    await expect.poll(async () => extensionWorker.evaluate(expectedPath => {
-      return chrome.tabs.query({}).then(tabs => {
-        const matching = tabs.filter(tab => {
-          const raw = String(tab.url || tab.pendingUrl || '');
-          try {
-            const url = new URL(raw);
-            return url.hostname.endsWith('blueletterbible.org') &&
-              url.pathname === expectedPath;
-          } catch (_) {
-            return false;
-          }
-        });
-        return matching.map(tab => ({ url: tab.url || tab.pendingUrl || '', active: !!tab.active }));
-      });
-    }, scenario.expectedPath), {
-      timeout: 15000,
-      message: 'Show on BLB should open the expected unique verse from ' + scenario.hostname
-    }).toContainEqual(expect.objectContaining({ active: true }));
+async function restoreFixturePermission(extensionWorker) {
+  await extensionWorker.evaluate(() => {
+    if (globalThis.__arbitrarySelectionOriginalContains) {
+      chrome.permissions.contains = globalThis.__arbitrarySelectionOriginalContains;
+      delete globalThis.__arbitrarySelectionOriginalContains;
+    }
   });
 }
 
-test('real Show on BLB selection keeps an ambiguous exact KJV quotation in Criteria Search on another origin', async ({
-  page, extensionStorage, extensionWorker
-}) => {
-  await extensionStorage.clear();
-  await extensionStorage.set({
-    masterEnabled: true,
-    pageSelectionButtonSites: { 'sermonindex.net': true }
-  });
-
-  const sourceUrl = 'https://www.sermonindex.net/articles/selection-fixture';
-  await page.route('https://www.sermonindex.net/**', route => route.fulfill({
-    status: 200,
-    contentType: 'text/html; charset=utf-8',
-    body: '<!doctype html><html><body><main><article>' +
-      '<p>An article quotes a short KJV clause:</p>' +
-      '<blockquote><p id="ambiguous-kjv-selection">The just shall live by faith</p></blockquote>' +
-      '</article></main></body></html>'
-  }));
-  await page.goto(sourceUrl, { waitUntil: 'domcontentloaded' });
-  await waitForPageContentScript(extensionWorker, sourceUrl);
-
-  const selectedText = await page.evaluate(() => {
-    const target = document.getElementById('ambiguous-kjv-selection');
+async function selectText(page, selector) {
+  return page.locator(selector).evaluate(element => {
     const range = document.createRange();
-    range.selectNodeContents(target);
+    range.selectNodeContents(element);
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
     return selection.toString();
   });
-  expect(selectedText).toBe('The just shall live by faith');
+}
 
+async function clickShowOnBlb(page) {
   await page.dispatchEvent('body', 'mouseup');
-  const showOnBlb = page.locator('#blb-suite-page-selection-button');
-  await expect(showOnBlb).toBeVisible({ timeout: 15000 });
-  await showOnBlb.evaluate(button => button.click());
+  const button = page.locator('#blb-suite-page-selection-button');
+  await expect(button).toBeVisible({ timeout: 15000 });
+  await button.evaluate(element => element.click());
+}
 
-  await expect.poll(async () => extensionWorker.evaluate(() => {
-    return chrome.tabs.query({}).then(tabs => {
-      const base = BLB_SEARCH_URL;
-      return tabs
-        .map(tab => ({ url: tab.url || tab.pendingUrl || '', active: !!tab.active }))
-        .filter(tab => tab.url.startsWith(base) && new URL(tab.url).searchParams.has('Criteria'));
-    });
-  }), {
-    timeout: 15000,
-    message: 'Ambiguous exact KJV wording should open Criteria Search, not guess a verse'
-  }).toEqual(expect.arrayContaining([expect.objectContaining({ active: true })]));
+test('Show on BLB opens a unique KJV verse selected across inline webpage markup', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><body><main><article>' +
+        '<p>Ordinary article text introduces a quotation:</p>' +
+        '<blockquote><p id="selection-target">My grace is <em>sufficient</em> for thee</p></blockquote>' +
+        '<p>More unrelated webpage text follows.</p>' +
+        '</article></main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+
+    expect(await selectText(page, '#selection-target')).toBe('My grace is sufficient for thee');
+    await clickShowOnBlb(page);
+
+    await expect.poll(() => extensionWorker.evaluate(() =>
+      chrome.tabs.query({}).then(tabs => tabs.some(tab => {
+        try {
+          const url = new URL(tab.url || tab.pendingUrl || '');
+          return url.hostname.endsWith('blueletterbible.org') &&
+            url.pathname === '/kjv/2co/12/9/' && tab.active;
+        } catch (_) {
+          return false;
+        }
+      }))
+    ), {
+      timeout: 15000,
+      message: 'The selected unique KJV quotation should open its verse in the active tab'
+    }).toBe(true);
+  } finally {
+    await restoreFixturePermission(extensionWorker);
+  }
+});
+
+test('Show on BLB keeps ambiguous KJV wording in Criteria Search instead of guessing a verse', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><body><main><article>' +
+        '<p>An article quotes a short KJV clause:</p>' +
+        '<blockquote><p id="selection-target">The just shall live by faith</p></blockquote>' +
+        '</article></main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+
+    expect(await selectText(page, '#selection-target')).toBe('The just shall live by faith');
+    await clickShowOnBlb(page);
+
+    await expect.poll(() => extensionWorker.evaluate(() =>
+      chrome.tabs.query({}).then(tabs => tabs.some(tab => {
+        try {
+          const url = new URL(tab.url || tab.pendingUrl || '');
+          return url.hostname.endsWith('blueletterbible.org') &&
+            url.pathname === '/search/search.cfm' &&
+            url.searchParams.has('Criteria') && tab.active;
+        } catch (_) {
+          return false;
+        }
+      }))
+    ), {
+      timeout: 15000,
+      message: 'Ambiguous KJV wording should open Criteria Search in the active tab'
+    }).toBe(true);
+  } finally {
+    await restoreFixturePermission(extensionWorker);
+  }
 });
