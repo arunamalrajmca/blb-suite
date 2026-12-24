@@ -55,7 +55,8 @@ grep -Fq 'git merge-base FETCH_HEAD HEAD' "$base_resolver"
 grep -Fq 'echo "sha=$FALLBACK_SHA"' "$base_resolver"
 for workflow in "$hard_gate" "$reference_workflow"; do
   [[ $(grep -Fc 'uses: ./.github/actions/resolve-ci-base' "$workflow") -eq 2 ]]
-  ! grep -Eq 'git fetch --no-tags origin "\$BASE_REF"|git merge-base FETCH_HEAD HEAD' "$workflow"
+  ! grep -Fq 'git fetch --no-tags origin "$BASE_REF"' "$workflow"
+  ! grep -Fq 'git merge-base FETCH_HEAD HEAD' "$workflow"
 done
 
 echo "PASS: CI efficiency contracts."
