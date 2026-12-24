@@ -45,6 +45,17 @@ on:
     branches: [ main ]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      run_holy_spirit_250_point_audit:
+        description: "Run the optional 250-point live BLB source audit"
+        required: false
+        type: boolean
+        default: false
+      run_holy_spirit_31_point_followup:
+        description: "Run the focused nine-phrase live BLB follow-up"
+        required: false
+        type: boolean
+        default: false
 
 # Give every workflow execution its own concurrency group.
 # This prevents an older or stuck References run from holding a newer run pending.
@@ -289,6 +300,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            artifacts/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -363,10 +375,12 @@ jobs:
           section: reference-matrix-${{ matrix.group }}
           cache_prefix: blb-ci-v1-reference-reference-matrix-${{ matrix.group }}-${{ github.sha }}-${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
           fingerprint: ${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          always_run: ${{ matrix.group == 'multiverse-disjoint-chapter-post' }}
           run: |
             set -euo pipefail
             TEST_FILES="${{ matrix['files'] && join(matrix['files'], ' ') || matrix['file'] || 'tests/browser/extension-reference-actions.spec.js' }}"
             MATRIX_GREP="${{ matrix.grep }}"
+            MATRIX_GROUP="${{ matrix.group }}"
             read -r -a specs <<< "$TEST_FILES"
             total="${#specs[@]}"
             if (( total == 0 )); then
@@ -398,11 +412,38 @@ jobs:
               echo "::error::Playwright discovered no tests in the reference matrix group."
               exit 1
             fi
-            if [[ "$MATRIX_GREP" == ".*" ]]; then
+            if [[ "$MATRIX_GROUP" == "multiverse-disjoint-chapter-post" ]]; then
+              # The 250-point Holy Spirit set is an optional source audit, not the
+              # routine generic extraction regression suite. Keep generic routing and
+              # quality tests in normal CI; run the fixed live BLB audit only by opt-in.
+              if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]; then
+                echo "Running the explicitly requested 250-point live BLB source audit serially."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --max-failures=0 --workers=1
+              elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]; then
+                echo "Running the explicitly requested nine-phrase live BLB follow-up serially."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results" --max-failures=0 --workers=1
+              else
+                echo "Skipping optional fixed-source live BLB audits; running generic regressions."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"
+                echo "Running the complete 139-candidate context-preserving quality comparison."
+                npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "250-point selection compares production baseline with context-preserving and conjunction-split experiments" --max-failures=0 --workers=1
+              fi
+            elif [[ "$MATRIX_GREP" == ".*" ]]; then
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}"
             else
               npx playwright test --config=playwright.config.js "${runnable_specs[@]}" --grep "$MATRIX_GREP"
             fi
+      - name: Export per-source-point JSONL checkpoint
+        if: ${{ always() && matrix.group == 'multiverse-disjoint-chapter-post' }}
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          checkpoint="$RUNNER_TEMP/blb-ci-checkpoints/reference-matrix-multiverse-disjoint-chapter-post/holy-spirit-250-point-live-results.jsonl"
+          if [[ -f "$checkpoint" ]]; then
+            cp "$checkpoint" artifacts/holy-spirit-250-point-live-results.jsonl
+          else
+            echo "No per-source-point checkpoint was created in this attempt."
+          fi
       - name: Upload Playwright diagnostics — ${{ matrix.group }}
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -411,6 +452,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            artifacts/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -747,7 +789,8 @@ jobs:
               echo "::error::Playwright discovered no tests in the selected focused behavior specs."
               exit 1
             fi
-            npx playwright test --config=playwright.config.js "${specs[@]}"
+            echo "Excluding fixed-source 250-point diagnostics and targeted live BLB navigations from routine focused PR checks."
+            npx playwright test --config=playwright.config.js "${specs[@]}" --grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"
       - name: Upload focused behavior diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
