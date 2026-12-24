@@ -81,6 +81,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/generic-selection-extraction.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/arbitrary-webpage-selection-matrix.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/explicit-reference-phrase-index-guard.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/e2e-core-user-actions.spec.js", "import { test } from '@playwright/test';\n");
@@ -187,6 +188,22 @@ test("mapped feature implementation selects its focused behavioral spec", () => 
     assert.match(output, /changed_specs=tests\/browser\/omnibox-boolean-operators\.spec\.js/);
     assert.match(output, /group_a_required=true/);
   });
+});
+
+test("arbitrary webpage selection browser tests are routed to their dedicated References matrix", () => {
+  withFixture((root, base) => {
+    commitChange(root, "tests/browser/arbitrary-webpage-selection-matrix.spec.js", "// changed arbitrary webpage selection coverage\n");
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=false/);
+    assert.match(output, /changed_specs=tests\\/browser\\/arbitrary-webpage-selection-matrix\\.spec\\.js/);
+    assert.match(output, /reference_required=true/);
+    assert.match(output, /group_a_required=false/);
+  });
+  const matrix = selectReferenceMatrix(JSON.parse(referenceMatrixSource), {
+    changedSpecs: "tests/browser/arbitrary-webpage-selection-matrix.spec.js"
+  });
+  assert.equal(matrix.length, 1);
+  assert.equal(matrix[0].group, "arbitrary-webpage-selection");
 });
 
 test("missing mapped behavioral spec falls back to the full browser suite", () => {
