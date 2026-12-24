@@ -480,6 +480,15 @@ test('250-point selection experimental union preserves both extraction approache
     'utf8'
   );
   const result = await extensionWorker.evaluate(async rawSelection => {
+    // extensionWorker.evaluate runs in an isolated worker context; declare
+    // this helper inside the callback rather than relying on the Node test scope.
+    function normalizeExperimentalResidualBoundaryConnectors(text) {
+      return String(text || '')
+        .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
+        .replace(/(?:\\s*\\b(?:and|or)\\b\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
+        .trim();
+    }
+
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
     const refs = decision.refs || [];
