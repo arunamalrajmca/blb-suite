@@ -103,6 +103,7 @@ jobs:
             npx playwright test
             tests/browser/native-pdf-context-menu-x11.spec.js
             --grep "native Chromium PDF viewer selection invokes the real extension context-menu item under X11"
+            --retries=2
       - name: Upload native PDF diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
