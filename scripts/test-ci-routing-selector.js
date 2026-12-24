@@ -817,7 +817,8 @@ try {
       file + ' must use shallow merge checkouts for routine base-diff jobs');
     assert.equal(resolverCalls.length, expectedShallowCheckouts,
       file + ' must use the shared comparison-base action for every base-diff job');
-    assert.doesNotMatch(workflow, /git fetch --no-tags origin "\$BASE_REF"|git merge-base FETCH_HEAD HEAD/,
+    assert.ok(!workflow.includes('git fetch --no-tags origin "$BASE_REF"') &&
+      !workflow.includes('git merge-base FETCH_HEAD HEAD'),
       file + ' must not duplicate comparison-base shell logic');
     assert.doesNotMatch(workflow, /fetch-depth: 0/,
       file + ' must not fetch complete repository history for routine routing');
