@@ -73,5 +73,10 @@
     "script": "test-content-script-sender-document.js",
     "failure": "content-script sender-document authorization tests failed\n",
     "success": "content-script sender-document authorization behavior validated"
+  },
+  {
+    "script": "test-blb-criteria-verse-text.js",
+    "failure": "BLB Criteria verse-text extraction tests failed\n",
+    "success": "BLB Criteria phrase matching uses captured verse-body text"
   }
 ]
