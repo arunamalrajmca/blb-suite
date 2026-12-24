@@ -482,6 +482,19 @@ test("test-only browser edits reuse the required reference workflow classifier",
   assert.match(workflow, /npx playwright test --config=playwright\.config\.js "\$\{specs\[@\]\}"/);
 });
 
+test("test-only residual-quality audit edits select their dedicated reference matrix", () => {
+  withFixture((root, base) => {
+    commitChange(root, "tests/browser/multiverse-disjoint-chapter-post.spec.js", "test('updated residual audit');\\n");
+    const output = select(root, base);
+    assert.ok(output.includes("changed_specs=tests/browser/multiverse-disjoint-chapter-post.spec.js"));
+    assert.match(output, /reference_required=true/);
+    const selectedMatrix = selectReferenceMatrix(JSON.parse(referenceMatrixSource), {
+      changedSpecs: "tests/browser/multiverse-disjoint-chapter-post.spec.js"
+    });
+    assert.deepEqual(selectedMatrix.map(entry => entry.group), ["multiverse-disjoint-chapter-post"]);
+  });
+});
+
 test("MultiVerse tab-reuse regressions share the Group A runner with conservative full-suite coverage", () => {
   const workflow = readFileSync(
     new URL("../../.github/workflows/browser-e2e-groups.yml", import.meta.url),
@@ -1427,3 +1440,38 @@ test("registration diagnostics cancel older runs for the same PR without cancell
   assert.ok(workflow.includes("cancel-in-progress: true"));
 });
 
+test("routine References checks exclude the fixed 250-point live BLB audit unless explicitly requested", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    workflow.includes("run_holy_spirit_250_point_audit") &&
+    workflow.includes("run_holy_spirit_31_point_followup") &&
+    workflow.includes("type: boolean") &&
+    workflow.includes("default: false"),
+    "both fixed-source live BLB audits must be explicit opt-ins"
+  );
+  const routineExclusion = '--grep-invert "250-point|builds a live Criteria Search review report|source point [0-9]+ — KJV-only residual validation|targeted exact KJV follow-up clauses resolve to their expected live BLB results"';
+  assert.equal(
+    workflow.split(routineExclusion).length - 1,
+    2,
+    "both matrix and focused routine test paths must exclude fixed-source audit cases"
+  );
+  assert.ok(
+    workflow.includes('if [[ "${{ inputs.run_holy_spirit_250_point_audit }}" == "true" ]]') &&
+    workflow.includes("Running the explicitly requested 250-point live BLB source audit serially."),
+    "only an explicit workflow-dispatch input may run the serial 250-point live BLB audit"
+  );
+  assert.ok(
+    workflow.includes("Running the complete 139-candidate context-preserving quality comparison.") &&
+    workflow.includes('--grep "250-point selection compares production baseline with context-preserving and conjunction-split experiments"'),
+    "the full 139-candidate comparison must run in routine References checks"
+  );
+  assert.ok(
+    workflow.includes('elif [[ "${{ inputs.run_holy_spirit_31_point_followup }}" == "true" ]]') &&
+    workflow.includes('--grep "targeted exact KJV follow-up clauses resolve to their expected live BLB results"') &&
+    workflow.includes("Running the explicitly requested nine-phrase live BLB follow-up serially."),
+    "only an explicit workflow-dispatch input may run the nine-phrase live BLB follow-up"
+  );
+});
