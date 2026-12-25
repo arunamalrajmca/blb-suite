@@ -3685,6 +3685,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   const queuedAt = Date.now();
   const tabId = sender?.tab?.id ?? null;
+  recordMultiVerseQueueAdmission(tabId);
   const requestId = typeof message.requestId === 'string' ? message.requestId.trim() : '';
   if (!requestId || requestId.length > 128) {
     sendResponse({ok:false, error:'Invalid Multi-Verse queue request ID'});
@@ -3700,6 +3701,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
   return true;
 });
+
+// Track queue admission separately from tab creation. Large selections can
+// create several handoff pages at once; residual KJV analysis must not monopolize
+// the service worker before every handoff has obtained its POST slot.
+const multiVerseQueueAdmissionTabIds = new Set();
+const multiVerseQueueAdmissionWaiters = new Set();
+
+function recordMultiVerseQueueAdmission(tabId) {
+  if (!Number.isInteger(tabId)) return;
+  multiVerseQueueAdmissionTabIds.add(tabId);
+  while (multiVerseQueueAdmissionTabIds.size > 500) {
+    multiVerseQueueAdmissionTabIds.delete(multiVerseQueueAdmissionTabIds.values().next().value);
+  }
+  for (const notify of [...multiVerseQueueAdmissionWaiters]) notify();
+}
+
+async function waitForMultiVerseQueueAdmissions(tabIds, timeoutMs = 10000) {
+  const handoffUrl = chrome.runtime.getURL('multiverse-post.html');
+  const expected = [];
+  for (const tabId of [...new Set(Array.isArray(tabIds) ? tabIds : [])]) {
+    if (!Number.isInteger(tabId)) continue;
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      const urls = [tab?.url, tab?.pendingUrl].map(value => String(value || ''));
+      if (urls.some(url => url.startsWith(handoffUrl))) expected.push(tabId);
+    } catch (_) {}
+  }
+  if (!expected.length || expected.every(tabId => multiVerseQueueAdmissionTabIds.has(tabId))) return true;
+
+  return new Promise(resolve => {
+    let settled = false;
+    let timeout = null;
+    const finish = ready => {
+      if (settled) return;
+      settled = true;
+      if (timeout != null) clearTimeout(timeout);
+      multiVerseQueueAdmissionWaiters.delete(check);
+      resolve(ready);
+    };
+    const check = () => {
+      if (expected.every(tabId => multiVerseQueueAdmissionTabIds.has(tabId))) finish(true);
+    };
+    multiVerseQueueAdmissionWaiters.add(check);
+    timeout = setTimeout(() => finish(false), Math.max(0, timeoutMs));
+    check();
+  });
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;
@@ -5169,6 +5217,10 @@ function extractBibleRefsFromSelectedTextUncached(text) {
 
 function normalizeSelectedScriptureText(selectionText) {
   return globalThis.BLBSelectionTextHelpers.normalizeSelectedScriptureText(selectionText);
+}
+
+function normalizeSelectedScriptureTextPreservingLineBreaks(selectionText) {
+  return globalThis.BLBSelectionTextHelpers.normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
 }
 
 function stripLeadingSelectionMarkers(selectionText) {
@@ -7028,16 +7080,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // extraction. The latter performs corpus lookups and scans the selected
     // text synchronously; on PDF selections it must not sit in front of the
     // first visible reference tab.
-    const referenceOpen = openBlbMultiVerseRefs(
+    const referenceOpenPromise = openBlbMultiVerseRefs(
       combinedRefs,
       !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
     );
     const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
 
-    // Give the destination-tab path its first asynchronous turn before
-    // running residual-text / Criteria work. Keep that work after the
-    // reference tab is opened, since it is optional to the primary action.
-    await referenceOpen;
+    // Finish creating/resolving the destination tabs before optional analysis.
+    const referenceOpen = await referenceOpenPromise;
     await studyCapture;
     // The reference navigation is the primary Show on BLB action. Respond to
     // the originating content-script message now; the optional residual Criteria
@@ -7052,10 +7102,19 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
           residualCriteriaPending:true
         });
       } catch (_) {}
-      // Let newly created handoff pages send their queue-admission messages
-      // before optional residual analysis consumes CPU on this service-worker
-      // thread. A task-queue yield lets pending runtime message events run.
-      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    // A zero-delay yield can resume before the new extension pages have loaded
+    // and sent their queue requests. Wait for each still-active handoff tab to
+    // reserve its FIFO POST slot before running synchronous residual analysis.
+    const queueAdmissionsReady = await waitForMultiVerseQueueAdmissions(
+      referenceOpen?.tabIds || [],
+      10000
+    );
+    if (!queueAdmissionsReady) {
+      console.warn('KJV Scripture Tools Multi-Verse handoff queue admission timed out before residual Criteria analysis:', {
+        tabIds:referenceOpen?.tabIds || [],
+        referenceOpenOk:referenceOpen?.ok === true
+      });
     }
     await ensureKjvVerseCorpusLoaded();
 
@@ -7064,7 +7123,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = normalizeMixedReferenceResidualText(residualText);
-    const genericClauseSource = residualText;
+    // Preserve source line boundaries for generic discovery. The normal parser
+    // copy intentionally collapses whitespace, but numbered lists must remain
+    // separate discovery units after references and cited wording are removed.
+    const genericClauseSource = normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
