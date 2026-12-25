@@ -199,6 +199,9 @@ for (const path of changed) {
     specs.add("tests/browser/arbitrary-webpage-selection-matrix.spec.js");
     continue;
   }
+  if (path === "extension/selection-text-helpers.js" && focusedGenericClauseExtraction) {
+    continue;
+  }
   if (path === "extension/background.js" && focusedStudyServiceExtraction) {
     for (const spec of studySessionSpecs) specs.add(spec);
     continue;
