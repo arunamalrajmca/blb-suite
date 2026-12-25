@@ -1263,3 +1263,31 @@ test('production clause extraction stays bounded on a representative multi-sente
   expect(result.coldMs).toBeLessThan(5000);
   expect(result.warmMs).toBeLessThan(2500);
 });
+
+
+test('production routing opens a single-match embedded KJV clause directly', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection =
+      'The teacher quoted this instruction: Rejoice evermore, because the passage encourages continual joy.';
+    const decision = await classifySelectionForBlb(selection);
+    ensureGenericClauseExtractionInstalled();
+    const candidate = discoverGenericClauseProductionCandidates(selection).candidates.find(item =>
+      item.criteriaQuery === '"rejoice evermore"'
+    );
+    return {
+      type:decision.type,
+      directRef:decision.directRef || null,
+      matchingVerses:candidate?.matchingVerses.map(item=>item.id) || []
+    };
+  });
+
+  expect(result.matchingVerses).toEqual(['52:5:16']);
+  expect(result.type).toBe('KJV_REFERENCE_RANGE');
+  expect(result.directRef).toMatchObject({
+    book:'1 Thessalonians',
+    chapter:5,
+    from:16,
+    to:16
+  });
+});
