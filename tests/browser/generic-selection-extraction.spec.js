@@ -494,6 +494,21 @@ test('independent discovery returns no candidates for prose without KJV search m
   expect(result.reviewQueue).toEqual([]);
 });
 
+test('independent discovery finds a relevant subordinate clause inside a longer sentence', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The report, which examined several unrelated archives, concluded that the just shall live by faith.');
+  expect(result.candidates.some(item =>
+    item.clauseKind === 'subordinate-clause' &&
+    item.phrase === 'that the just shall live by faith'
+  )).toBe(true);
+});
+
+test('independent discovery rejects a short sentence supported only by a generic KJV overlap', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The report was prepared at the end of the year.');
+  expect(result.candidates).toEqual([]);
+});
+
 test('independent discovery implementation does not call the existing phrase extractors', () => {
   const source = installGenericClauseExtractionResearch.toString();
   expect(source).not.toContain('extractResidualProseShortCriteriaQuery');
