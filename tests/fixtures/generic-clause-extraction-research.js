@@ -75,6 +75,20 @@ function installGenericClauseExtractionResearch() {
       }
     }
 
+    // A relative clause can contain a verb without making its containing
+    // noun phrase an independent statement ("The man who walked away").
+    // Require a further predicate after that relative clause before treating
+    // the whole construction as an independent statement.
+    const relativeMarkerIndex=tokens.findIndex((word,index)=>index>0 && index<predicateIndex && ['who','which','that'].includes(word));
+    if(relativeMarkerIndex>=0) {
+      const hasFollowingPredicate=tokens.slice(predicateIndex+1).some((word,index)=>
+        auxiliaries.has(word) || /(?:ed|eth|th)$/.test(word) ||
+        (word.length>3 && /s$/.test(word) && !/(?:ss|us|is)$/.test(word)) ||
+        knownLexicalVerbs.has(word)
+      );
+      if(!hasFollowingPredicate) return {accepted:false,reason:'relative-clause-without-independent-main-predicate'};
+    }
+
     const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
     const subjectStart=['and','but','for','yet'].includes(tokens[0])?1:0;
     if(predicateIndex>=0 && prepositions.has(tokens[subjectStart]) && tokens.slice(predicateIndex+1).some(word=>subjectPronouns.has(word))) inverted=true;
