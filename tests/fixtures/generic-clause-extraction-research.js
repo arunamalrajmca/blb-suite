@@ -27,8 +27,12 @@ function installGenericClauseExtractionResearch() {
     const knownLexicalVerbs=new Set(['abide','ask','believe','come','consider','depart','fear','follow','forgive','give','go','hear','hold','keep','know','let','look','love','make','pray','rejoice','remember','repent','seek','serve','speak','take','trust','watch','work']);
     const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
     const determiners=new Set(['a','an','the','this','that','these','those','my','your','his','her','its','our','their']);
-    const terminalIncomplete=new Set(['a','an','and','as','at','because','before','but','by','for','from','if','in','into','of','on','or','since','than','that','though','through','to','unless','until','when','where','while','with']);
-    if(terminalIncomplete.has(tokens[tokens.length-1])) return {accepted:false,reason:'incomplete-grammatical-ending'};
+    // Only unmistakably dangling coordinators/determiners are rejected here.
+    // Do not reject a construction merely because it ends in an auxiliary
+    // ("God is") or a stranded preposition in a grammatical relative clause
+    // ("the man I spoke to").
+    const danglingWords=new Set(['a','an','the','and','but','or','nor','yet']);
+    if(danglingWords.has(tokens[tokens.length-1])) return {accepted:false,reason:'dangling-structural-word'};
     // Reject a finite copula/auxiliary placed after an already expressed lexical
     // predicate (e.g. “God love is” or “Love God is”). This is a narrow word-order
     // guard, not a semantic judgement or a general-purpose grammar parser.
@@ -60,7 +64,8 @@ function installGenericClauseExtractionResearch() {
         predicateIndex=auxIndex;predicateType='inverted-auxiliary';inverted=true;
       }
     }
-    const subjectStart=['and','but','for','yet'].includes(tokens[0])?1:0;
+    const introductoryWords=new Set(['and','but','for','yet','because','although','when','while','whereas','if','unless','since','after','before','though','once','until','lest','that']);
+    const subjectStart=introductoryWords.has(tokens[0])?1:0;
     if(predicateIndex>=0 && prepositions.has(tokens[subjectStart]) && tokens.slice(predicateIndex+1).some(word=>subjectPronouns.has(word))) inverted=true;
     const hasSubjectBefore=index=>{
       const prefix=tokens.slice(subjectStart,index);
@@ -118,8 +123,8 @@ function installGenericClauseExtractionResearch() {
   function validateKjvRelevance(statement) {
     const statementWords=words(statement);
     // Searchability has its own threshold: a useful query needs at least two
-    // meaningful words in an exact contiguous KJV match. This is not a
-    // meaningfulness threshold; a statement can be meaningful but unsearchable.
+    // content words in an exact contiguous KJV match. Grammatical acceptability
+    // is assessed independently and does not imply a search result.
     if(statementWords.length<2 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
     if(!normalizedKjvVerses) normalizedKjvVerses=KJV_CORPUS_VERSES.map(entry=>({entry,words:words(entry?.[3])}));
     const matchesByText=new Map();
