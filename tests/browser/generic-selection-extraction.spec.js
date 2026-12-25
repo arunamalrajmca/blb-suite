@@ -619,9 +619,13 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     }
   ];
 
-  const results = await Promise.all(cases.map(item =>
-    extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), item.selection)
-  ));
+  const results = [];
+  for (const item of cases) {
+    results.push(await extensionWorker.evaluate(
+      makeGenericClauseResearchEvaluator(),
+      item.selection
+    ));
+  }
   const rows = cases.map((item, index) => {
     const candidates = results[index].candidates || [];
     const matched = item.expected
@@ -640,5 +644,6 @@ test('held-out selections measure useful-clause discovery and empty-result preci
   });
 
   console.log('HELD_OUT_GENERIC_CLAUSE_EVALUATION', JSON.stringify(rows));
-  expect(rows.filter(row => row.matched)).toHaveLength(cases.length);
+  const failedRows = rows.filter(row => !row.matched);
+  expect(failedRows, 'Held-out mismatches: ' + JSON.stringify(failedRows)).toEqual([]);
 });
