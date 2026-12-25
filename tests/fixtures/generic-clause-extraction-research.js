@@ -86,17 +86,17 @@ function installGenericClauseExtractionResearch() {
       if(typeof removeKjvVerseTextFromSelection==='function') residualText=removeKjvVerseTextFromSelection(residualText,references);
       if(typeof normalizeMixedReferenceResidualText==='function') residualText=normalizeMixedReferenceResidualText(residualText);
     }
-    const units=sentenceUnits(residualText), candidates=[];
+    const units=sentenceUnits(residualText), candidates=[], unitEvaluations=[];
     for(let index=0;index<units.length;index++) {
-      const sentence=units[index];
+      const sentence=units[index], evaluations=[];
       for(const discovered of discoverClauseUnits(sentence)) {
         const clause=discovered.text;
         const quality=assessSentence(clause);
-        if(!quality.accepted) continue;
         // KJV lookup happens only after sentence/clause discovery. The match
         // must be substantial in both meaningful-word content and coverage.
-        const relevance=validateKjvRelevance(clause);
-        if(!relevance || relevance.length/words(clause).length<0.5) continue;
+        const relevance=quality.accepted ? validateKjvRelevance(clause) : null;
+        evaluations.push({text:clause,kind:discovered.kind,quality,relevance:relevance && {text:relevance.text,length:relevance.length}});
+        if(!quality.accepted || !relevance || relevance.length/words(clause).length<0.5) continue;
         const criteriaQuery='"'+relevance.text+'"';
         candidates.push({
           phrase:clause,
@@ -110,10 +110,11 @@ function installGenericClauseExtractionResearch() {
           reviewStatus:'PENDING'
         });
       }
+      unitEvaluations.push({sentence,evaluations});
     }
     return {
       source,references:references.map(ref=>({book:ref.book,chapter:ref.chapter,from:ref.from,to:ref.to})),
-      residualText,units,candidates,
+      residualText,units,unitEvaluations,candidates,
       reviewQueue:candidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,qualityReasons:item.qualityReasons})),
       diagnostics:{ready:true,referenceCount:references.length,sentenceCount:units.length,candidateCount:candidates.length}
     };
