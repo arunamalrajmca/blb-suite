@@ -6702,13 +6702,13 @@ async function classifySelectionForBlb(selectionText) {
     // fragment to survive, that fragment still cannot be reintroduced as a
     // search term merely because it is valid KJV wording.
     let passageQuery;
+    const passageDetails = {};
     if (extractedRefs.length) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
       passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true}, genericClauseSource, normalizeKjvPassageWords(source).length >= 5);
     } else {
-      const passageDetails = {};
       passageQuery = extractKjvPassageSearchQueryWithGenericClauses(
         remainingText,
         excludedVerseTexts,
