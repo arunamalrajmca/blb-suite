@@ -1175,7 +1175,7 @@ test('production clause discovery does not reintroduce wording already represent
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return classifySelectionForBlb(
-      'The article cites John 3:16 and quotes “For God so loved the world”.'
+      'The article cites John 3:16 — For God so loved the world.'
     );
   });
 
