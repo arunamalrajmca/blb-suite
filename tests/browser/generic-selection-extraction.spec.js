@@ -907,3 +907,77 @@ test('grammatical but semantically unusual clauses are not rejected for lacking 
   expect(assessment.accepted).toBe(true);
   expect(assessment.form).toBe('clause');
 });
+
+
+// Exploratory evidence only: selections are independently authored and carry
+// no expected phrase labels into discovery. Review the resulting candidates
+// for precision, contextual relevance, missed useful clauses, and false
+// positives; this test deliberately does not reward candidate volume.
+test('independent varied selections produce an unlabelled human-review artifact', async ({ extensionWorker }) => {
+  const selections = [
+    { id: 'technical-process-prose', group: 'ordinary-prose', selection: 'The deployment team reviewed the configuration, compared the available options, and documented the final decision for the next release.' },
+    { id: 'education-prose', group: 'ordinary-prose', selection: 'The instructor introduced the subject, answered questions from the class, and assigned a short exercise for the following week.' },
+    { id: 'travel-prose', group: 'ordinary-prose', selection: 'After the train reached the station, the passengers collected their luggage and walked toward the main entrance.' },
+    { id: 'historical-prose', group: 'ordinary-prose', selection: 'The archive preserves several letters from the period, although the author and the intended recipient are not always identified.' },
+    { id: 'editorial-prose', group: 'ordinary-prose', selection: 'The article compares two approaches to public education. Its final section summarizes the evidence and identifies questions for further study.' },
+    { id: 'procedural-prose', group: 'ordinary-prose', selection: 'Before the committee publishes its report, each department must verify the figures and explain any substantial changes.' },
+    { id: 'descriptive-prose', group: 'ordinary-prose', selection: 'A narrow path crossed the garden, passed beneath the old trees, and ended beside a small stone building.' },
+    { id: 'argumentative-prose', group: 'ordinary-prose', selection: 'The proposal appears practical, but the available evidence does not establish that the additional expense would produce a measurable benefit.' },
+    { id: 'quotation-in-explanatory-prose', group: 'embedded-quotation', selection: 'The speaker concluded the lesson by quoting the words, be ye doers of the word, and not hearers only.' },
+    { id: 'quotation-in-historical-prose', group: 'embedded-quotation', selection: 'The surviving letter refers to the promise that the just shall live by faith, then returns to the writer’s account of the journey.' },
+    { id: 'quotation-after-reference', group: 'embedded-quotation', selection: 'The notes cite Proverbs 15:1. A soft answer turneth away wrath. The next paragraph discusses the historical setting.' },
+    { id: 'quotation-in-comparison', group: 'embedded-quotation', selection: 'The author contrasts human effort with the statement, by grace are ye saved through faith, and explains why the distinction matters.' },
+    { id: 'quotation-in-personal-reflection', group: 'embedded-quotation', selection: 'The reflection recalls the words, the LORD is my shepherd; I shall not want, before describing an ordinary day.' },
+    { id: 'quotation-with-coordination', group: 'embedded-quotation', selection: 'The paragraph quotes that charity suffereth long, and is kind, while the surrounding sentences explain the historical setting.' },
+    { id: 'multi-sentence-mixed-context', group: 'mixed-context', selection: 'The first section introduces the topic and its background. We walk by faith, not by sight. The final section lists the sources consulted.' },
+    { id: 'multiple-unrelated-clauses', group: 'mixed-context', selection: 'The editor described the problem, but the LORD is my shepherd. The next page explains the publication history, and the appendix lists the contributors.' },
+    { id: 'no-scripture-overlap-short', group: 'negative-control', selection: 'The committee reviewed the archive and prepared a report.' },
+    { id: 'no-scripture-overlap-long', group: 'negative-control', selection: 'The research group collected regional catalogues, compared publication dates, checked the indexing system, and prepared a summary for the annual meeting.' },
+    { id: 'generic-phrase-negative', group: 'negative-control', selection: 'The report was completed at the end of the year after the committee reviewed several unrelated archives.' },
+    { id: 'reference-only-context', group: 'reference-context', selection: 'The author discusses Romans 8:28 and then explains the historical circumstances surrounding the letter.' }
+  ];
+
+  const rows = [];
+  for (const item of selections) {
+    const result = await extensionWorker.evaluate(
+      makeGenericClauseResearchEvaluator(),
+      item.selection
+    );
+    rows.push({
+      id: item.id,
+      group: item.group,
+      selection: item.selection,
+      references: result.references,
+      residualText: result.residualText,
+      units: result.units,
+      unitEvaluations: result.unitEvaluations,
+      candidates: (result.candidates || []).map(candidate => ({
+        phrase: candidate.phrase,
+        sourceUnit: candidate.sourceUnit,
+        sourceUnitIndex: candidate.sourceUnitIndex,
+        kind: candidate.clauseKind,
+        wordCount: candidate.wordCount,
+        contentWordCount: candidate.contentWordCount,
+        criteriaQuery: candidate.criteriaQuery,
+        matchingVerses: candidate.matchingVerses,
+        sourceCandidates: candidate.sourceCandidates,
+        qualityReasons: candidate.qualityReasons,
+        reviewStatus: candidate.reviewStatus
+      })),
+      reviewQueue: result.reviewQueue
+    });
+  }
+
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-independent-review.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'independent varied-selection exploratory browser test',
+    source: 'independently authored selections; no expected candidate phrases or discovery seeds',
+    selectionCount: rows.length,
+    groups: [...new Set(rows.map(row => row.group))],
+    rows
+  }, null, 2) + '\\n');
+  console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW', JSON.stringify(rows));
+  console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW_ARTIFACT', artifactPath);
+});
