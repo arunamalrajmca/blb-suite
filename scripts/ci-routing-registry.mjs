@@ -89,11 +89,13 @@ export const featureSpecs = [
   },
   {
     paths: ["extension/selection-text-helpers.js"],
-    specs: ["tests/browser/extension-reference-actions.spec.js", "tests/browser/extension-lifecycle.spec.js", "tests/browser/e2e-core-user-actions.spec.js"]
-  },
-  {
-    paths: ["extension/generic-clause-extraction.js"],
-    specs: ["tests/browser/generic-selection-extraction.spec.js", "tests/browser/kjv-corpus-lazy-loading.spec.js"]
+    specs: [
+      "tests/browser/extension-reference-actions.spec.js",
+      "tests/browser/extension-lifecycle.spec.js",
+      "tests/browser/e2e-core-user-actions.spec.js",
+      "tests/browser/generic-selection-extraction.spec.js",
+      "tests/browser/kjv-corpus-lazy-loading.spec.js"
+    ]
   },
   {
     paths: ["extension/study-session-export.js"],
