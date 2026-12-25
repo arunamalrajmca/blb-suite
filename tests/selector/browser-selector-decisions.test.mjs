@@ -81,6 +81,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/generic-selection-extraction.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/generic-statement-meaningfulness.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/arbitrary-webpage-selection-matrix.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/explicit-reference-phrase-index-guard.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\n");
@@ -1503,4 +1504,14 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
     workflow.includes("Running the explicitly requested nine-phrase live BLB follow-up serially."),
     "only an explicit workflow-dispatch input may run the nine-phrase live BLB follow-up"
   );
+});
+
+
+test("References cancellation tolerates stale runs that disappear before cancellation", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
+    "utf8"
+  );
+  assert.ok(workflow.includes("HTTP 404"));
+  assert.ok(workflow.includes("already stopped or no longer exists"));
 });
