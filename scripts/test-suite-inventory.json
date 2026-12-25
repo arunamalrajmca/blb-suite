@@ -518,7 +518,8 @@
             "production clause discovery does not reintroduce wording already represented by an explicit citation",
             "production clause discovery rejects grammatical but non-Scripture constructions",
             "production clause discovery preserves an independent Scripture clause beside an explicit reference",
-            "production clause extraction stays bounded on a representative multi-sentence selection"
+            "production clause extraction stays bounded on a representative multi-sentence selection",
+            "production routing opens a single-match embedded KJV clause directly"
           ]
         }
       ],
@@ -1329,7 +1330,8 @@
             "production clause discovery does not reintroduce wording already represented by an explicit citation",
             "production clause discovery rejects grammatical but non-Scripture constructions",
             "production clause discovery preserves an independent Scripture clause beside an explicit reference",
-            "production clause extraction stays bounded on a representative multi-sentence selection"
+            "production clause extraction stays bounded on a representative multi-sentence selection",
+            "production routing opens a single-match embedded KJV clause directly"
           ]
         },
         {
