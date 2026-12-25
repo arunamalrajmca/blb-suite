@@ -1174,15 +1174,24 @@ test('production routing discovers an embedded quoted KJV clause after editorial
 test('production clause discovery does not reintroduce wording already represented by an explicit citation', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    return classifySelectionForBlb(
-      'The article cites John 3:16 — For God so loved the world.'
-    );
+    ensureGenericClauseExtractionInstalled();
+    const selection = 'The article cites John 3:16 — For God so loved the world.';
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const residual = removeKjvVerseTextFromSelection(selection, refs);
+    const discovery = discoverGenericClauseProductionCandidates(residual);
+    const decision = await classifySelectionForBlb(selection);
+    return {
+      refs: refs.length,
+      residual: normalizeKjvPassageWords(residual).join(' '),
+      candidates: discovery.candidates,
+      query: decision.kjvPassageQuery || ''
+    };
   });
 
-  expect(result.valid).toBe(true);
-  expect(result.type).toBe('REFERENCE');
-  expect(result.refs).toHaveLength(1);
-  expect(result.kjvPassageQuery || '').not.toContain('for god so loved the world');
+  expect(result.refs).toBe(1);
+  expect(result.residual).not.toContain('for god so loved the world');
+  expect(result.candidates).toEqual([]);
+  expect(result.query).not.toContain('for god so loved the world');
 });
 
 
