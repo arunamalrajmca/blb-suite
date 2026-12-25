@@ -1,8 +1,33 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
+const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
+
+// Embed the test-only installer into the serialized worker callback. The
+// installer itself is never loaded by the shipped extension or evaluated via
+// dynamic code execution inside the extension service worker.
+const makeGenericClauseResearchEvaluator = () => new Function('selectionText', `
+  const installGenericClauseExtractionResearch = ${installGenericClauseExtractionResearch.toString()};
+  installGenericClauseExtractionResearch();
+  return (async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return discoverGenericClauseCandidates(selectionText);
+  })();
+`);
 
 // These fixtures intentionally use ordinary article-style prose and no
 // Holy-Spirit source-point IDs or curated inventory phrases. They exercise
 // the shared corpus-driven classifier as a general selected-text service.
+const makeGenericClauseResearchBatchEvaluator = () => new Function('selections', `
+  const installGenericClauseExtractionResearch = ${installGenericClauseExtractionResearch.toString()};
+  installGenericClauseExtractionResearch();
+  return (async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return selections.map(selection => discoverGenericClauseCandidates(selection));
+  })();
+`);
 
 test('generic classifier resolves an exact KJV clause from ordinary article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
@@ -451,4 +476,633 @@ test('generic partial KJV quotation selected from an unrelated webpage routes to
   expect(outcome.result.ok).toBe(true);
   expect(outcome.destinations.length).toBeGreaterThan(0);
   expect(outcome.destinations.some(tab => tab.active)).toBe(true);
+});
+
+
+
+
+test('independent discovery finds a coherent KJV clause in an arbitrary selection', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'A short reflection on belief: The just shall live by faith.');
+  expect(result.candidates.length).toBeGreaterThan(0);
+  expect(result.candidates.some(item => item.phrase.includes('The just shall live by faith'))).toBe(true);
+  expect(result.candidates.every(item => item.criteriaQuery.length > 0)).toBe(true);
+  expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
+  expect(result.candidates.every(item => item.qualityReasons.length >= 4)).toBe(true);
+});
+
+test('a clause shared by multiple KJV verses retains every matching verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The just shall live by faith.');
+  const candidate = result.candidates.find(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(candidate).toBeTruthy();
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['45:1:17','48:3:11','58:10:38'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(3);
+  expect(candidate.criteriaQuery).toBe('"the just shall live by faith"');
+});
+
+test('independent discovery rejects incidental KJV fragments in ordinary prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The report was prepared at the end of the year after the committee reviewed several unrelated archives and publishing workflows.');
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toEqual([]);
+});
+
+test('independent discovery returns no candidates for prose without KJV search material', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'This article compares publishing methods, archival systems, and modern research workflows.');
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toEqual([]);
+});
+
+test('independent discovery finds a relevant subordinate clause inside a longer sentence', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The report, which examined several unrelated archives, concluded that the just shall live by faith.');
+  expect(result.candidates.some(item =>
+    item.clauseKind === 'subordinate-clause' &&
+    item.phrase === 'that the just shall live by faith'
+  )).toBe(true);
+});
+
+test('independent discovery rejects low-density incidental KJV overlap without rejecting grammatical form', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The report was prepared at the end of the year.');
+  expect(result.candidates).toEqual([]);
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+  expect(result.unitEvaluations[0].evaluations[0].searchability).toEqual({
+    searchable: false,
+    reason: 'no-sufficient-KJV-match'
+  });
+});
+
+test('independent discovery implementation does not call the existing phrase extractors', () => {
+  const source = installGenericClauseExtractionResearch.toString();
+  expect(source).not.toContain('extractResidualProseShortCriteriaQuery');
+  expect(source).not.toContain('extractKjvPassageSearchQuery');
+  expect(source).not.toContain('compareGenericClauseExtraction');
+});
+
+
+test('sentence discovery continues after each period and validates the original sentence wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'An opening sentence about an unrelated subject. The just shall live by faith. A final unrelated sentence about archives.');
+  expect(result.units).toHaveLength(3);
+  expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
+  expect(result.candidates.every(item => item.phrase === item.sourceUnit)).toBe(true);
+});
+
+test('explicit Scripture references are extracted separately before period-based sentence discovery', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'John 3:16. The just shall live by faith. Romans 1:17. Another sentence about unrelated archives.');
+  expect(result.references).toEqual([
+    { book: 'john', chapter: 3, from: 16, to: 16 },
+    { book: 'romans', chapter: 1, from: 17, to: 17 }
+  ]);
+  expect(result.units.some(sentence => /John\s+3:16|Romans\s+1:17/i.test(sentence))).toBe(false);
+  expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
+});
+
+test('independent discovery finds a coordinated KJV clause in a longer sentence', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The passage contrasts two outcomes in a longer explanation: the wages of sin is death, but the gift of God is eternal life through Jesus Christ our Lord.');
+  expect(result.candidates.some(item =>
+    item.clauseKind === 'coordinated-clause' &&
+    item.phrase.replace(/[.!?]+$/, '') === 'the gift of God is eternal life through Jesus Christ our Lord'
+  )).toBe(true);
+});
+
+test('independent discovery rejects incidental conjunction fragments in ordinary prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The committee reviewed the archives and then prepared a report about its findings.');
+  expect(result.candidates).toEqual([]);
+});
+
+
+// Held-out evaluation set: independently authored article-style selections.
+// These examples are not imported from prior phrase inventories or research
+// result lists. Expected phrases are review labels, not discovery inputs.
+test('held-out selections measure useful-clause discovery and empty-result precision', async ({ extensionWorker }) => {
+  const cases = [
+    {
+      id: 'subordinate-clause-in-explanatory-prose',
+      selection: 'The speaker closed the discussion by reminding the group that be ye doers of the word, and not hearers only.',
+      expected: 'that be ye doers of the word, and not hearers only'
+    },
+    {
+      id: 'subordinate-clause-after-although',
+      selection: 'Although the audience had heard many arguments, the love of Christ constraineth us.',
+      expected: 'the love of Christ constraineth us'
+    },
+    {
+      id: 'coordinated-clause-in-contrast',
+      selection: 'The lesson contrasted human effort with grace, for by grace are ye saved through faith, and that not of yourselves.',
+      expected: 'by grace are ye saved through faith'
+    },
+    {
+      id: 'quotation-after-contextual-introducer',
+      selection: 'The writer explained the purpose of patience and said that charity suffereth long, and is kind.',
+      expected: 'that charity suffereth long, and is kind'
+    },
+    {
+      id: 'independent-clause-in-multi-sentence-selection',
+      selection: 'The first paragraph introduces the historical setting. We walk by faith, not by sight. The final paragraph discusses the audience.',
+      expected: 'We walk by faith, not by sight'
+    },
+    {
+      id: 'coordinated-clause-after-but',
+      selection: 'The account describes the difficulty of the journey, but the LORD is my shepherd; I shall not want.',
+      expected: 'the LORD is my shepherd'
+    },
+    {
+      id: 'reference-separated-from-independent-quotation',
+      selection: 'The article cites Romans 8:28. A soft answer turneth away wrath. The writer then returns to the historical setting.',
+      expected: 'A soft answer turneth away wrath'
+    },
+    {
+      id: 'incidental-common-phrase-negative',
+      selection: 'The report was completed at the end of the year after the committee reviewed several unrelated archives.',
+      expected: null
+    },
+    {
+      id: 'ordinary-modern-prose-negative',
+      selection: 'The project compares digital catalogues, regional publishing systems, and modern methods for organizing research notes.',
+      expected: null
+    },
+    {
+      id: 'short-overlap-negative',
+      selection: 'The editor said the work was good and useful.',
+      expected: null
+    },
+    {
+      id: 'conjunction-without-searchable-clause-negative',
+      selection: 'The committee reviewed the archives and then prepared a report about its findings.',
+      expected: null
+    },
+    {
+      id: 'multi-sentence-with-only-one-relevant-clause',
+      selection: 'The opening section describes the location. The just shall live by faith. The closing section lists publication dates.',
+      expected: 'The just shall live by faith'
+    }
+  ];
+
+  const results = [];
+  for (const item of cases) {
+    results.push(await extensionWorker.evaluate(
+      makeGenericClauseResearchEvaluator(),
+      item.selection
+    ));
+  }
+  const rows = cases.map((item, index) => {
+    const candidates = results[index].candidates || [];
+    const matched = item.expected
+      ? candidates.some(candidate => candidate.phrase.toLowerCase().includes(item.expected.toLowerCase()))
+      : candidates.length === 0;
+    return {
+      id: item.id,
+      selection: item.selection,
+      expected: item.expected,
+      references: results[index].references,
+      residualText: results[index].residualText,
+      units: results[index].units,
+      unitEvaluations: results[index].unitEvaluations,
+      candidates: candidates.map(candidate => ({
+        phrase: candidate.phrase,
+        sourceUnit: candidate.sourceUnit,
+        sourceUnitIndex: candidate.sourceUnitIndex,
+        kind: candidate.clauseKind,
+        wordCount: candidate.wordCount,
+        contentWordCount: candidate.contentWordCount,
+        criteriaQuery: candidate.criteriaQuery,
+        matchingVerses: candidate.matchingVerses,
+        qualityReasons: candidate.qualityReasons,
+        reviewStatus: candidate.reviewStatus
+      })),
+      matched
+    };
+  });
+
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-evaluation.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'held-out generic clause extraction browser test',
+    source: 'independently authored held-out selections; expected values are evaluation labels only',
+    caseCount: rows.length,
+    matchedCount: rows.filter(row => row.matched).length,
+    mismatchCount: rows.filter(row => !row.matched).length,
+    rows
+  }, null, 2) + '\n');
+  console.log('HELD_OUT_GENERIC_CLAUSE_EVALUATION', JSON.stringify(rows));
+  console.log('GENERIC_CLAUSE_EVALUATION_ARTIFACT', artifactPath);
+  const failedRows = rows.filter(row => !row.matched);
+  expect(failedRows, 'Held-out mismatches: ' + JSON.stringify(failedRows)).toEqual([]);
+});
+
+
+test('generic clause discovery bounds coordinated clauses at independent continuation boundaries', async ({ extensionWorker }) => {
+  const evaluate = makeGenericClauseResearchEvaluator();
+  const grace = await extensionWorker.evaluate(evaluate,
+    'The lesson contrasted human effort with grace, for by grace are ye saved through faith, and that not of yourselves.');
+  const psalm = await extensionWorker.evaluate(evaluate,
+    'The account describes the difficulty of the journey, but the LORD is my shepherd; I shall not want.');
+  expect(grace.candidates.some(item =>
+    item.criteriaQuery === '"by grace are ye saved through faith"'
+  )).toBe(true);
+  expect(grace.candidates.some(item =>
+    item.criteriaQuery === '"for by grace are ye saved through faith and that not of yourselves"'
+  )).toBe(false);
+  expect(psalm.candidates.some(item =>
+    item.criteriaQuery === '"the lord is my shepherd"'
+  )).toBe(true);
+  expect(psalm.candidates.some(item =>
+    item.criteriaQuery === '"the lord is my shepherd i shall not want"'
+  )).toBe(false);
+});
+
+test('generic clause review queue deduplicates identical Criteria queries across sentences while retaining provenance', async ({ extensionWorker }) => {
+  const repeated = 'The just shall live by faith.';
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    repeated + ' ' + repeated);
+  const matching = result.reviewQueue.filter(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(result.units).toHaveLength(2);
+  expect(matching).toHaveLength(1);
+  expect(matching[0].sourceCandidates).toHaveLength(2);
+  expect(matching[0].sourceCandidates.map(item => item.sourceUnitIndex)).toEqual([0, 1]);
+  expect(result.diagnostics.rawCandidateCount).toBeGreaterThan(result.diagnostics.candidateCount);
+});
+
+
+// Grammatical structure is assessed independently of semantic completeness.
+test('short grammatical clauses can produce exact KJV Criteria queries', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'God is love.');
+  const candidate = result.candidates.find(item => item.criteriaQuery === '"god is love"');
+
+  expect(result.units).toEqual(['God is love']);
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+  expect(candidate).toBeTruthy();
+  expect(candidate.wordCount).toBe(3);
+  expect(candidate.criteriaQuery).toBe('"god is love"');
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['62:4:8','62:4:16'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(2);
+});
+
+test('grammatical acceptance is independent of word count and semantic completeness', async ({ extensionWorker }) => {
+  const short = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'God is love.');
+  const longer = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'For God so loved the world.');
+  const shortAssessment = short.unitEvaluations[0].evaluations[0].grammaticality;
+  const longAssessment = longer.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(shortAssessment.accepted).toBe(true);
+  expect(shortAssessment.wordCount).toBe(3);
+  expect(longAssessment.accepted).toBe(true);
+  expect(longer.candidates.some(item => item.criteriaQuery === '"for god so loved the world"')).toBe(true);
+});
+
+test('a grammatical clause is not rejected merely because it feels semantically incomplete', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'God is.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.form).toBe('clause');
+});
+
+test('grammatical fragments and dependent clauses are accepted without semantic-completeness requirements', async ({ extensionWorker }) => {
+  const cases = [
+    ['God is.', 'clause'],
+    ['The faithful servant of God.', 'noun-phrase'],
+    ['The man who walked away.', 'relative-clause-phrase'],
+    ['Because God is love.', 'clause'],
+    ['Although the Lord is faithful.', 'clause'],
+    ['That God is love.', 'clause'],
+    ['The blue house sings loudly.', 'clause'],
+    ['By grace are ye saved.', 'clause']
+  ];
+  for (const [selection, expectedForm] of cases) {
+    const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), selection);
+    expect(result.unitEvaluations[0].evaluations[0].grammaticality, selection).toMatchObject({
+      accepted: true,
+      form: expectedForm
+    });
+  }
+});
+
+test('an introductory content-clause that is not mislabeled as a relative clause', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'That God is love.');
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality).toMatchObject({
+    accepted: true,
+    form: 'clause'
+  });
+});
+
+test('a stranded preposition in a grammatical relative construction is not rejected by a suffix blacklist', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The man I spoke to.');
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+});
+
+test('unmistakably dangling coordinators and determiners are rejected', async ({ extensionWorker }) => {
+  for (const selection of ['God is love and.', 'The faithful servant of the.']) {
+    const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), selection);
+    expect(result.unitEvaluations[0].evaluations[0].grammaticality).toMatchObject({
+      accepted: false,
+      reason: 'dangling-structural-word'
+    });
+  }
+});
+
+test('a grammatical construction without a sufficiently distinctive KJV match is not forced into a Criteria query', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The committee reviewed the archive.');
+  const assessment = result.unitEvaluations[0].evaluations[0];
+
+  expect(assessment.grammaticality.accepted).toBe(true);
+  expect(assessment.searchability.searchable).toBe(false);
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toEqual([]);
+});
+
+test('long selections can contain multiple grammatical constructions without a length ceiling', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'An unrelated introduction describes the historical setting. God is love. For God so loved the world. A final sentence discusses the publication history.');
+
+  expect(result.units).toHaveLength(4);
+  expect(result.candidates.some(item => item.criteriaQuery === '"god is love"')).toBe(true);
+  expect(result.candidates.some(item => item.criteriaQuery === '"for god so loved the world"')).toBe(true);
+  expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
+});
+test('dependent clauses are accepted as grammatical constructions without requiring independent meaning', async ({ extensionWorker }) => {
+  const cases = ['Because God is love.', 'Although the Lord is faithful.', 'That God is love.'];
+  for (const input of cases) {
+    const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), input);
+    const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+    expect(assessment.accepted, input).toBe(true);
+  }
+});
+
+test('a dependent introduction with a main clause remains grammatically acceptable', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'Because God is love, we rejoice.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.form).toBe('clause');
+});
+
+test('questions and recognizable imperatives are assessed as grammatical forms', async ({ extensionWorker }) => {
+  const question = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'Who is the King?');
+  const imperative = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'Rejoice in the Lord.');
+
+  expect(question.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+  expect(imperative.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+  expect(imperative.unitEvaluations[0].evaluations[0].grammaticality.predicateType).toBe('imperative');
+});
+
+test('a grammatically structured noun phrase is accepted without a finite predicate', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The faithful servant of God.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.form).toBe('noun-phrase');
+});
+test('inverted predicates and yes-no questions retain grammatical structure', async ({ extensionWorker }) => {
+  const inverted = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'By grace are ye saved.');
+  const question = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'Is God love?');
+  const invertedAssessment = inverted.unitEvaluations[0].evaluations[0].grammaticality;
+  const questionAssessment = question.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(invertedAssessment.accepted).toBe(true);
+  expect(questionAssessment.accepted).toBe(true);
+});
+
+test('a prepositional phrase alone is not mistaken for the subject of an inverted clause', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'By grace are saved.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(false);
+  expect(assessment.reason).toBe('invalid-clause-subject-order');
+});
+
+test('a relative-clause phrase is accepted without requiring an independent main clause', async ({ extensionWorker }) => {
+  const fragment = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The man who walked away.');
+  const complete = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The man who walked away is wise.');
+  const fragmentAssessment = fragment.unitEvaluations[0].evaluations[0].grammaticality;
+  const completeAssessment = complete.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(fragmentAssessment.accepted).toBe(true);
+  expect(fragmentAssessment.form).toBe('relative-clause-phrase');
+  expect(fragment.candidates).toEqual([]);
+  expect(completeAssessment.accepted).toBe(true);
+  expect(completeAssessment.form).toBe('clause');
+});
+
+test('malformed lexical-predicate and auxiliary order is rejected', async ({ extensionWorker }) => {
+  for (const input of ['God love is.', 'Love God is.']) {
+    const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), input);
+    const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+    expect(assessment.accepted, input).toBe(false);
+    expect(assessment.reason).toBe('malformed-predicate-order');
+  }
+});
+
+test('grammatical but semantically unusual clauses are not rejected for lacking sensible meaning', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), 'The blue house sings loudly.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.form).toBe('clause');
+});
+
+
+// Exploratory evidence only: selections are independently authored and carry
+// no expected phrase labels into discovery. Review the resulting candidates
+// for precision, contextual relevance, missed useful clauses, and false
+// positives; this test deliberately does not reward candidate volume.
+test('independent varied selections produce an unlabelled human-review artifact', async ({ extensionWorker }) => {
+  const selections = [
+    { id: 'technical-process-prose', group: 'ordinary-prose', selection: 'The deployment team reviewed the configuration, compared the available options, and documented the final decision for the next release.' },
+    { id: 'education-prose', group: 'ordinary-prose', selection: 'The instructor introduced the subject, answered questions from the class, and assigned a short exercise for the following week.' },
+    { id: 'travel-prose', group: 'ordinary-prose', selection: 'After the train reached the station, the passengers collected their luggage and walked toward the main entrance.' },
+    { id: 'historical-prose', group: 'ordinary-prose', selection: 'The archive preserves several letters from the period, although the author and the intended recipient are not always identified.' },
+    { id: 'editorial-prose', group: 'ordinary-prose', selection: 'The article compares two approaches to public education. Its final section summarizes the evidence and identifies questions for further study.' },
+    { id: 'procedural-prose', group: 'ordinary-prose', selection: 'Before the committee publishes its report, each department must verify the figures and explain any substantial changes.' },
+    { id: 'descriptive-prose', group: 'ordinary-prose', selection: 'A narrow path crossed the garden, passed beneath the old trees, and ended beside a small stone building.' },
+    { id: 'argumentative-prose', group: 'ordinary-prose', selection: 'The proposal appears practical, but the available evidence does not establish that the additional expense would produce a measurable benefit.' },
+    { id: 'quotation-in-explanatory-prose', group: 'embedded-quotation', selection: 'The speaker concluded the lesson by quoting the words, be ye doers of the word, and not hearers only.' },
+    { id: 'quotation-in-historical-prose', group: 'embedded-quotation', selection: 'The surviving letter refers to the promise that the just shall live by faith, then returns to the writer’s account of the journey.' },
+    { id: 'quotation-after-reference', group: 'embedded-quotation', selection: 'The notes cite Proverbs 15:1. A soft answer turneth away wrath. The next paragraph discusses the historical setting.' },
+    { id: 'quotation-in-comparison', group: 'embedded-quotation', selection: 'The author contrasts human effort with the statement, by grace are ye saved through faith, and explains why the distinction matters.' },
+    { id: 'quotation-in-personal-reflection', group: 'embedded-quotation', selection: 'The reflection recalls the words, the LORD is my shepherd; I shall not want, before describing an ordinary day.' },
+    { id: 'quotation-with-coordination', group: 'embedded-quotation', selection: 'The paragraph quotes that charity suffereth long, and is kind, while the surrounding sentences explain the historical setting.' },
+    { id: 'multi-sentence-mixed-context', group: 'mixed-context', selection: 'The first section introduces the topic and its background. We walk by faith, not by sight. The final section lists the sources consulted.' },
+    { id: 'multiple-unrelated-clauses', group: 'mixed-context', selection: 'The editor described the problem, but the LORD is my shepherd. The next page explains the publication history, and the appendix lists the contributors.' },
+    { id: 'no-scripture-overlap-short', group: 'negative-control', selection: 'The committee reviewed the archive and prepared a report.' },
+    { id: 'no-scripture-overlap-long', group: 'negative-control', selection: 'The research group collected regional catalogues, compared publication dates, checked the indexing system, and prepared a summary for the annual meeting.' },
+    { id: 'generic-phrase-negative', group: 'negative-control', selection: 'The report was completed at the end of the year after the committee reviewed several unrelated archives.' },
+    { id: 'reference-only-context', group: 'reference-context', selection: 'The author discusses Romans 8:28 and then explains the historical circumstances surrounding the letter.' }
+  ];
+
+  const rows = [];
+  for (const item of selections) {
+    const result = await extensionWorker.evaluate(
+      makeGenericClauseResearchEvaluator(),
+      item.selection
+    );
+    rows.push({
+      id: item.id,
+      group: item.group,
+      selection: item.selection,
+      references: result.references,
+      residualText: result.residualText,
+      units: result.units,
+      unitEvaluations: result.unitEvaluations,
+      candidates: (result.candidates || []).map(candidate => ({
+        phrase: candidate.phrase,
+        sourceUnit: candidate.sourceUnit,
+        sourceUnitIndex: candidate.sourceUnitIndex,
+        kind: candidate.clauseKind,
+        wordCount: candidate.wordCount,
+        contentWordCount: candidate.contentWordCount,
+        criteriaQuery: candidate.criteriaQuery,
+        matchingVerses: candidate.matchingVerses,
+        sourceCandidates: candidate.sourceCandidates,
+        qualityReasons: candidate.qualityReasons,
+        reviewStatus: candidate.reviewStatus
+      })),
+      reviewQueue: result.reviewQueue
+    });
+  }
+
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  const matchingVerseIds = id => new Set(
+    rowsById.get(id).candidates.flatMap(candidate => candidate.matchingVerses.map(verse => verse.id))
+  );
+  const expectedVerseCoverage = [
+    ['quotation-in-explanatory-prose', ['59:1:22']],
+    ['quotation-in-historical-prose', ['45:1:17', '48:3:11', '58:10:38']],
+    ['quotation-after-reference', ['20:15:1']],
+    ['quotation-in-comparison', ['49:2:8']],
+    ['quotation-in-personal-reflection', ['19:23:1']],
+    ['quotation-with-coordination', ['46:13:4']],
+    ['multi-sentence-mixed-context', ['47:5:7']],
+    ['multiple-unrelated-clauses', ['19:23:1']]
+  ];
+  for (const [id, expectedIds] of expectedVerseCoverage) {
+    const actual = matchingVerseIds(id);
+    for (const expectedId of expectedIds) {
+      expect(actual.has(expectedId), `Expected ${id} to discover and retain KJV verse ${expectedId}; got ${[...actual].join(', ')}`).toBe(true);
+    }
+  }
+  expect(rowsById.get('quotation-in-personal-reflection').candidates.some(candidate =>
+    candidate.criteriaQuery === '"i shall not want"'
+  )).toBe(true);
+  expect(rowsById.get('quotation-with-coordination').candidates.some(candidate =>
+    candidate.criteriaQuery === '"charity suffereth long and is kind"'
+  )).toBe(true);
+  expect(rowsById.get('quotation-in-explanatory-prose').candidates.some(candidate =>
+    candidate.criteriaQuery === '"be ye doers of the word and not hearers only"'
+  )).toBe(true);
+  expect(rowsById.get('quotation-in-explanatory-prose').candidates.some(candidate =>
+    /speaker concluded the lesson/i.test(candidate.phrase)
+  )).toBe(false);
+  for (const row of rows) {
+    for (const candidate of row.candidates) {
+      expect(candidate.criteriaQuery, `Search query must not end in a dangling coordinator: ${candidate.criteriaQuery}`)
+        .not.toMatch(/\b(?:and|but|or|nor|yet)"$/i);
+      const phraseWordCount=(candidate.phrase.match(/[a-z0-9'-]+/gi)||[]).length;
+      const queryWordCount=(candidate.criteriaQuery.match(/[a-z0-9'-]+/gi)||[]).length;
+      expect(queryWordCount/phraseWordCount, `KJV wording must cover at least 80% of the candidate: ${candidate.phrase}`)
+        .toBeGreaterThanOrEqual(0.8);
+    }
+  }
+  for (const id of ['no-scripture-overlap-short', 'no-scripture-overlap-long', 'generic-phrase-negative']) {
+    expect(rowsById.get(id).candidates, `Expected negative control ${id} to remain empty`).toHaveLength(0);
+  }
+
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-independent-review.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'independent varied-selection exploratory browser test',
+    source: 'independently authored selections; no expected candidate phrases or discovery seeds',
+    selectionCount: rows.length,
+    groups: [...new Set(rows.map(row => row.group))],
+    rows
+  }, null, 2) + '\n');
+  console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW', JSON.stringify(rows));
+  console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW_ARTIFACT', artifactPath);
+});
+
+
+// A second, independently authored challenge set broadens the negative
+// controls. Each item is a grammatical ordinary-language selection, not a
+// candidate phrase inventory. The test checks that grammaticality diagnostics
+// can remain positive while the Scripture candidate and review queues stay
+// empty.
+test('broader independent grammatical non-Scripture selections never enter the candidate queue', async ({ extensionWorker }) => {
+  const selections = [
+    'The blue house sings loudly.',
+    'The committee reviewed the proposal and approved the revised schedule.',
+    'The train crossed the river before sunrise.',
+    'Several engineers inspected the bridge and recorded the measurements.',
+    'The student placed the book beside the window.',
+    'The manager explained why the schedule had changed.',
+    'The road crosses the valley and reaches the coast.',
+    'Because the meeting ended early, the visitors returned home.',
+    'The artist painted a quiet landscape.',
+    'The company will publish its annual report tomorrow.',
+    'The small machine stopped working after the power failed.',
+    'The audience listened carefully to the speaker.',
+    'The researcher compared the samples and revised the table.',
+    'At the end of the year, the committee met to review its accounts.',
+    'The local newspaper described how the new library serves its readers.',
+    'A narrow path crossed the garden and ended beside a stone building.',
+    'The teacher asked whether the students had completed the assignment.',
+    'Although the weather improved, the event remained indoors.',
+    'The archive contains letters written by several different authors.',
+    'The technician replaced the damaged cable and tested the equipment.',
+    'The final chapter explains how the railway changed the region.',
+    'The department prepared a report about the cost of the project.',
+    'The blue folder is on the desk, and the green folder is in the cabinet.',
+    'The visitors spoke with the guide before they entered the museum.'
+  ];
+  const results = await extensionWorker.evaluate(makeGenericClauseResearchBatchEvaluator(), selections);
+  expect(results).toHaveLength(selections.length);
+  for (let index = 0; index < selections.length; index++) {
+    const result = results[index];
+    expect(result.candidates, selections[index]).toEqual([]);
+    expect(result.reviewQueue, selections[index]).toEqual([]);
+    expect(result.unitEvaluations.some(unit =>
+      unit.evaluations.some(item => item.grammaticality.accepted)
+    ), `Expected grammatical diagnostics for: ${selections[index]}`).toBe(true);
+  }
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-nonscripture-challenge.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'independent grammatical non-Scripture challenge set',
+    source: 'independently authored ordinary prose; no expected candidate phrases supplied to discovery',
+    selectionCount: selections.length,
+    results: results.map((result, index) => ({
+      selection: selections[index],
+      grammaticalUnits: result.unitEvaluations.flatMap(unit =>
+        unit.evaluations.filter(item => item.grammaticality.accepted).map(item => ({
+          text: item.text,
+          form: item.grammaticality.form,
+          searchable: item.searchability.searchable
+        }))
+      ),
+      candidates: result.candidates,
+      reviewQueue: result.reviewQueue
+    }))
+  }, null, 2) + '\n');
+  console.log('GENERIC_CLAUSE_NONSCRIPTURE_CHALLENGE', JSON.stringify(results.map((result, index) => ({
+    selection: selections[index],
+    grammaticalUnits: result.unitEvaluations.flatMap(unit => unit.evaluations.filter(item => item.grammaticality.accepted).length),
+    candidates: result.candidates.length
+  }))));
 });

@@ -338,7 +338,24 @@ try {
   write('extension/reference-core.js');
   write('extension/book-aliases.js');
   write('extension/unmapped-feature.js');
+
   const base = commit('base fixture');
+
+  // Generic clause grammar checks live in the existing generic-selection
+  // browser spec and must select only its established References matrix job.
+  resetScenario(base);
+  write('tests/browser/generic-selection-extraction.spec.js', '// changed generic selection research coverage\n');
+  commit('change generic selection research spec');
+  let genericResult = selectorResult(base);
+  assert.ok(genericResult.values.changed_specs.includes('generic-selection-extraction.spec.js'),
+    'generic selection research spec edits must be selected for focused execution: ' + genericResult.output);
+  const genericMatrix = referenceMatrixResult({
+    CHANGED_SPECS: genericResult.values.changed_specs
+  });
+  assert.ok(genericMatrix.entries.some(entry => entry.group === 'generic-selection-extraction' &&
+    entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
+  'generic selection research changes must allocate their existing References matrix job: ' + genericMatrix.output);
+  resetScenario(base);
 
   // A mapped production feature should select only its declared E2E specs.
   resetScenario(base);

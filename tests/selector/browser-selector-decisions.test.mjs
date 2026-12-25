@@ -1504,3 +1504,13 @@ test("routine References checks exclude the fixed 250-point live BLB audit unles
     "only an explicit workflow-dispatch input may run the nine-phrase live BLB follow-up"
   );
 });
+
+
+test("References cancellation tolerates stale runs that disappear before cancellation", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/browser-e2e-reference.yml", import.meta.url),
+    "utf8"
+  );
+  assert.ok(workflow.includes("HTTP 404"));
+  assert.ok(workflow.includes("already stopped or no longer exists"));
+});
