@@ -5,7 +5,6 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "study-session-service.js",
   "site-feature-permission-lifecycle.js",
   "selection-text-helpers.js",
-  "generic-clause-extraction.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
   "case-sensitive-search-core.js",
@@ -33,7 +32,6 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
   }
 }
 
-BLBGenericClauseExtraction.install();
 
 const BLBPDFBackgroundHelpers = BLBPDFBackgroundHelpersModule.createPdfBackgroundHelpers({
   chrome,
@@ -6459,9 +6457,23 @@ function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseText
   return makeQuotedCriteriaOrQuery(terms) || null;
 }
 
+function ensureGenericClauseExtractionInstalled() {
+  if (typeof discoverGenericClauseCandidates === 'function') return true;
+  // Load the additional selection analyzer only when a larger selection needs
+  // generic clause discovery. Ordinary startup, direct references, and short
+  // phrase routing do not pay its import or initialization cost.
+  if (typeof BLBGenericClauseExtraction === 'undefined') {
+    importScripts('generic-clause-extraction.js');
+  }
+  if (typeof BLBGenericClauseExtraction?.install !== 'function') {
+    throw new Error('Generic clause extraction module did not expose its installer');
+  }
+  BLBGenericClauseExtraction.install();
+  return typeof discoverGenericClauseCandidates === 'function';
+}
+
 function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false) {
   const existingQuery = extractKjvPassageSearchQuery(selectionText, excludedVerseTexts, options);
-  if (typeof discoverGenericClauseCandidates !== 'function') return existingQuery;
   // Preserve established short-phrase routing. Generic clause discovery is
   // for clauses found inside a larger selection; short standalone selections
   // continue through the existing unique-verse/Criteria decision path.
@@ -6470,6 +6482,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
   }
   let discovery;
   try {
+    if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
     discovery = discoverGenericClauseCandidates(genericClauseSource);
   } catch (error) {
     // A research-derived extractor must never break established selection
