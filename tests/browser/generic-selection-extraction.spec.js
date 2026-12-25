@@ -1176,20 +1176,11 @@ test('production clause discovery does not reintroduce wording already represent
     const selection = 'The article cites John 3:16 — For God so loved the world, that he gave his only begotten Son.';
     const decision = await classifySelectionForBlb(selection);
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
-    const ref = refs[0] || null;
-    const book = ref ? bookData.find(b => String(b.name || '').toLowerCase() === String(ref.book || '').toLowerCase()) : null;
-    const corpusReady = Array.isArray(KJV_CORPUS_VERSES);
-    const directVerseText = book ? getKjvVerseTextByRefKey(book.bookNumber, ref.chapter, ref.from) : null;
-    const citedVerseText = ref ? getKjvVerseTextForSelectionRef(ref) : null;
+    const citedVerseText = refs[0] ? getKjvVerseTextForSelectionRef(refs[0]) : null;
     const residual = removeKjvVerseTextFromSelection(selection, refs);
     const discovery = discoverGenericClauseProductionCandidates(residual);
     return {
-      decision,
-      ref,
-      bookFound:!!book,
-      corpusReady,
-      corpusLength:corpusReady ? KJV_CORPUS_VERSES.length : 0,
-      directVerseText,
+      refs,
       citedVerseText,
       residual:normalizeKjvPassageWords(residual).join(' '),
       candidates:discovery.candidates,
@@ -1197,13 +1188,8 @@ test('production clause discovery does not reintroduce wording already represent
     };
   });
 
-  expect(result).toMatchObject({
-    ref:{book:'john',chapter:3,from:16,to:16},
-    bookFound:true,
-    corpusReady:true,
-    directVerseText:expect.any(String),
-    citedVerseText:expect.any(String)
-  });
+  expect(result.refs).toHaveLength(1);
+  expect(result.citedVerseText).toContain('for god so loved the world');
   expect(result.residual).not.toContain('for god so loved the world');
   expect(result.candidates).toEqual([]);
   expect(result.query).not.toContain('for god so loved the world');
