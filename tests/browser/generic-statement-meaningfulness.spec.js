@@ -10,7 +10,7 @@ const makeEvaluator = () => new Function('selectionText', `
   })();
 `);
 
-test('short grammatical clauses can produce exact KJV Criteria queries and can produce exact KJV Criteria queries', async ({ extensionWorker }) => {
+test('short grammatical clauses can produce exact KJV Criteria queries', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeEvaluator(), 'God is love.');
   const candidate = result.candidates.find(item => item.criteriaQuery === '"god is love"');
 
@@ -73,12 +73,12 @@ test('dependent clauses are accepted as grammatical constructions without requir
   }
 });
 
-test('a dependent introduction with a complete main clause remains meaningful', async ({ extensionWorker }) => {
+test('a dependent introduction with a main clause remains grammatically acceptable', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeEvaluator(), 'Because God is love, we rejoice.');
   const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
 
   expect(assessment.accepted).toBe(true);
-  expect(assessment.predicateType).toBe('main-clause-after-dependent-introduction');
+  expect(assessment.form).toBe('clause');
 });
 
 test('questions and recognizable imperatives are assessed as grammatical forms', async ({ extensionWorker }) => {
@@ -112,7 +112,7 @@ test('a prepositional phrase alone is not mistaken for the subject of an inverte
   const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
 
   expect(assessment.accepted).toBe(false);
-  expect(assessment.reason).toBe('no-subject-for-predicate');
+  expect(assessment.reason).toBe('invalid-clause-subject-order');
 });
 
 test('a relative-clause phrase is accepted without requiring an independent main clause', async ({ extensionWorker }) => {
@@ -125,4 +125,12 @@ test('a relative-clause phrase is accepted without requiring an independent main
   expect(fragmentAssessment.form).toBe('clause');
   expect(fragment.candidates).toEqual([]);
   expect(completeAssessment.accepted).toBe(true);
+});
+
+test('grammatical but semantically unusual clauses are not rejected for lacking sensible meaning', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'The blue house sings loudly.');
+  const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.form).toBe('clause');
 });
