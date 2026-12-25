@@ -65,11 +65,19 @@ function installGenericClauseExtractionProduction() {
   // the next sentence; processing never stops at the first one.
   const sentenceUnits = value => String(value || '').trim().split(/\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
   function removeReferenceLabels(source, refs) {
-    if (!refs.length) return source;
-    return source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
-      const inner=match.replace(/[()]/g,'').trim();
-      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/,'') || '') ? ' ' : match;
-    });
+    let remaining = String(source || '');
+    const referenceTexts = [...new Set((Array.isArray(refs) ? refs : [])
+      .map(ref => String(ref?.text || '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => b.length - a.length);
+    for (const referenceText of referenceTexts) {
+      const escaped = referenceText.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+      remaining = remaining.replace(
+        new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig'),
+        ' '
+      );
+    }
+    return remaining;
   }
   // Assess grammatical form, not semantic sense or sentence completeness.
   // Clauses and well-formed phrases may be useful candidates even when they
