@@ -977,7 +977,7 @@ test('independent varied selections produce an unlabelled human-review artifact'
     selectionCount: rows.length,
     groups: [...new Set(rows.map(row => row.group))],
     rows
-  }, null, 2) + '\\n');
+  }, null, 2) + '\n');
   console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW', JSON.stringify(rows));
   console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW_ARTIFACT', artifactPath);
 });
