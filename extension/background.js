@@ -6472,7 +6472,7 @@ function ensureGenericClauseExtractionInstalled() {
   return typeof discoverGenericClauseProductionCandidates === 'function';
 }
 
-function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false) {
+function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false, extractionDetails = null) {
   const existingQuery = extractKjvPassageSearchQuery(selectionText, excludedVerseTexts, options);
   // Preserve established short-phrase routing. Generic clause discovery is
   // for clauses found inside a larger selection; short standalone selections
@@ -6520,6 +6520,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
       return false;
     });
   };
+  const candidateVersesByQuery = new Map();
   for (const candidate of discovery?.candidates || []) {
     // Explicitly cited verse wording must not be reintroduced by clause mining.
     if (isExcludedCitedWording(candidate.criteriaQuery)) continue;
@@ -6527,7 +6528,28 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
     // hard KJV relevance gate. Its quoted Criteria phrase searches every verse
     // containing that exact phrase; the validation result retains all matching verse IDs.
     collectQuotedTerms(candidate.criteriaQuery);
+    candidateVersesByQuery.set(candidate.criteriaQuery, candidate.matchingVerses || []);
   }
+
+  if (extractionDetails) {
+    const versesById = new Map();
+    let allTermsResolved = quotedTerms.length > 0;
+    for (const term of quotedTerms) {
+      const phrase = extractSingleOuterQuotedPhrase(term);
+      const matches = candidateVersesByQuery.get(term) ||
+        (typeof findGenericClauseCriteriaMatchingVerses === 'function'
+          ? findGenericClauseCriteriaMatchingVerses(phrase)
+          : []);
+      if (!matches.length) {
+        allTermsResolved = false;
+        continue;
+      }
+      for (const verse of matches) versesById.set(verse.id, verse);
+    }
+    extractionDetails.allTermsResolved = allTermsResolved;
+    extractionDetails.matchingVerses = [...versesById.values()];
+  }
+
   return quotedTerms.length ? quotedTerms.join(' OR ') : existingQuery;
 }
 
@@ -6686,15 +6708,42 @@ async function classifySelectionForBlb(selectionText) {
       // expensive exact verification for phrases absent from the KJV corpus.
       passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true}, genericClauseSource, normalizeKjvPassageWords(source).length >= 5);
     } else {
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {}, genericClauseSource, normalizeKjvPassageWords(source).length >= 5);
+      const passageDetails = {};
+      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(
+        remainingText,
+        excludedVerseTexts,
+        {},
+        genericClauseSource,
+        normalizeKjvPassageWords(source).length >= 5,
+        passageDetails
+      );
     }
     if (passageQuery) {
       if (extractedRefs.length) {
         return {valid:true, type:'REFERENCE_AND_KJV_PASSAGE', text:source, refs:extractedRefs, remainingText, kjvPassageQuery:passageQuery};
       }
-      // Preserve the existing classification contract. This experiment
-      // changes only when corpus data is loaded, not how Criteria selections
-      // are classified or routed.
+      // If every quoted Criteria term resolves to exactly one shared KJV verse,
+      // preserve the established direct-verse behavior instead of opening a
+      // one-result Criteria page.
+      if (passageDetails.allTermsResolved && passageDetails.matchingVerses?.length === 1) {
+        const match = passageDetails.matchingVerses[0];
+        const book = bookData.find(item => Number(item.bookNumber) === Number(match.book));
+        const resolved = book
+          ? resolveBibleReference(book.name, Number(match.chapter), Number(match.verse), Number(match.verse))
+          : null;
+        if (resolved?.url) {
+          const uniqueDirectRef = {
+            book:resolved.book.name,
+            chapter:resolved.chapter,
+            from:Number(match.verse),
+            to:Number(match.verse),
+            url:resolved.url
+          };
+          return {valid:true, type:'KJV_REFERENCE_RANGE', text:source, refs:[uniqueDirectRef], directRef:uniqueDirectRef};
+        }
+      }
+      // Preserve the existing Criteria classification when the combined phrase
+      // search identifies more than one verse or a term cannot be resolved.
       return {valid:true, type:'KJV_PASSAGE', text:passageQuery, kjvPassageQuery:passageQuery};
     }
   }
