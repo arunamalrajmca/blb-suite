@@ -158,8 +158,18 @@ function installGenericClauseExtractionResearch() {
     // Multiple discovery paths can converge on the same Criteria query.
     // Keep one review item while retaining all source provenance and every
     // matching verse; duplicate candidates must not inflate the review queue.
+    const clauseCandidates=candidates.filter(item=>item.clauseKind!=='sentence');
+    const filteredCandidates=candidates.filter(candidate=>{
+      if(candidate.clauseKind!=='sentence') return true;
+      const sentenceQuery=candidate.criteriaQuery.replace(/^"|"$/g,'');
+      return !clauseCandidates.some(clause=>
+        clause.sourceUnitIndex===candidate.sourceUnitIndex &&
+        sentenceQuery!==clause.criteriaQuery.replace(/^"|"$/g,'') &&
+        sentenceQuery.includes(clause.criteriaQuery.replace(/^"|"$/g,''))
+      );
+    });
     const uniqueCandidates=[], candidateByQuery=new Map();
-    for(const candidate of candidates) {
+    for(const candidate of filteredCandidates) {
       const existing=candidateByQuery.get(candidate.criteriaQuery);
       if(!existing) {
         candidate.sourceCandidates=[{phrase:candidate.phrase,sourceUnit:candidate.sourceUnit,sourceUnitIndex:candidate.sourceUnitIndex,kind:candidate.clauseKind}];
