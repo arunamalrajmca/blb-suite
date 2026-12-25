@@ -193,7 +193,8 @@ function installGenericClauseExtractionProduction() {
     const fullCorpusIndexes=()=>KJV_CORPUS_VERSES.map((_,index)=>index);
     for(let start=0;start<=statementWords.length-seedLength;start++) {
       const seed=statementWords.slice(start,start+seedLength);
-      if(contentWordCount(seed)<2) continue;
+      const exactSingleContentSeed=seedLength===statementWords.length && seedLength>=4 && contentWordCount(seed)===1;
+      if(contentWordCount(seed)<2 && !exactSingleContentSeed) continue;
       let verseIndexes=null;
       if(typeof decodeKjvResidualWordVerseIndexes==='function' &&
           typeof KJV_CORPUS_WORD_VERSE_INDEX==='object' && KJV_CORPUS_WORD_VERSE_INDEX) {
@@ -225,7 +226,8 @@ function installGenericClauseExtractionProduction() {
           while(start+right<statementWords.length && verseStart+right<verseWords.length &&
             statementWords[start+right]===verseWords[verseStart+right]) right++;
           const length=left+right, matchedWords=statementWords.slice(start-left,start+right);
-          if(contentWordCount(matchedWords)<2) continue;
+          const exactSingleContentMatch=matchedWords.length===statementWords.length && matchedWords.length>=4 && contentWordCount(matchedWords)===1;
+          if(contentWordCount(matchedWords)<2 && !exactSingleContentMatch) continue;
           const text=matchedWords.join(' ');
           let group=matchesByText.get(text);
           if(!group) {group={start:start-left,end:start+right,length,text,verses:[]};matchesByText.set(text,group);}
