@@ -14,104 +14,62 @@ function installGenericClauseExtractionResearch() {
       return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/,'') || '') ? ' ' : match;
     });
   }
-  // Meaningfulness is grammatical/contextual, not a word-count threshold.
-  // This lightweight structural check is deliberately separate from KJV
-  // searchability and is not a substitute for a full natural-language parser.
+  // Assess grammatical form, not semantic sense or sentence completeness.
+  // Clauses and well-formed phrases may be useful candidates even when they
+  // do not express a complete or sensible thought. This is a lightweight
+  // structural heuristic, not a full grammar parser.
   function assessStatement(statement) {
-    const source=String(statement||'').trim().replace(/[.!]+$/,'').trim();
+    const source=String(statement||'').trim().replace(/[.!?]+$/,'').trim();
     const tokens=words(source);
-    if(!tokens.length) return {accepted:false,reason:'empty-statement'};
-    const terminalStopWords=new Set(['a','an','am','and','are','as','at','be','been','being','because','before','but','by','can','could','did','do','does','for','from','had','has','have','if','in','into','is','may','might','must','of','on','or','shall','should','that','the','to','was','were','when','where','while','will','with','would']);
-    if(terminalStopWords.has(tokens[tokens.length-1])) {
-      return {accepted:false,reason:'incomplete-ending'};
-    }
-
-    // A dependent introducer at the beginning needs a main clause in the same
-    // sentence. The comma is a structural cue, not a word-count rule.
-    const dependentIntroducers=new Set(['although','because','if','lest','once','since','though','unless','until','when','whenever','whereas','wherever','while']);
-    if(dependentIntroducers.has(tokens[0])) {
-      const comma=source.indexOf(',');
-      if(comma<0) return {accepted:false,reason:'dependent-clause-without-main-clause'};
-      const remainder=source.slice(comma+1).trim();
-      const remainderAssessment=assessStatement(remainder);
-      if(!remainderAssessment.accepted) return {accepted:false,reason:'dependent-clause-without-main-clause'};
-      return {accepted:true,predicateType:'main-clause-after-dependent-introduction',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
-    }
-    const isQuestion=String(statement||'').trim().endsWith('?');
-    if(!isQuestion && ['that','which','who','whom','whose'].includes(tokens[0])) {
-      return {accepted:false,reason:'dependent-relative-or-content-clause'};
-    }
-
+    if(!tokens.length) return {accepted:false,reason:'empty-construction'};
     const auxiliaries=new Set(['am','are','is','was','were','be','been','being','hath','has','have','had','do','does','did','doth','shall','should','will','would','can','could','may','might','must']);
     const subjectPronouns=new Set(['i','we','you','he','she','they','ye','thou','who','what']);
     const knownLexicalVerbs=new Set(['abide','ask','believe','come','consider','depart','fear','follow','forgive','give','go','hear','hold','keep','know','let','look','love','make','pray','rejoice','remember','repent','seek','serve','speak','take','trust','watch','work']);
-    const knownImperativeVerbs=new Set([...knownLexicalVerbs,'be','do']);
+    const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
+    const determiners=new Set(['a','an','the','this','that','these','those','my','your','his','her','its','our','their']);
+    const terminalIncomplete=new Set(['a','an','and','as','at','because','before','but','by','for','from','if','in','into','of','on','or','since','than','that','though','through','to','unless','until','when','where','while','with']);
+    if(terminalIncomplete.has(tokens[tokens.length-1])) return {accepted:false,reason:'incomplete-grammatical-ending'};
+
     let predicateIndex=-1,predicateType='',inverted=false;
     for(let index=0;index<tokens.length;index++) {
       const word=tokens[index];
       if(auxiliaries.has(word)) {
         const following=tokens.slice(index+1);
-        const hasComplement=following.some(token=>!terminalStopWords.has(token) && !['and','but','or'].includes(token));
-        if(hasComplement) {predicateIndex=index;predicateType='finite-auxiliary';break;}
+        const hasComplement=following.some(token=>!terminalIncomplete.has(token) && !['and','but','or'].includes(token));
+        if(hasComplement || index===tokens.length-1) {predicateIndex=index;predicateType='finite-auxiliary';break;}
       }
-      if(index>0 && /(?:ed|eth|th)$/.test(word) && word.length>3) {
-        predicateIndex=index;predicateType='inflected-lexical-verb';break;
-      }
-      if(index>0 && /s$/.test(word) && !/(?:ss|us|is)$/.test(word) && word.length>3) {
-        predicateIndex=index;predicateType='third-person-lexical-verb';break;
-      }
-      if(index>0 && knownLexicalVerbs.has(word)) {
-        predicateIndex=index;predicateType='lexical-verb';break;
-      }
-      if(index>0 && /ing$/.test(word) && index>1 && auxiliaries.has(tokens[index-1])) {
-        predicateIndex=index-1;predicateType='auxiliary-progressive';break;
-      }
+      if(index>0 && /(?:ed|eth|th)$/.test(word) && word.length>3) {predicateIndex=index;predicateType='inflected-lexical-verb';break;}
+      if(index>0 && /s$/.test(word) && !/(?:ss|us|is)$/.test(word) && word.length>3) {predicateIndex=index;predicateType='third-person-lexical-verb';break;}
+      if(index>0 && knownLexicalVerbs.has(word)) {predicateIndex=index;predicateType='lexical-verb';break;}
+      if(index>0 && /ing$/.test(word) && index>1 && auxiliaries.has(tokens[index-1])) {predicateIndex=index-1;predicateType='auxiliary-progressive';break;}
     }
-    // Inverted/passive KJV constructions: "by grace are ye saved".
     if(predicateIndex<0) {
       const auxIndex=tokens.findIndex((word,index)=>index>0 && auxiliaries.has(word));
       if(auxIndex>=0 && tokens.slice(auxIndex+1).some(word=>/(?:ed|en|eth|th)$/.test(word))) {
         predicateIndex=auxIndex;predicateType='inverted-auxiliary';inverted=true;
       }
     }
-
-    // A relative clause can contain a verb without making its containing
-    // noun phrase an independent statement ("The man who walked away").
-    // Require a further predicate after that relative clause before treating
-    // the whole construction as an independent statement.
-    const relativeMarkerIndex=tokens.findIndex((word,index)=>index>0 && index<predicateIndex && ['who','which','that'].includes(word));
-    if(relativeMarkerIndex>=0) {
-      const hasFollowingPredicate=tokens.slice(predicateIndex+1).some((word,index)=>
-        auxiliaries.has(word) || /(?:ed|eth|th)$/.test(word) ||
-        (word.length>3 && /s$/.test(word) && !/(?:ss|us|is)$/.test(word)) ||
-        knownLexicalVerbs.has(word)
-      );
-      if(!hasFollowingPredicate) return {accepted:false,reason:'relative-clause-without-independent-main-predicate'};
-    }
-
-    const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
     const subjectStart=['and','but','for','yet'].includes(tokens[0])?1:0;
     if(predicateIndex>=0 && prepositions.has(tokens[subjectStart]) && tokens.slice(predicateIndex+1).some(word=>subjectPronouns.has(word))) inverted=true;
     const hasSubjectBefore=index=>{
       const prefix=tokens.slice(subjectStart,index);
       if(!prefix.length || prepositions.has(prefix[0])) return false;
-      return prefix.some(word=>subjectPronouns.has(word) || (!stop.has(word) && !prepositions.has(word) && !/^(?:ly)$/.test(word)));
+      return prefix.some(word=>subjectPronouns.has(word) || (!determiners.has(word) && !prepositions.has(word) && !['and','but','or'].includes(word)));
     };
-    const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>
-      subjectPronouns.has(word) || (!stop.has(word) && !prepositions.has(word))
-    );
-    const questionSubjectAfter=isQuestion && predicateIndex>=0 && hasSubjectAfter(predicateIndex);
-    const invertedSubject=inverted && hasSubjectAfter(predicateIndex);
-    const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || questionSubjectAfter || invertedSubject);
-    const imperative=predicateIndex<0 && knownImperativeVerbs.has(tokens[0]) && tokens.length>1;
-    if(predicateIndex<0 && !imperative) return {accepted:false,reason:'no-finite-predicate'};
-    if(predicateIndex>=0 && !hasSubject) return {accepted:false,reason:'no-subject-for-predicate'};
-    return {
-      accepted:true,
-      predicateType:imperative?'imperative':predicateType,
-      wordCount:tokens.length,
-      contentWordCount:contentWordCount(tokens)
-    };
+    const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>subjectPronouns.has(word) || (!determiners.has(word) && !prepositions.has(word)));
+    const isQuestion=String(statement||'').trim().endsWith('?');
+    const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (isQuestion && hasSubjectAfter(predicateIndex)) || (inverted && hasSubjectAfter(predicateIndex)));
+    const imperative=predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1;
+    if(predicateIndex>=0 && hasSubject) return {accepted:true,form:'clause',predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    if(imperative) return {accepted:true,form:'verb-phrase',predicateType:'imperative',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+
+    // Accept structurally plausible noun phrases and relative-clause phrases;
+    // their meaning and independence are deliberately not judged here.
+    const hasNounLikeHead=tokens.some((word,index)=>index>0 && !determiners.has(word) && !prepositions.has(word) && !auxiliaries.has(word) && !['and','or','but','who','which','that','whose','whom'].includes(word) && !/(?:ed|eth|th)$/.test(word));
+    const beginsLikeNounPhrase=determiners.has(tokens[0]) || subjectPronouns.has(tokens[0]) || /^[A-Z]/.test(String(statement||'').trim());
+    if(beginsLikeNounPhrase && hasNounLikeHead) return {accepted:true,form:'noun-phrase',predicateType:'not-required-for-phrase',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    if(predicateIndex>=0 && !hasSubject) return {accepted:false,reason:'invalid-clause-subject-order'};
+    return {accepted:false,reason:'unrecognized-grammatical-construction'};
   }
   // Discover the complete sentence independently. KJV data is used only as a
   // post-discovery relevance check; short complete statements are not rejected
@@ -206,14 +164,14 @@ function installGenericClauseExtractionResearch() {
       for(const discovered of discoverClauseUnits(sentence)) {
         const clause=discovered.text, quality=assessStatement(clause);
         const relevance=quality.accepted ? validateKjvRelevance(clause) : null;
-        evaluations.push({text:clause,kind:discovered.kind,meaningfulness:quality,searchability:relevance ? {searchable:true,matchedText:relevance.text,matchingVerseCount:relevance.verses.length} : {searchable:false,reason:quality.accepted?'no-sufficient-KJV-match':'not-a-complete-statement'}});
+        evaluations.push({text:clause,kind:discovered.kind,grammaticality:quality,searchability:relevance ? {searchable:true,matchedText:relevance.text,matchingVerseCount:relevance.verses.length} : {searchable:false,reason:quality.accepted?'no-sufficient-KJV-match':'not-a-recognized-grammatical-form'}});
         if(!quality.accepted || !relevance) continue;
         const criteriaQuery='"'+relevance.text+'"';
         candidates.push({
           phrase:clause,sourceUnit:sentence,sourceUnitIndex:index,clauseKind:discovered.kind,
           wordCount:quality.wordCount,contentWordCount:quality.contentWordCount,
           criteriaQuery,matchingVerses:relevance.verses,
-          qualityReasons:['grammatical statement assessment passed ('+quality.predicateType+')','meaningfulness assessed independently of word count','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+quality.wordCount+' statement words','all matching KJV verses retained ('+relevance.verses.length+')'],
+          qualityReasons:['grammatical-form assessment passed ('+quality.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+quality.wordCount+' statement words','all matching KJV verses retained ('+relevance.verses.length+')'],
           reviewStatus:'PENDING'
         });
       }
