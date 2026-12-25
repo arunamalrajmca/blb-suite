@@ -687,3 +687,35 @@ test('held-out selections measure useful-clause discovery and empty-result preci
   const failedRows = rows.filter(row => !row.matched);
   expect(failedRows, 'Held-out mismatches: ' + JSON.stringify(failedRows)).toEqual([]);
 });
+
+
+test('generic clause discovery bounds coordinated clauses at independent continuation boundaries', async ({ extensionWorker }) => {
+  const evaluate = makeGenericClauseResearchEvaluator();
+  const grace = await extensionWorker.evaluate(evaluate,
+    'The lesson contrasted human effort with grace, for by grace are ye saved through faith, and that not of yourselves.');
+  const psalm = await extensionWorker.evaluate(evaluate,
+    'The account describes the difficulty of the journey, but the LORD is my shepherd; I shall not want.');
+  expect(grace.candidates.some(item =>
+    item.criteriaQuery === '"by grace are ye saved through faith"'
+  )).toBe(true);
+  expect(grace.candidates.some(item =>
+    item.criteriaQuery === '"for by grace are ye saved through faith and that not of yourselves"'
+  )).toBe(false);
+  expect(psalm.candidates.some(item =>
+    item.criteriaQuery === '"the lord is my shepherd"'
+  )).toBe(true);
+  expect(psalm.candidates.some(item =>
+    item.criteriaQuery === '"the lord is my shepherd i shall not want"'
+  )).toBe(false);
+});
+
+test('generic clause review queue deduplicates identical Criteria queries while retaining provenance', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The speaker closed the discussion by reminding the group that be ye doers of the word, and not hearers only.');
+  const matching = result.reviewQueue.filter(item =>
+    item.criteriaQuery === '"be ye doers of the word and not hearers only"'
+  );
+  expect(matching).toHaveLength(1);
+  expect(matching[0].sourceCandidates.length).toBeGreaterThan(1);
+  expect(result.diagnostics.rawCandidateCount).toBeGreaterThan(result.diagnostics.candidateCount);
+});
