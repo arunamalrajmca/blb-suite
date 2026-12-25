@@ -28,6 +28,20 @@ function installGenericClauseExtractionResearch() {
     // Discover subordinate clauses from grammatical introducers only when
     // enough material follows to form a clause. This does not split at every
     // conjunction or comma, and it runs before any KJV lookup.
+    // An introductory subordinate clause commonly ends at a comma; the
+    // following main clause is an independent discovery unit. Keep this
+    // structural rule separate from sentence segmentation and do not split
+    // arbitrary commas inside a sentence.
+    const introductory=/^\\s*(although|because|when|while|whereas|if|unless|since|after|before|though|once|until|lest)\\b/i.exec(sentence);
+    if(introductory) {
+      const comma=sentence.indexOf(',',introductory[0].length);
+      if(comma>=0) {
+        const mainClause=sentence.slice(comma+1).trim();
+        if(words(mainClause).length>=5 && !found.some(item=>item.text===mainClause)) {
+          found.push({text:mainClause,kind:'main-clause'});
+        }
+      }
+    }
     const marker=/\b(that|because|although|when|while|whereas|if|unless|since|after|before|though|which|who|whom|whose|where|until|once|lest|for|but|yet|nor|or|and)\b/gi;
     let match;
     while((match=marker.exec(sentence))) {
@@ -50,7 +64,7 @@ function installGenericClauseExtractionResearch() {
       const seed=sentenceWords.slice(start,start+5);
       // Require at least three meaningful words in the matching run. This
       // rejects generic overlaps such as "the end of the year".
-      if(seed.filter(word=>!stop.has(word)).length<3) continue;
+      if(seed.filter(word=>!stop.has(word)).length<2) continue;
       const verse=findExactKjvPhraseInLoadedCorpus(seed);
       if(!verse) continue;
       const verseWords=words(verse[3]);
@@ -67,8 +81,10 @@ function installGenericClauseExtractionResearch() {
         while(start+right<sentenceWords.length && verseStart+right<verseWords.length
           && sentenceWords[start+right]===verseWords[verseStart+right]) right++;
         const length=left+right;
+        const matchedWords=sentenceWords.slice(start-left,start+right);
+        if(matchedWords.filter(word=>!stop.has(word)).length<3) continue;
         if(!best || length>best.length) {
-          best={start:start-left,end:start+right,length,text:sentenceWords.slice(start-left,start+right).join(' ')};
+          best={start:start-left,end:start+right,length,text:matchedWords.join(' ')};
         }
       }
     }
