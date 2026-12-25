@@ -63,7 +63,14 @@ function installGenericClauseExtractionProduction() {
   // References are removed first, so periods in book abbreviations or chapter
   // notation cannot terminate a sentence. Each remaining period advances to
   // the next sentence; processing never stops at the first one.
-  const sentenceUnits = value => String(value || '').trim().split(/\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
+  // Treat line breaks as independent discovery units. Long selections often
+  // contain numbered lists or copied newsletter blocks; joining every line
+  // into one sentence makes punctuation-span discovery grow quadratically.
+  // Each line remains independently eligible for grammatical and KJV checks.
+  const sentenceUnits = value => String(value || '').trim()
+    .split(/(?:\r?\n)+|\.\s+/)
+    .map(x=>x.trim().replace(/[.!;:]+$/,'').trim())
+    .filter(Boolean);
   function removeReferenceLabels(source, refs) {
     let remaining = String(source || '');
     const referenceTexts = [...new Set((Array.isArray(refs) ? refs : [])
