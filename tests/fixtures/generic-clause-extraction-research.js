@@ -128,6 +128,8 @@ function installGenericClauseExtractionResearch() {
       if(clauseBoundary>=0 && !markerContinuation) text=text.slice(0,clauseBoundary).trim();
       const independentContinuation=/,\s*(?:and|but|yet|or|nor)\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\b)/i.exec(text);
       if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
+      const trailingSubordinateContinuation=/,\s*(?=(?:because|although|when|while|whereas|if|unless|since|after|before|though|until|once|lest)\b)/i.exec(text);
+      if(trailingSubordinateContinuation) text=text.slice(0,trailingSubordinateContinuation.index).trim();
       if(words(text).length && !found.some(item=>item.text===text)) {
         found.push({text,kind:coordinated?'coordinated-clause':'subordinate-clause'});
       }
@@ -139,6 +141,8 @@ function installGenericClauseExtractionResearch() {
           const sharedPredicate=/^(?:and|but|yet|nor|or)\b/i.test(continuation);
           if(!sharedPredicate) contentClause=contentClause.slice(0,contentBoundary).trim();
         }
+        const trailingSubordinateContinuation=/,\s*(?=(?:because|although|when|while|whereas|if|unless|since|after|before|though|until|once|lest)\b)/i.exec(contentClause);
+        if(trailingSubordinateContinuation) contentClause=contentClause.slice(0,trailingSubordinateContinuation.index).trim();
         if(words(contentClause).length && !found.some(item=>item.text===contentClause)) {
           found.push({text:contentClause,kind:'content-clause'});
         }
