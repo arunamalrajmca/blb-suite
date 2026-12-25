@@ -1194,3 +1194,18 @@ test('production clause discovery rejects grammatical but non-Scripture construc
   expect(result.candidates).toEqual([]);
   expect(result.reviewQueue).toBeUndefined();
 });
+
+
+test('production clause discovery preserves an independent Scripture clause beside an explicit reference', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(
+      'The lesson cites John 3:16 and explains that the just shall live by faith, because this is central to the argument.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.refs).toHaveLength(1);
+  expect(result.kjvPassageQuery).toContain('"the just shall live by faith"');
+});
