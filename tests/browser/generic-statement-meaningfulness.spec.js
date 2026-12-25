@@ -127,6 +127,15 @@ test('a relative-clause phrase is accepted without requiring an independent main
   expect(completeAssessment.accepted).toBe(true);
 });
 
+test('malformed lexical-predicate and auxiliary order is rejected', async ({ extensionWorker }) => {
+  for (const input of ['God love is.', 'Love God is.']) {
+    const result = await extensionWorker.evaluate(makeEvaluator(), input);
+    const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
+    expect(assessment.accepted, input).toBe(false);
+    expect(assessment.reason).toBe('malformed-predicate-order');
+  }
+});
+
 test('grammatical but semantically unusual clauses are not rejected for lacking sensible meaning', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeEvaluator(), 'The blue house sings loudly.');
   const assessment = result.unitEvaluations[0].evaluations[0].grammaticality;
