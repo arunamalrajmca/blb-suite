@@ -1309,16 +1309,19 @@ test('production clause discovery segments long numbered selections at line boun
       '1. The first newsletter item contains ordinary explanatory material and several references.',
       '2. The teacher explained that the just shall live by faith, because Paul taught this truth.',
       '3. The final item contains additional commentary and a long quotation.'
-    ].join('\\n');
+    ].join('\n');
+    const linePreserved = BLBSelectionTextHelpers.normalizeSelectedScriptureTextPreservingLineBreaks(selection);
     const decision = await classifySelectionForBlb(selection);
     return {
       type:decision.type,
       query:decision.kjvPassageQuery || '',
-      candidateCount:discoverGenericClauseProductionCandidates(selection).candidates.length
+      lineBreakPreserved:linePreserved.includes('\n'),
+      candidateCount:discoverGenericClauseProductionCandidates(linePreserved).candidates.length
     };
   });
 
   expect(result.type).toBe('KJV_PASSAGE');
   expect(result.query).toContain('"the just shall live by faith"');
+  expect(result.lineBreakPreserved).toBe(true);
   expect(result.candidateCount).toBeGreaterThan(0);
 });
