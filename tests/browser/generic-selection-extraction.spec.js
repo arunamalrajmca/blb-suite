@@ -1185,11 +1185,12 @@ test('production clause discovery does not reintroduce wording already represent
 
 
 test('production clause discovery rejects grammatical but non-Scripture constructions', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(() =>
-    discoverGenericClauseCandidates(
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return discoverGenericClauseCandidates(
       'The blue house sings loudly, although the red car is bright.'
-    )
-  );
+    );
+  });
 
   expect(result.candidates).toEqual([]);
   expect(result.reviewQueue).toBeUndefined();
