@@ -49,7 +49,7 @@ test('grammatical fragments and dependent clauses are accepted without semantic-
   const cases = [
     ['God is.', 'clause'],
     ['The faithful servant of God.', 'noun-phrase'],
-    ['The man who walked away.', 'noun-phrase'],
+    ['The man who walked away.', 'relative-clause-phrase'],
     ['Because God is love.', 'clause'],
     ['Although the Lord is faithful.', 'clause'],
     ['That God is love.', 'clause'],
@@ -157,7 +157,7 @@ test('a relative-clause phrase is accepted without requiring an independent main
   const completeAssessment = complete.unitEvaluations[0].evaluations[0].grammaticality;
 
   expect(fragmentAssessment.accepted).toBe(true);
-  expect(fragmentAssessment.form).toBe('clause');
+  expect(fragmentAssessment.form).toBe('relative-clause-phrase');
   expect(fragment.candidates).toEqual([]);
   expect(completeAssessment.accepted).toBe(true);
 });
