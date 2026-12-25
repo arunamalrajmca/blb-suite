@@ -21,7 +21,7 @@ function installGenericClauseExtractionResearch() {
     const source=String(statement||'').trim().replace(/[.!?]+$/,'').trim();
     const tokens=words(source);
     if(!tokens.length) return {accepted:false,reason:'empty-statement'};
-    const terminalStopWords=new Set(['a','an','and','as','at','because','before','by','for','from','if','in','into','of','on','or','that','the','to','when','where','while','with']);
+    const terminalStopWords=new Set(['a','an','am','and','are','as','at','be','been','being','because','before','but','by','can','could','did','do','does','for','from','had','has','have','if','in','into','is','may','might','must','of','on','or','shall','should','that','the','to','was','were','when','where','while','will','with','would']);
     if(terminalStopWords.has(tokens[tokens.length-1])) {
       return {accepted:false,reason:'incomplete-ending'};
     }
