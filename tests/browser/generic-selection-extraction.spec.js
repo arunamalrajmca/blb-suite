@@ -490,7 +490,7 @@ test('a clause shared by multiple KJV verses retains every matching verse', asyn
   );
   expect(candidate).toBeTruthy();
   expect(candidate.matchingVerses.map(item => item.id)).toEqual(
-    expect.arrayContaining(['romans:1:17','galatians:3:11','hebrews:10:38'])
+    expect.arrayContaining(['45:1:17','48:3:11','58:10:38'])
   );
   expect(candidate.matchingVerses).toHaveLength(3);
   expect(candidate.criteriaQuery).toBe('"the just shall live by faith"');
