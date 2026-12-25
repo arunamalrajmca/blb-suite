@@ -7052,6 +7052,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
           residualCriteriaPending:true
         });
       } catch (_) {}
+      // Let newly created handoff pages send their queue-admission messages
+      // before optional residual analysis consumes CPU on this service-worker
+      // thread. A task-queue yield lets pending runtime message events run.
+      await new Promise(resolve => setTimeout(resolve, 0));
     }
     await ensureKjvVerseCorpusLoaded();
 
