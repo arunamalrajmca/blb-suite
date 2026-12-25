@@ -532,7 +532,7 @@ test('explicit Scripture references are extracted separately before period-based
     { book: 'john', chapter: 3, from: 16, to: 16 },
     { book: 'romans', chapter: 1, from: 17, to: 17 }
   ]);
-  expect(result.units.some(sentence => /John\\s+3:16|Romans\\s+1:17/i.test(sentence))).toBe(false);
+  expect(result.units.some(sentence => /John\s+3:16|Romans\s+1:17/i.test(sentence))).toBe(false);
   expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
 });
 
