@@ -1127,7 +1127,8 @@ test('production routing discovers an embedded KJV clause and retains every matc
         valid: decision.valid,
         type: decision.type,
         query: decision.kjvPassageQuery || ''
-      }
+      },
+      reviewQueuePresent: Object.hasOwn(discovery, 'reviewQueue')
     };
   });
 
@@ -1138,6 +1139,7 @@ test('production routing discovers an embedded KJV clause and retains every matc
     '48:3:11',
     '58:10:38'
   ]);
+  expect(result.reviewQueuePresent).toBe(false);
   expect(result.decision.valid).toBe(true);
   expect(result.decision.type).toBe('KJV_PASSAGE');
   expect(result.decision.query).toContain('"the just shall live by faith"');
@@ -1179,4 +1181,16 @@ test('production clause discovery does not reintroduce wording already represent
   expect(result.type).toBe('REFERENCE');
   expect(result.refs).toHaveLength(1);
   expect(result.kjvPassageQuery || '').not.toContain('for god so loved the world');
+});
+
+
+test('production clause discovery rejects grammatical but non-Scripture constructions', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() =>
+    discoverGenericClauseCandidates(
+      'The blue house sings loudly, although the red car is bright.'
+    )
+  );
+
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toBeUndefined();
 });
