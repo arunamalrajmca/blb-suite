@@ -120,8 +120,8 @@ function installGenericClauseExtractionResearch() {
       // does not introduce a second clause within that sentence.
       if(coordinated && match.index===0) continue;
       let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
-      const semicolon=text.indexOf(';');
-      if(semicolon>=0) text=text.slice(0,semicolon).trim();
+      const clauseBoundary=text.search(/[,;:—–]/);
+      if(clauseBoundary>=0) text=text.slice(0,clauseBoundary).trim();
       const independentContinuation=/,\s*(?:and|but|yet|or|nor)\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\b)/i.exec(text);
       if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
       if(words(text).length && !found.some(item=>item.text===text)) {
