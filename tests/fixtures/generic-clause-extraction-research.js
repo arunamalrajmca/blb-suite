@@ -122,6 +122,18 @@ function installGenericClauseExtractionResearch() {
       let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
       const clauseBoundary=text.search(/[,;:—–]/);
       if(clauseBoundary>=0) text=text.slice(0,clauseBoundary).trim();
+      if(connector==='that') {
+        let contentClause=sentence.slice(match.index+match[0].length).trim();
+        const contentBoundary=contentClause.search(/[,;:—–]/);
+        if(contentBoundary>=0) {
+          const continuation=contentClause.slice(contentBoundary+1).trim();
+          const sharedPredicate=/^(?:and|but|yet|nor|or)\\b/i.test(continuation);
+          if(!sharedPredicate) contentClause=contentClause.slice(0,contentBoundary).trim();
+        }
+        if(words(contentClause).length && !found.some(item=>item.text===contentClause)) {
+          found.push({text:contentClause,kind:'content-clause'});
+        }
+      }
       const independentContinuation=/,\s*(?:and|but|yet|or|nor)\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\b)/i.exec(text);
       if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
       if(words(text).length && !found.some(item=>item.text===text)) {
@@ -227,15 +239,15 @@ function installGenericClauseExtractionResearch() {
       }
       unitEvaluations.push({sentence,evaluations});
     }
-    const clauseCandidates=candidates.filter(item=>item.clauseKind!=='sentence');
     const filteredCandidates=candidates.filter(candidate=>{
-      if(candidate.clauseKind!=='sentence') return true;
-      const sentenceTokens=words(candidate.criteriaQuery.replace(/^"|"$/g,''));
-      return !clauseCandidates.some(clause=>{
-        if(clause.sourceUnitIndex!==candidate.sourceUnitIndex) return false;
-        const clauseTokens=words(clause.criteriaQuery.replace(/^"|"$/g,''));
-        if(clauseTokens.length>sentenceTokens.length) return false;
-        return sentenceTokens.some((_,start)=>clauseTokens.every((token,offset)=>sentenceTokens[start+offset]===token));
+      const candidateTokens=words(candidate.criteriaQuery.replace(/^"|"$/g,''));
+      return !candidates.some(other=>{
+        if(other===candidate || other.sourceUnitIndex!==candidate.sourceUnitIndex) return false;
+        const otherTokens=words(other.criteriaQuery.replace(/^"|"$/g,''));
+        if(otherTokens.length<=candidateTokens.length) return false;
+        const isContained=otherTokens.some((_,start)=>candidateTokens.every((token,offset)=>otherTokens[start+offset]===token));
+        if(!isContained) return false;
+        return candidate.matchingVerses.some(verse=>other.matchingVerses.some(otherVerse=>otherVerse.id===verse.id));
       });
     });
     const uniqueCandidates=[], candidateByQuery=new Map();
