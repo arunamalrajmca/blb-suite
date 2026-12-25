@@ -87,6 +87,7 @@ const focusedGenericClauseExtractionAllowedPaths = new Set([
   "extension/background.js",
   "extension/selection-text-helpers.js",
   "tests/browser/generic-selection-extraction.spec.js",
+  "tests/fixtures/generic-clause-extraction-research.js",
   "scripts/select-browser-specs.mjs",
   "scripts/ci-routing-registry.mjs",
   "scripts/test-ci-routing-selector.js",
@@ -125,7 +126,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
   !ignoredNonRuntime(path) && (
     (path.startsWith("scripts/") && !/^scripts\/(?:classify-ci-changes|select-browser-specs|select-reference-matrix|ci-routing-registry|ci-change-policy)\.mjs$/.test(path) && path !== "scripts/test-ci-routing-selector.js" && path !== "scripts/test-popup-cross-browser-rendering.js" && path !== "scripts/reference-e2e-matrix.json")
     || path.startsWith("regression-suite/")
-    || (path.startsWith("tests/") && !/^tests\/selector\//.test(path) && !/^tests\/browser\/[^/]+\.spec\.js$/.test(path) && path !== "tests/pages/research-derived-smoke.html")
+    || (path.startsWith("tests/") && !/^tests\/selector\//.test(path) && !/^tests\/browser\/[^/]+\.spec\.js$/.test(path) && path !== "tests/pages/research-derived-smoke.html" && path !== "tests/fixtures/generic-clause-extraction-research.js")
     || ((path === "package.json" || path === "extension/manifest.json") && !sameExceptVersion(path))
     || path === "package-lock.json"
     || path === "playwright.config.js"
