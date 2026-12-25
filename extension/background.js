@@ -7123,12 +7123,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    // Preserve source line boundaries for generic discovery. The normal parser
-    // copy intentionally collapses whitespace, but numbered lists must remain
-    // separate discovery units after references and cited wording are removed.
-    const genericClauseSource = normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
+    // Remove cited references and verse wording once from a line-preserving
+    // source. The ordinary residual scanner gets its collapsed parsing copy;
+    // generic clause discovery gets the same cleaned text with list boundaries
+    // intact, avoiding a second expensive cited-verse removal pass.
+    let genericClauseSource = normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
+    genericClauseSource = removeKjvVerseTextFromSelection(genericClauseSource, combinedRefs);
+    genericClauseSource = normalizeMixedReferenceResidualText(genericClauseSource);
+    let residualText = normalizeSelectedScriptureText(genericClauseSource);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
