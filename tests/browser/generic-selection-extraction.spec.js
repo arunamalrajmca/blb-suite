@@ -501,74 +501,91 @@ test('generic clause research returns an empty review queue for unrelated prose'
 });
 
 
-// Pilot evaluation using text selections transcribed from public webpages.
-// These are source-context samples, not a curated phrase inventory. The
-// non-religious Babbage excerpt is a negative control for incidental matches.
-test('generic clause research reports candidates from varied public webpage selections', async ({ extensionWorker }) => {
-  const samples = [
-    {
-      source: 'Spurgeon Library — All of Grace',
-      url: 'https://www.spurgeon.org/sermons/all-of-grace',
-      kind: 'sermon-prose-with-scripture',
-      text: '“For by grace are ye saved through faith; and that not of yourselves: it is the gift of God.” Of the things which I have spoken unto you these many years, this is the sum. Within the circle of these words my theology is contained, so far as it refers to the salvation of men. I rejoice also to remember that those of my family who were ministers of Christ before me preached this doctrine, and none other. My father, who is still able to bear his personal testimony for his Lord, knows no other doctrine, neither did his father before him. I am led to remember this by the fact that a somewhat singular circumstance, recorded in my memory, connects this text with myself and my grandfather. It is now long years ago. I was announced to preach in a certain country town in the Eastern Counties.'
-    },
-    {
-      source: 'The Sermon Archive — How Can I Obtain Faith?',
-      url: 'https://thesermonarchive.org/sermons/spurgeon/how-can-i-obtain-faith/',
-      kind: 'long-sermon-paragraphs-with-citation',
-      text: 'IT IS DIFFICULT to make men understand that the salvation of the gospel is not by works but entirely by grace, that it is not presented to men as the reward of their own endeavors, but is given to them freely upon their accepting it by an act of simple faith or trust in Jesus Christ. However plainly we may preach this truth, there will always be some who will misunderstand us, and as many more who will raise objections against it, as if it were their part to give an opinion, and not to do as they are bidden by the Lord. But when men are brought under the teaching of the word, to see that the pardon of their sins, and the acceptance of their souls does not lie with any merit of their own, or any doings of their own, another difficulty generally presents itself: they say, “What is this faith of which you speak?” and when we assure them that it is a simple trust or confidence in the finished work of Christ, then straightway they say, “How can we get this faith? How can we obtain this confidence?” To us, who have faith, this question is very easy to answer, for when we heard the gladsome news of a finished salvation for lost sinners, complete forgiveness for the guilty, and acceptance for the ungodly, simply upon believing in Jesus we came to Jesus, and we trusted in him, and we continue still to trust, and we have joy and peace through believing.'
-    },
-    {
-      source: 'The Sermon Archive — How Can I Obtain Faith?',
-      url: 'https://thesermonarchive.org/sermons/spurgeon/how-can-i-obtain-faith/',
-      kind: 'multiple-scripture-allusions-and-prose',
-      text: 'The text is forgotten which saith that the heirs of salvation are born, “not of blood, nor of the will of the flesh, but of God.” The typical covenant secured outward privileges to the children born after the flesh, but under the covenant of grace the blessing is secured to the spiritual and not to the natural seed. “He who was of the bondwoman was born after the flesh; but he of the freewoman was by promise.” That which is born of the flesh is flesh, and nothing more: the new-born nature is not transmissible from father to son like a natural temperament or a cast of countenance. I know the answer will be that “the promise is to us and to our children,” but it will be well for the objector to reply to himself by completing the quotation—even to as many as the Lord your God shall call.'
-    },
-    {
-      source: 'Project Gutenberg — Reflections on the Decline of Science in England',
-      url: 'https://www.gutenberg.org/ebooks/1216',
-      kind: 'non-religious-negative-control',
-      text: 'It cannot have escaped the attention of those, whose acquirements enable them to judge, and who have had opportunities of examining the state of science in other countries, that in England, particularly with respect to the more difficult and abstract sciences, we are much below other nations, not merely of equal rank, but below several even of inferior power. That a country, eminently distinguished for its mechanical and manufacturing ingenuity, should be indifferent to the progress of inquiries which form the highest departments of that knowledge on whose more elementary truths its wealth and rank depend, is a fact which is well deserving the attention of those who shall inquire into the causes that influence the progress of nations. The causes which have produced, and some of the effects which have resulted from, the present state of science in England, are so mixed, that it is difficult to distinguish accurately between them. I shall, therefore, in this volume, not attempt any minute discrimination, but rather present the result of my reflections on the concomitant circumstances which have attended the decay.'
-    }
-  ];
+// Source-based pilot for Joel Hayes's 250-point article.
+// The article's original Substack URL is retained as provenance. Its complete
+// numbered text is read at test time from the author's accessible Substack
+// republication; no article text or fixed phrase inventory is committed.
+test('generic clause research compares the complete 250-point article with point-level contexts', async ({
+  page, extensionWorker
+}) => {
+  const originalSubstackUrl =
+    'https://joelhayes.substack.com/p/250-things-the-holy-spirit-does-for';
+  const accessibleRepublicationUrl =
+    'https://www.supplyofgrace.com/p/250-things-the-holy-spirit-does-for-us';
 
-  const reports = await extensionWorker.evaluate(async samples => {
+  await page.goto(accessibleRepublicationUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const points = await page.evaluate(() => {
+    const lines = document.body.innerText.split(/\\r?\\n/);
+    const parsed = [];
+    for (const line of lines) {
+      const match = line.match(/^\\s*(\\d{1,3})\\.\\s+(.*)$/);
+      if (match) {
+        parsed.push({ number: Number(match[1]), text: match[2].trim() });
+      } else if (parsed.length && line.trim()) {
+        parsed[parsed.length - 1].text += ' ' + line.trim();
+      }
+    }
+    return parsed.filter(point => point.number >= 1 && point.number <= 250);
+  });
+
+  expect(points).toHaveLength(250);
+  expect(points.map(point => point.number)).toEqual(
+    Array.from({ length: 250 }, (_, index) => index + 1)
+  );
+  expect(points[249].text.length).toBeGreaterThan(200);
+
+  const report = await extensionWorker.evaluate(async ({ points, originalSubstackUrl, accessibleRepublicationUrl }) => {
     await ensureKjvVerseCorpusLoaded();
     await ensureKjvPhraseIndexLoaded();
-    const output = [];
-    for (const sample of samples) {
-      const result = compareGenericClauseExtraction(sample.text);
-      output.push({
-        source: sample.source,
-        url: sample.url,
-        kind: sample.kind,
-        sourceLength: sample.text.length,
+
+    const fullSelection = points
+      .map(point => point.number + '. ' + point.text)
+      .join('\\n\\n');
+    const wholeArticle = compareGenericClauseExtraction(fullSelection);
+
+    const pointResults = [];
+    for (const point of points) {
+      const result = compareGenericClauseExtraction(point.number + '. ' + point.text);
+      pointResults.push({
+        pointNumber: point.number,
+        sourceCharacters: point.text.length,
         unitCount: result.units.length,
-        strategyA: result.strategyA,
-        strategyBCount: result.strategyB.candidateCount,
-        candidates: result.candidates.map(item => ({
-          phrase: item.phrase,
-          provenance: item.provenance,
-          contexts: item.contexts.map(context => ({
-            unitIndex: context.unitIndex,
-            text: context.text.slice(0, 180)
-          })),
-          sourceExcerpt: item.sourceExcerpt,
-          reviewStatus: item.reviewStatus
-        }))
+        candidateCount: result.candidates.length,
+        provenance: [...new Set(result.candidates.flatMap(item => item.provenance))],
+        pendingCount: result.reviewQueue.filter(item => item.status === 'PENDING').length
       });
     }
-    return output;
-  }, samples);
 
-  // Diagnostic output is intentionally data-driven. It exposes both useful
-  // candidates and false positives for human review without blessing phrases.
-  console.log('[GENERIC-PUBLIC-WEB-PILOT]', JSON.stringify(reports));
-  expect(reports).toHaveLength(samples.length);
-  for (const report of reports) {
-    expect(report.sourceLength).toBeGreaterThan(100);
-    expect(report.unitCount).toBeGreaterThan(0);
-    expect(report.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
-    expect(report.candidates.every(item => item.provenance.length > 0)).toBe(true);
-  }
+    return {
+      source: {
+        originalSubstackUrl,
+        accessibleRepublicationUrl,
+        pointCount: points.length,
+        totalCharacters: fullSelection.length
+      },
+      wholeSelection: {
+        unitCount: wholeArticle.units.length,
+        legacyTermCount: wholeArticle.strategyA.legacyTerms.length,
+        enhancedTermCount: wholeArticle.strategyA.enhancedTerms.length,
+        candidateCount: wholeArticle.candidates.length,
+        pendingCount: wholeArticle.reviewQueue.filter(item => item.status === 'PENDING').length
+      },
+      pointLevel: {
+        pointCount: pointResults.length,
+        pointsWithCandidates: pointResults.filter(item => item.candidateCount > 0).length,
+        totalCandidates: pointResults.reduce((sum, item) => sum + item.candidateCount, 0),
+        totalPending: pointResults.reduce((sum, item) => sum + item.pendingCount, 0),
+        results: pointResults
+      }
+    };
+  }, { points, originalSubstackUrl, accessibleRepublicationUrl });
+
+  // Log only counts, point numbers, and provenance. Do not copy the article's
+  // copyrighted prose or candidate excerpts into CI logs or repository files.
+  console.log('[JOEL-HAYES-250-POINT-PILOT]', JSON.stringify(report));
+  expect(report.source.pointCount).toBe(250);
+  expect(report.pointLevel.pointCount).toBe(250);
+  expect(report.pointLevel.totalPending).toBe(report.pointLevel.totalCandidates);
+  expect(report.wholeSelection.pendingCount).toBe(report.wholeSelection.candidateCount);
+  expect(report.pointLevel.results.every(item => item.pointNumber >= 1 && item.pointNumber <= 250)).toBe(true);
 });
