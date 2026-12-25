@@ -19,6 +19,15 @@ const makeGenericClauseResearchEvaluator = () => new Function('selectionText', `
 // These fixtures intentionally use ordinary article-style prose and no
 // Holy-Spirit source-point IDs or curated inventory phrases. They exercise
 // the shared corpus-driven classifier as a general selected-text service.
+const makeGenericClauseResearchBatchEvaluator = () => new Function('selections', `
+  const installGenericClauseExtractionResearch = ${installGenericClauseExtractionResearch.toString()};
+  installGenericClauseExtractionResearch();
+  return (async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return selections.map(selection => discoverGenericClauseCandidates(selection));
+  })();
+`);
 
 test('generic classifier resolves an exact KJV clause from ordinary article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
@@ -1026,4 +1035,74 @@ test('independent varied selections produce an unlabelled human-review artifact'
   }, null, 2) + '\n');
   console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW', JSON.stringify(rows));
   console.log('GENERIC_CLAUSE_INDEPENDENT_REVIEW_ARTIFACT', artifactPath);
+});
+
+
+// A second, independently authored challenge set broadens the negative
+// controls. Each item is a grammatical ordinary-language selection, not a
+// candidate phrase inventory. The test checks that grammaticality diagnostics
+// can remain positive while the Scripture candidate and review queues stay
+// empty.
+test('broader independent grammatical non-Scripture selections never enter the candidate queue', async ({ extensionWorker }) => {
+  const selections = [
+    'The blue house sings loudly.',
+    'The committee reviewed the proposal and approved the revised schedule.',
+    'The train crossed the river before sunrise.',
+    'Several engineers inspected the bridge and recorded the measurements.',
+    'The student placed the book beside the window.',
+    'The manager explained why the schedule had changed.',
+    'The road crosses the valley and reaches the coast.',
+    'Because the meeting ended early, the visitors returned home.',
+    'The artist painted a quiet landscape.',
+    'The company will publish its annual report tomorrow.',
+    'The small machine stopped working after the power failed.',
+    'The audience listened carefully to the speaker.',
+    'The researcher compared the samples and revised the table.',
+    'At the end of the year, the committee met to review its accounts.',
+    'The local newspaper described how the new library serves its readers.',
+    'A narrow path crossed the garden and ended beside a stone building.',
+    'The teacher asked whether the students had completed the assignment.',
+    'Although the weather improved, the event remained indoors.',
+    'The archive contains letters written by several different authors.',
+    'The technician replaced the damaged cable and tested the equipment.',
+    'The final chapter explains how the railway changed the region.',
+    'The department prepared a report about the cost of the project.',
+    'The blue folder is on the desk, and the green folder is in the cabinet.',
+    'The visitors spoke with the guide before they entered the museum.'
+  ];
+  const results = await extensionWorker.evaluate(makeGenericClauseResearchBatchEvaluator(), selections);
+  expect(results).toHaveLength(selections.length);
+  for (let index = 0; index < selections.length; index++) {
+    const result = results[index];
+    expect(result.candidates, selections[index]).toEqual([]);
+    expect(result.reviewQueue, selections[index]).toEqual([]);
+    expect(result.unitEvaluations.some(unit =>
+      unit.evaluations.some(item => item.grammaticality.accepted)
+    ), `Expected grammatical diagnostics for: ${selections[index]}`).toBe(true);
+  }
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-nonscripture-challenge.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'independent grammatical non-Scripture challenge set',
+    source: 'independently authored ordinary prose; no expected candidate phrases supplied to discovery',
+    selectionCount: selections.length,
+    results: results.map((result, index) => ({
+      selection: selections[index],
+      grammaticalUnits: result.unitEvaluations.flatMap(unit =>
+        unit.evaluations.filter(item => item.grammaticality.accepted).map(item => ({
+          text: item.text,
+          form: item.grammaticality.form,
+          searchable: item.searchability.searchable
+        }))
+      ),
+      candidates: result.candidates,
+      reviewQueue: result.reviewQueue
+    }))
+  }, null, 2) + '\\n');
+  console.log('GENERIC_CLAUSE_NONSCRIPTURE_CHALLENGE', JSON.stringify(results.map((result, index) => ({
+    selection: selections[index],
+    grammaticalUnits: result.unitEvaluations.flatMap(unit => unit.evaluations.filter(item => item.grammaticality.accepted).length),
+    candidates: result.candidates.length
+  }))));
 });
