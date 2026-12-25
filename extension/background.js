@@ -6485,7 +6485,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
     if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
     discovery = discoverGenericClauseCandidates(genericClauseSource);
   } catch (error) {
-    // A research-derived extractor must never break established selection
+    // The optional clause extractor must never break established selection
     // routing. Fall back to the existing Criteria extractor if it fails.
     console.error('KJV Scripture Tools generic clause extraction failed:', error);
     return existingQuery;
@@ -6525,7 +6525,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
     if (isExcludedCitedWording(candidate.criteriaQuery)) continue;
     // Each candidate has already passed grammatical-form assessment and the
     // hard KJV relevance gate. Its quoted Criteria phrase searches every verse
-    // containing that exact phrase; the research result retains all verse IDs.
+    // containing that exact phrase; the validation result retains all matching verse IDs.
     collectQuotedTerms(candidate.criteriaQuery);
   }
   return quotedTerms.length ? quotedTerms.join(' OR ') : existingQuery;
