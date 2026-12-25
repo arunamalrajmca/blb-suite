@@ -1175,7 +1175,7 @@ test('production clause discovery does not reintroduce wording already represent
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     ensureGenericClauseExtractionInstalled();
-    const selection = 'The article cites John 3:16 — For God so loved the world.';
+    const selection = 'The article cites John 3:16 — For God so loved the world, that he gave his only begotten Son.';
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
     const residual = removeKjvVerseTextFromSelection(selection, refs);
     const discovery = discoverGenericClauseProductionCandidates(residual);
