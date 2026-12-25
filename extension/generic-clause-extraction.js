@@ -250,7 +250,7 @@ function installGenericClauseExtractionProduction() {
     if(matchedContentWords/best.length<0.4 && !exactSingleContentPhrase) return null;
     return best;
   }
-  function discoverGenericClauseCandidates(selectionText) {
+  function discoverGenericClauseProductionCandidates(selectionText) {
     const source=String(selectionText||'').trim();
     if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') return {candidates:[]};
     const references=extractBibleRefsFromSelectedTextUncached(source);
@@ -290,7 +290,7 @@ function installGenericClauseExtractionProduction() {
     }
     return {candidates:[...candidatesByQuery.values()]};
   }
-  globalThis.discoverGenericClauseCandidates=discoverGenericClauseCandidates;
+  globalThis.discoverGenericClauseProductionCandidates=discoverGenericClauseProductionCandidates;
 }
 
   global.BLBGenericClauseExtraction = Object.freeze({
