@@ -37,7 +37,7 @@ function installGenericClauseExtractionResearch() {
       if(!remainderAssessment.accepted) return {accepted:false,reason:'dependent-clause-without-main-clause'};
       return {accepted:true,predicateType:'main-clause-after-dependent-introduction',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
     }
-    const isQuestion=/\\?\\s*$/.test(String(statement||'').trim());
+    const isQuestion=String(statement||'').trim().endsWith('?');
     if(!isQuestion && ['that','which','who','whom','whose'].includes(tokens[0])) {
       return {accepted:false,reason:'dependent-relative-or-content-clause'};
     }
