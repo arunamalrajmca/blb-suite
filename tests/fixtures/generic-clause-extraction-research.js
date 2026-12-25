@@ -32,7 +32,7 @@ function installGenericClauseExtractionResearch() {
     // following main clause is an independent discovery unit. Keep this
     // structural rule separate from sentence segmentation and do not split
     // arbitrary commas inside a sentence.
-    const introductory=/^\\s*(although|because|when|while|whereas|if|unless|since|after|before|though|once|until|lest)\\b/i.exec(sentence);
+    const introductory=/^\s*(although|because|when|while|whereas|if|unless|since|after|before|though|once|until|lest)\b/i.exec(sentence);
     if(introductory) {
       const comma=sentence.indexOf(',',introductory[0].length);
       if(comma>=0) {
