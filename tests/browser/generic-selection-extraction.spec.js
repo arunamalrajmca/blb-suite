@@ -968,6 +968,30 @@ test('independent varied selections produce an unlabelled human-review artifact'
     });
   }
 
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  const matchingVerseIds = id => new Set(
+    rowsById.get(id).candidates.flatMap(candidate => candidate.matchingVerses.map(verse => verse.id))
+  );
+  const expectedVerseCoverage = [
+    ['quotation-in-explanatory-prose', ['59:1:22']],
+    ['quotation-in-historical-prose', ['45:1:17', '48:3:11', '58:10:38']],
+    ['quotation-after-reference', ['20:15:1']],
+    ['quotation-in-comparison', ['49:2:8']],
+    ['quotation-in-personal-reflection', ['19:23:1']],
+    ['quotation-with-coordination', ['46:13:4']],
+    ['multi-sentence-mixed-context', ['47:5:7']],
+    ['multiple-unrelated-clauses', ['19:23:1']]
+  ];
+  for (const [id, expectedIds] of expectedVerseCoverage) {
+    const actual = matchingVerseIds(id);
+    for (const expectedId of expectedIds) {
+      expect(actual.has(expectedId), `Expected ${id} to discover and retain KJV verse ${expectedId}; got ${[...actual].join(', ')}`).toBe(true);
+    }
+  }
+  for (const id of ['no-scripture-overlap-short', 'no-scripture-overlap-long', 'generic-phrase-negative']) {
+    expect(rowsById.get(id).candidates, `Expected negative control ${id} to remain empty`).toHaveLength(0);
+  }
+
   const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-independent-review.json');
   fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
   fs.writeFileSync(artifactPath, JSON.stringify({
