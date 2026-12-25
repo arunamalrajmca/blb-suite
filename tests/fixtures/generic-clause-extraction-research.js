@@ -23,13 +23,30 @@ function installGenericClauseExtractionResearch() {
   // Discover the complete sentence independently. KJV data is used only as a
   // post-discovery relevance check: a short incidental overlap must not make
   // an otherwise unrelated sentence a candidate.
-  function validateKjvRelevance(sentence) {
-    const sentenceWords=words(sentence);
+  function discoverClauseUnits(sentence) {
+    const found=[{text:sentence,kind:'sentence'}];
+    // Discover subordinate clauses from grammatical introducers only when
+    // enough material follows to form a clause. This does not split at every
+    // conjunction or comma, and it runs before any KJV lookup.
+    const marker=/\\b(that|because|although|when|while|whereas|if|unless|since|after|before|though)\\b/gi;
+    let match;
+    while((match=marker.exec(sentence))) {
+      const text=sentence.slice(match.index).trim();
+      if(words(text).length>=5 && !found.some(item=>item.text===text)) {
+        found.push({text,kind:'subordinate-clause'});
+      }
+    }
+    return found;
+  }
+  function validateKjvRelevance(clause) {
+    const sentenceWords=words(clause);
     if(sentenceWords.length<5 || typeof findExactKjvPhraseInLoadedCorpus!=='function') return null;
     let best=null;
     for(let start=0;start<=sentenceWords.length-5;start++) {
       const seed=sentenceWords.slice(start,start+5);
-      if(seed.filter(word=>!stop.has(word)).length<2) continue;
+      // Require at least three meaningful words in the matching run. This
+      // rejects generic overlaps such as "the end of the year".
+      if(seed.filter(word=>!stop.has(word)).length<3) continue;
       const verse=findExactKjvPhraseInLoadedCorpus(seed);
       if(!verse) continue;
       const verseWords=words(verse[3]);
@@ -68,24 +85,27 @@ function installGenericClauseExtractionResearch() {
     const units=sentenceUnits(residualText), candidates=[];
     for(let index=0;index<units.length;index++) {
       const sentence=units[index];
-      const quality=assessSentence(sentence);
-      if(!quality.accepted) continue;
-      // Discovery retains the sentence in the author's own wording. Only
-      // afterward do we require a substantial KJV overlap: at least five
-      // consecutive words covering at least half of the sentence.
-      const relevance=validateKjvRelevance(sentence);
-      if(!relevance) continue;
-      const criteriaQuery='"'+relevance.text+'"';
-      candidates.push({
-        phrase:sentence,
-        sourceUnit:sentence,
-        sourceUnitIndex:index,
-        wordCount:quality.wordCount,
-        contentWordCount:quality.contentWordCount,
-        criteriaQuery,
-        qualityReasons:[quality.wordCount+' words in source sentence',quality.contentWordCount+' content words','sentence preserved in original wording','KJV overlap covers '+relevance.length+' of '+quality.wordCount+' sentence words'],
-        reviewStatus:'PENDING'
-      });
+      for(const discovered of discoverClauseUnits(sentence)) {
+        const clause=discovered.text;
+        const quality=assessSentence(clause);
+        if(!quality.accepted) continue;
+        // KJV lookup happens only after sentence/clause discovery. The match
+        // must be substantial in both meaningful-word content and coverage.
+        const relevance=validateKjvRelevance(clause);
+        if(!relevance || relevance.length/clause.split(/\\s+/).length<0.5) continue;
+        const criteriaQuery='"'+relevance.text+'"';
+        candidates.push({
+          phrase:clause,
+          sourceUnit:sentence,
+          sourceUnitIndex:index,
+          clauseKind:discovered.kind,
+          wordCount:quality.wordCount,
+          contentWordCount:quality.contentWordCount,
+          criteriaQuery,
+          qualityReasons:[quality.wordCount+' words in discovered '+discovered.kind,quality.contentWordCount+' content words','candidate preserved in original wording','KJV overlap covers '+relevance.length+' of '+quality.wordCount+' candidate words and contains at least three meaningful words'],
+          reviewStatus:'PENDING'
+        });
+      }
     }
     return {
       source,references:references.map(ref=>({book:ref.book,chapter:ref.chapter,from:ref.from,to:ref.to})),
