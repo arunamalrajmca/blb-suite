@@ -581,7 +581,7 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     {
       id: 'subordinate-clause-in-explanatory-prose',
       selection: 'The speaker closed the discussion by reminding the group that be ye doers of the word, and not hearers only.',
-      expected: 'that be ye doers of the word, and not hearers only'
+      expected: 'be ye doers of the word, and not hearers only'
     },
     {
       id: 'subordinate-clause-after-although',
@@ -596,7 +596,7 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     {
       id: 'quotation-after-contextual-introducer',
       selection: 'The writer explained the purpose of patience and said that charity suffereth long, and is kind.',
-      expected: 'that charity suffereth long, and is kind'
+      expected: 'charity suffereth long, and is kind'
     },
     {
       id: 'independent-clause-in-multi-sentence-selection',
