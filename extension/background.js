@@ -6376,55 +6376,58 @@ function removeKjvVerseTextFromSelection(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
-  // Remove the explicit reference text first. This prevents the reference
-  // itself from becoming part of the KJV contiguous-text search below.
-  const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
-    .sort((a,b) => b.length - a.length);
-  for (const refText of referenceTexts) {
-    const escaped = refText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
-  }
+  // A reference only scopes verse wording that follows that reference in the
+  // selected text. Do not erase an independent Scripture clause that appears
+  // before a later citation (for example, "The just shall live by faith.
+  // Romans 1:17"). Process references from right to left so removing later
+  // labels/wording cannot invalidate earlier source positions.
+  const positionedRefs = refs.map(ref => {
+    const referenceText = String(ref?.text || '').trim();
+    if (!referenceText) return null;
+    const escape = value => value.replace(/[.*+?^$()|[\]\\]/g, ch => '\\' + ch).replace(/[{}]/g, ch => '\\' + ch);
+    const escaped = escape(referenceText);
+    const match = new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'i').exec(remaining);
+    return match ? {ref, index:match.index, length:match[0].length} : null;
+  }).filter(Boolean).sort((a, b) => b.index - a.index);
 
-  // The selected paragraph may contain only part of a cited verse. Find the
-  // longest contiguous KJV word run shared by the selection and each cited
-  // verse, then remove that run from the search source. This exclusion is
-  // deliberately reference-scoped: unrelated paragraph wording remains.
-  for (const ref of refs) {
-    const verseText = getKjvVerseTextForSelectionRef(ref);
-    if (!verseText) continue;
-    const selectionWords = normalizeKjvPassageWords(remaining);
-    const verseWords = normalizeKjvPassageWords(verseText);
-    if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) continue;
+  for (const item of positionedRefs) {
+    const beforeReference = remaining.slice(0, item.index);
+    let afterReference = remaining.slice(item.index + item.length);
+    const verseText = getKjvVerseTextForSelectionRef(item.ref);
+    if (verseText) {
+      const selectionWords = normalizeKjvPassageWords(afterReference);
+      const verseWords = normalizeKjvPassageWords(verseText);
+      if (selectionWords.length >= KJV_PASSAGE_MIN_WORDS && verseWords.length >= KJV_PASSAGE_MIN_WORDS) {
+        let best = null;
+        for (let i = 0; i < selectionWords.length; i++) {
+          for (let j = 0; j < verseWords.length; j++) {
+            if (selectionWords[i] !== verseWords[j]) continue;
+            let k = 0;
+            while (i + k < selectionWords.length && j + k < verseWords.length && selectionWords[i + k] === verseWords[j + k]) k++;
+            if (!best || k > best.length) best = {start:i, length:k};
+          }
+        }
 
-    let best = null;
-    for (let i = 0; i < selectionWords.length; i++) {
-      for (let j = 0; j < verseWords.length; j++) {
-        if (selectionWords[i] !== verseWords[j]) continue;
-        let k = 0;
-        while (i + k < selectionWords.length && j + k < verseWords.length && selectionWords[i + k] === verseWords[j + k]) k++;
-        if (!best || k > best.length) best = {start:i, length:k};
+        if (best) {
+          const words = selectionWords.slice(best.start, best.start + best.length);
+          const tokenEscape = value => value.replace(/[.*+?^$()|[\]\\]/g, ch => '\\' + ch).replace(/[{}]/g, ch => '\\' + ch);
+          const tokenRe = words.map(tokenEscape).join('[^A-Za-z0-9]+');
+          const re = new RegExp('(?<![A-Za-z0-9])' + tokenRe + '(?![A-Za-z0-9])', 'i');
+          // Short overlaps count as cited wording only at a sentence boundary.
+          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+            const match = re.exec(afterReference);
+            if (match && match.index != null) {
+              const before = afterReference.slice(0, match.index).trimEnd();
+              removeMatch = !before || /[.!?;:—–-][\s"'”’)]*$/.test(before);
+            }
+          }
+          if (removeMatch) afterReference = afterReference.replace(re, ' ');
+        }
       }
     }
-    if (!best) continue;
 
-    const words = selectionWords.slice(best.start, best.start + best.length);
-    const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
-    const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
-    // A short overlap is cited-verse wording only when it begins at a sentence
-    // boundary (for example, "John 14:6. The way ..."). Mid-sentence two- to
-    // four-word overlaps can be independently authored prose, so leave those
-    // in place and let the Criteria-stage exclusion guard handle substantial
-    // cited-verse runs.
-    let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
-    if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
-      const match = remaining.match(re);
-      if (match && match.index != null) {
-        const before = remaining.slice(0, match.index).trimEnd();
-        removeMatch = !before || /[.!?;:—–-][\s\"'”’)]*$/.test(before);
-      }
-    }
-    if (!removeMatch) continue;
-    remaining = remaining.replace(re, ' ');
+    remaining = beforeReference + ' ' + afterReference;
   }
 
   return normalizeSelectedScriptureText(remaining);
