@@ -1114,7 +1114,7 @@ test('production routing discovers an embedded KJV clause and retains every matc
     ensureGenericClauseExtractionInstalled();
     const selection =
       "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.";
-    const discovery = discoverGenericClauseCandidates(selection);
+    const discovery = discoverGenericClauseProductionCandidates(selection);
     const decision = await classifySelectionForBlb(selection);
     const candidate = discovery.candidates.find(item =>
       item.criteriaQuery === '"the just shall live by faith"'
@@ -1153,7 +1153,7 @@ test('production routing discovers an embedded quoted KJV clause after editorial
     ensureGenericClauseExtractionInstalled();
     const selection =
       'The teacher explained the doctrine with this statement: “the just shall live by faith”.';
-    const discovery = discoverGenericClauseCandidates(selection);
+    const discovery = discoverGenericClauseProductionCandidates(selection);
     const decision = await classifySelectionForBlb(selection);
     const candidate = discovery.candidates.find(item =>
       item.criteriaQuery === '"the just shall live by faith"'
@@ -1190,7 +1190,7 @@ test('production clause discovery rejects grammatical but non-Scripture construc
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     ensureGenericClauseExtractionInstalled();
-    return discoverGenericClauseCandidates(
+    return discoverGenericClauseProductionCandidates(
       'The blue house sings loudly, although the red car is bright.'
     );
   });
