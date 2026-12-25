@@ -619,7 +619,9 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     }
   ];
 
-  const results = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), cases.map(item => item.selection));
+  const results = await Promise.all(cases.map(item =>
+    extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), item.selection)
+  ));
   const rows = cases.map((item, index) => {
     const candidates = results[index].candidates || [];
     const matched = item.expected
