@@ -1,4 +1,6 @@
 const { test, expect } = require('./fixtures');
+const fs = require('node:fs');
+const path = require('node:path');
 const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
 
 // Embed the test-only installer into the serialized worker callback. The
@@ -633,19 +635,40 @@ test('held-out selections measure useful-clause discovery and empty-result preci
       : candidates.length === 0;
     return {
       id: item.id,
+      selection: item.selection,
       expected: item.expected,
+      references: results[index].references,
       residualText: results[index].residualText,
-      units: results[index].unitEvaluations,
+      units: results[index].units,
+      unitEvaluations: results[index].unitEvaluations,
       candidates: candidates.map(candidate => ({
         phrase: candidate.phrase,
+        sourceUnit: candidate.sourceUnit,
+        sourceUnitIndex: candidate.sourceUnitIndex,
         kind: candidate.clauseKind,
-        criteriaQuery: candidate.criteriaQuery
+        wordCount: candidate.wordCount,
+        contentWordCount: candidate.contentWordCount,
+        criteriaQuery: candidate.criteriaQuery,
+        qualityReasons: candidate.qualityReasons,
+        reviewStatus: candidate.reviewStatus
       })),
       matched
     };
   });
 
+  const artifactPath = path.join(process.cwd(), 'test-results', 'generic-clause-evaluation.json');
+  fs.mkdirSync(path.dirname(artifactPath), { recursive: true });
+  fs.writeFileSync(artifactPath, JSON.stringify({
+    schemaVersion: 1,
+    generatedBy: 'held-out generic clause extraction browser test',
+    source: 'independently authored held-out selections; expected values are evaluation labels only',
+    caseCount: rows.length,
+    matchedCount: rows.filter(row => row.matched).length,
+    mismatchCount: rows.filter(row => !row.matched).length,
+    rows
+  }, null, 2) + '\n');
   console.log('HELD_OUT_GENERIC_CLAUSE_EVALUATION', JSON.stringify(rows));
+  console.log('GENERIC_CLAUSE_EVALUATION_ARTIFACT', artifactPath);
   const failedRows = rows.filter(row => !row.matched);
   expect(failedRows, 'Held-out mismatches: ' + JSON.stringify(failedRows)).toEqual([]);
 });
