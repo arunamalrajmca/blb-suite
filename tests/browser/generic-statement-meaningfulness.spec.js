@@ -1,0 +1,67 @@
+const { test, expect } = require('./fixtures');
+const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
+
+const makeEvaluator = () => new Function('selectionText', `
+  const installGenericClauseExtractionResearch = ${installGenericClauseExtractionResearch.toString()};
+  installGenericClauseExtractionResearch();
+  return (async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return discoverGenericClauseCandidates(selectionText);
+  })();
+`);
+
+test('short complete statements are meaningful and can produce exact KJV Criteria queries', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'God is love.');
+  const candidate = result.candidates.find(item => item.criteriaQuery === '"god is love"');
+
+  expect(result.units).toEqual(['God is love']);
+  expect(result.unitEvaluations[0].evaluations[0].meaningfulness.accepted).toBe(true);
+  expect(candidate).toBeTruthy();
+  expect(candidate.wordCount).toBe(3);
+  expect(candidate.criteriaQuery).toBe('"god is love"');
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['62:4:8','62:4:16'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(2);
+});
+
+test('statement meaningfulness is not determined by a minimum word count', async ({ extensionWorker }) => {
+  const short = await extensionWorker.evaluate(makeEvaluator(), 'God is love.');
+  const longer = await extensionWorker.evaluate(makeEvaluator(), 'For God so loved the world.');
+  const shortAssessment = short.unitEvaluations[0].evaluations[0].meaningfulness;
+  const longAssessment = longer.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(shortAssessment.accepted).toBe(true);
+  expect(shortAssessment.wordCount).toBe(3);
+  expect(longAssessment.accepted).toBe(true);
+  expect(longer.candidates.some(item => item.criteriaQuery === '"for god so loved the world"')).toBe(true);
+});
+
+test('grammatical fragments are not treated as complete statements merely because they are short', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'God is.');
+  const assessment = result.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(assessment.accepted).toBe(false);
+  expect(assessment.reason).toBe('incomplete-ending');
+  expect(result.candidates).toEqual([]);
+});
+
+test('a meaningful statement without a sufficiently distinctive KJV match is not forced into a Criteria query', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'The committee reviewed the archive.');
+  const assessment = result.unitEvaluations[0].evaluations[0];
+
+  expect(assessment.meaningfulness.accepted).toBe(true);
+  expect(assessment.searchability.searchable).toBe(false);
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toEqual([]);
+});
+
+test('long selections can contain multiple independently meaningful statements without a length ceiling', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(),
+    'An unrelated introduction describes the historical setting. God is love. For God so loved the world. A final sentence discusses the publication history.');
+
+  expect(result.units).toHaveLength(4);
+  expect(result.candidates.some(item => item.criteriaQuery === '"god is love"')).toBe(true);
+  expect(result.candidates.some(item => item.criteriaQuery === '"for god so loved the world"')).toBe(true);
+  expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
+});
