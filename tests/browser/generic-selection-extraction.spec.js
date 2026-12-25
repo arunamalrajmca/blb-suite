@@ -9,6 +9,7 @@ const makeGenericClauseResearchEvaluator = () => new Function('selectionText', `
   installGenericClauseExtractionResearch();
   return (async () => {
     await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
     return discoverGenericClauseCandidates(selectionText);
   })();
 `);
@@ -473,7 +474,8 @@ test('independent discovery finds a coherent KJV clause in an arbitrary selectio
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
     'A short reflection on belief: The just shall live by faith.');
   expect(result.candidates.length).toBeGreaterThan(0);
-  expect(result.candidates.some(item => item.phrase === 'the just shall live by faith')).toBe(true);
+  expect(result.candidates.some(item => item.phrase.includes('The just shall live by faith'))).toBe(true);
+  expect(result.candidates.every(item => item.criteriaQuery.length > 0)).toBe(true);
   expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
   expect(result.candidates.every(item => item.qualityReasons.length >= 4)).toBe(true);
 });
@@ -497,4 +499,24 @@ test('independent discovery implementation does not call the existing phrase ext
   expect(source).not.toContain('extractResidualProseShortCriteriaQuery');
   expect(source).not.toContain('extractKjvPassageSearchQuery');
   expect(source).not.toContain('compareGenericClauseExtraction');
+});
+
+
+test('sentence discovery continues after each period and validates the original sentence wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'An opening sentence about an unrelated subject. The just shall live by faith. A final unrelated sentence about archives.');
+  expect(result.units).toHaveLength(3);
+  expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
+  expect(result.candidates.every(item => item.phrase === item.sourceUnit)).toBe(true);
+});
+
+test('explicit Scripture references are extracted separately before period-based sentence discovery', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'John 3:16. The just shall live by faith. Romans 1:17. Another sentence about unrelated archives.');
+  expect(result.references).toEqual([
+    { book: 'john', chapter: 3, from: 16, to: 16 },
+    { book: 'romans', chapter: 1, from: 17, to: 17 }
+  ]);
+  expect(result.units.some(sentence => /John\\s+3:16|Romans\\s+1:17/i.test(sentence))).toBe(false);
+  expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
 });
