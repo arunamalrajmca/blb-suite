@@ -1165,3 +1165,18 @@ test('production routing discovers an embedded quoted KJV clause after editorial
   expect(result.decision.type).toBe('KJV_PASSAGE');
   expect(result.decision.query).toContain('"the just shall live by faith"');
 });
+
+
+test('production clause discovery does not reintroduce wording already represented by an explicit citation', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(
+      'The article cites John 3:16 and quotes “For God so loved the world”.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('REFERENCE');
+  expect(result.refs).toHaveLength(1);
+  expect(result.kjvPassageQuery || '').not.toContain('for god so loved the world');
+});
