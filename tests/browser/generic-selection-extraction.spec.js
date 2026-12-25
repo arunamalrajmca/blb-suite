@@ -1111,6 +1111,7 @@ test('broader independent grammatical non-Scripture selections never enter the c
 test('production routing discovers an embedded KJV clause and retains every matching verse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
+    ensureGenericClauseExtractionInstalled();
     const selection =
       "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.";
     const discovery = discoverGenericClauseCandidates(selection);
@@ -1149,6 +1150,7 @@ test('production routing discovers an embedded KJV clause and retains every matc
 test('production routing discovers an embedded quoted KJV clause after editorial framing', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
+    ensureGenericClauseExtractionInstalled();
     const selection =
       'The teacher explained the doctrine with this statement: “the just shall live by faith”.';
     const discovery = discoverGenericClauseCandidates(selection);
@@ -1187,6 +1189,7 @@ test('production clause discovery does not reintroduce wording already represent
 test('production clause discovery rejects grammatical but non-Scripture constructions', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
+    ensureGenericClauseExtractionInstalled();
     return discoverGenericClauseCandidates(
       'The blue house sings loudly, although the red car is bright.'
     );
