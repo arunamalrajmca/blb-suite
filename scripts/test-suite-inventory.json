@@ -1186,9 +1186,27 @@
           "requiredText": [
             "Double-Click resolves contextual chapter numbers and unique KJV words directly"
           ]
+        },
+        {
+          "path": "tests/browser/generic-selection-extraction.spec.js",
+          "requiredText": [
+            "production routing discovers an embedded KJV clause and retains every matching verse",
+            "production routing discovers an embedded quoted KJV clause after editorial framing",
+            "production clause discovery does not reintroduce wording already represented by an explicit citation",
+            "production clause discovery rejects grammatical but non-Scripture constructions",
+            "production clause discovery preserves an independent Scripture clause beside an explicit reference",
+            "production clause extraction stays bounded on a representative multi-sentence selection",
+            "production routing opens a single-match embedded KJV clause directly"
+          ]
+        },
+        {
+          "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
+          "requiredText": [
+            "all 114 controlling DIRECT phrases route to their live-validated unique KJV verse"
+          ]
         }
       ],
-      "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."
+      "gap": "Selection helper and generic clause discovery are directly exercised; grammar assessment remains heuristic rather than a full parser."
     },
     {
       "path": "extension/study-session-export.js",
@@ -1317,31 +1335,6 @@
         }
       ],
       "gap": "PDF URL classification, preference eligibility, and local-PDF handoff are directly exercised; finer branch-level coverage is not yet measured."
-    },
-    {
-      "path": "extension/generic-clause-extraction.js",
-      "coverageLevel": "direct-integration",
-      "testFiles": [
-        {
-          "path": "tests/browser/generic-selection-extraction.spec.js",
-          "requiredText": [
-            "production routing discovers an embedded KJV clause and retains every matching verse",
-            "production routing discovers an embedded quoted KJV clause after editorial framing",
-            "production clause discovery does not reintroduce wording already represented by an explicit citation",
-            "production clause discovery rejects grammatical but non-Scripture constructions",
-            "production clause discovery preserves an independent Scripture clause beside an explicit reference",
-            "production clause extraction stays bounded on a representative multi-sentence selection",
-            "production routing opens a single-match embedded KJV clause directly"
-          ]
-        },
-        {
-          "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
-          "requiredText": [
-            "all 114 controlling DIRECT phrases route to their live-validated unique KJV verse"
-          ]
-        }
-      ],
-      "gap": "Clause discovery and KJV relevance validation are directly exercised through production selection classification; grammar remains a heuristic rather than a full parser."
     }
   ]
 }
