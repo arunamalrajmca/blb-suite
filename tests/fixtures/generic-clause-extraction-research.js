@@ -38,7 +38,8 @@ function installGenericClauseExtractionResearch() {
     // guard, not a semantic judgement or a general-purpose grammar parser.
     const laterAuxiliaryIndex=tokens.findIndex((word,index)=>index>0 && auxiliaries.has(word));
     const earlierLexicalVerbIndex=tokens.findIndex((word,index)=>index>0 && knownLexicalVerbs.has(word));
-    if(laterAuxiliaryIndex>0 && earlierLexicalVerbIndex>=0 && earlierLexicalVerbIndex<laterAuxiliaryIndex) {
+    const relativeMarkerBeforeAuxiliary=tokens.slice(0,laterAuxiliaryIndex).some(word=>['who','whom','whose','which','that'].includes(word));
+    if(laterAuxiliaryIndex>0 && earlierLexicalVerbIndex>=0 && earlierLexicalVerbIndex<laterAuxiliaryIndex && !relativeMarkerBeforeAuxiliary) {
       return {accepted:false,reason:'malformed-predicate-order'};
     }
     if(laterAuxiliaryIndex>0 && knownLexicalVerbs.has(tokens[0])) {
@@ -50,7 +51,7 @@ function installGenericClauseExtractionResearch() {
       const word=tokens[index];
       if(auxiliaries.has(word)) {
         const following=tokens.slice(index+1);
-        const hasComplement=following.some(token=>!terminalIncomplete.has(token) && !['and','but','or'].includes(token));
+        const hasComplement=following.some(token=>!danglingWords.has(token) && !['and','but','or'].includes(token));
         if(hasComplement || index===tokens.length-1) {predicateIndex=index;predicateType='finite-auxiliary';break;}
       }
       if(index>0 && /(?:ed|eth|th)$/.test(word) && word.length>3) {predicateIndex=index;predicateType='inflected-lexical-verb';break;}
@@ -76,7 +77,11 @@ function installGenericClauseExtractionResearch() {
     const isQuestion=String(statement||'').trim().endsWith('?');
     const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (isQuestion && hasSubjectAfter(predicateIndex)) || (inverted && hasSubjectAfter(predicateIndex)));
     const imperative=predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1;
-    if(predicateIndex>=0 && hasSubject) return {accepted:true,form:'clause',predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    if(predicateIndex>=0 && hasSubject) {
+      const hasRelativeMarker= tokens.slice(0,predicateIndex).some(word=>['who','whom','whose','which','that'].includes(word));
+      const form=hasRelativeMarker && (determiners.has(tokens[0]) || subjectPronouns.has(tokens[0])) ? 'relative-clause-phrase' : 'clause';
+      return {accepted:true,form,predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    }
     if(imperative) return {accepted:true,form:'verb-phrase',predicateType:'imperative',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
 
     // Accept structurally plausible noun phrases and relative-clause phrases;
