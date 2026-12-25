@@ -74,6 +74,7 @@ function installGenericClauseExtractionResearch() {
       return prefix.some(word=>subjectPronouns.has(word) || (!determiners.has(word) && !prepositions.has(word) && !['and','but','or'].includes(word)));
     };
     const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>subjectPronouns.has(word) || (!determiners.has(word) && !prepositions.has(word)));
+    if(tokens[0]==='that' && tokens[1]==='be' && subjectPronouns.has(tokens[2])) inverted=true;
     const isQuestion=String(statement||'').trim().endsWith('?');
     const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (isQuestion && hasSubjectAfter(predicateIndex)) || (inverted && hasSubjectAfter(predicateIndex)));
     const imperative=(predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1) ||
@@ -122,7 +123,9 @@ function installGenericClauseExtractionResearch() {
       if(coordinated && match.index===0) continue;
       let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
       const clauseBoundary=text.search(/[,;:—–]/);
-      if(clauseBoundary>=0) text=text.slice(0,clauseBoundary).trim();
+      const markerContinuation=clauseBoundary>=0 && connector==='that' &&
+        /^(?:and|but|yet|nor|or)\\b/i.test(text.slice(clauseBoundary+1).trim());
+      if(clauseBoundary>=0 && !markerContinuation) text=text.slice(0,clauseBoundary).trim();
       if(connector==='that') {
         let contentClause=sentence.slice(match.index+match[0].length).trim();
         const contentBoundary=contentClause.search(/[,;:—–]/);
