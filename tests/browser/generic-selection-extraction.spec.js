@@ -563,7 +563,7 @@ test('explicit Scripture references are extracted separately before period-based
     { book: 'romans', chapter: 1, from: 17, to: 17 }
   ]);
   expect(result.units.some(sentence => /John\s+3:16|Romans\s+1:17/i.test(sentence))).toBe(false);
-  expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
+  expect(result.candidates.map(item => item.phrase)).toContain('The just shall live by faith');
 });
 
 test('independent discovery finds a coordinated KJV clause in a longer sentence', async ({ extensionWorker }) => {
