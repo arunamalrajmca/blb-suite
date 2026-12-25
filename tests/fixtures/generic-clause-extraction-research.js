@@ -68,7 +68,6 @@ function installGenericClauseExtractionResearch() {
       // Require at least two meaningful words in the seed, then at least
       // three in the complete contiguous match.
       if(seed.filter(word=>!stop.has(word)).length<2) continue;
-      const seedText=' '+seed.join(' ')+' ';
       for(const verse of KJV_CORPUS_VERSES) {
         const verseWords=words(verse?.[3]);
         if(verseWords.length<5) continue;
