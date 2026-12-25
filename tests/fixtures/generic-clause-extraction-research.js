@@ -59,17 +59,20 @@ function installGenericClauseExtractionResearch() {
     }
     return found;
   }
+  let normalizedKjvVerses=null;
   function validateKjvRelevance(clause) {
     const sentenceWords=words(clause);
     if(sentenceWords.length<5 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+    if(!normalizedKjvVerses) normalizedKjvVerses=KJV_CORPUS_VERSES.map(entry=>({entry,words:words(entry?.[3])}));
     const matchesByText=new Map();
     for(let start=0;start<=sentenceWords.length-5;start++) {
       const seed=sentenceWords.slice(start,start+5);
       // Require at least two meaningful words in the seed, then at least
       // three in the complete contiguous match.
       if(seed.filter(word=>!stop.has(word)).length<2) continue;
-      for(const verse of KJV_CORPUS_VERSES) {
-        const verseWords=words(verse?.[3]);
+      for(const record of normalizedKjvVerses) {
+        const verse=record.entry;
+        const verseWords=record.words;
         if(verseWords.length<5) continue;
         for(let verseStart=0;verseStart<=verseWords.length-5;verseStart++) {
           let same=true;
