@@ -535,3 +535,18 @@ test('explicit Scripture references are extracted separately before period-based
   expect(result.units.some(sentence => /John\\s+3:16|Romans\\s+1:17/i.test(sentence))).toBe(false);
   expect(result.candidates.some(item => item.phrase === 'The just shall live by faith')).toBe(true);
 });
+
+test('independent discovery finds a coordinated KJV clause in a longer sentence', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The passage contrasts two outcomes in a longer explanation: the wages of sin is death, but the gift of God is eternal life through Jesus Christ our Lord.');
+  expect(result.candidates.some(item =>
+    item.clauseKind === 'coordinated-clause' &&
+    item.phrase === 'the gift of God is eternal life through Jesus Christ our Lord'
+  )).toBe(true);
+});
+
+test('independent discovery rejects incidental conjunction fragments in ordinary prose', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The committee reviewed the archives and then prepared a report about its findings.');
+  expect(result.candidates).toEqual([]);
+});
