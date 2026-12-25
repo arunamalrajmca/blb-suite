@@ -76,7 +76,8 @@ function installGenericClauseExtractionResearch() {
     const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>subjectPronouns.has(word) || (!determiners.has(word) && !prepositions.has(word)));
     const isQuestion=String(statement||'').trim().endsWith('?');
     const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (isQuestion && hasSubjectAfter(predicateIndex)) || (inverted && hasSubjectAfter(predicateIndex)));
-    const imperative=predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1;
+    const imperative=(predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1) ||
+      (tokens[0]==='be' && subjectPronouns.has(tokens[1]) && tokens.length>2);
     if(predicateIndex>=0 && hasSubject) {
       // An introductory “that” introduces a content clause, not a relative clause.
       const hasRelativeMarker= tokens.slice(1,predicateIndex).some(word=>['who','whom','whose','which','that'].includes(word));
