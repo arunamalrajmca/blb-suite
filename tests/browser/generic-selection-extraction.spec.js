@@ -1142,3 +1142,26 @@ test('production routing discovers an embedded KJV clause and retains every matc
   expect(result.decision.type).toBe('KJV_PASSAGE');
   expect(result.decision.query).toContain('"the just shall live by faith"');
 });
+
+
+test('production routing discovers an embedded quoted KJV clause after editorial framing', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection =
+      'The teacher explained the doctrine with this statement: “the just shall live by faith”.';
+    const discovery = discoverGenericClauseCandidates(selection);
+    const decision = await classifySelectionForBlb(selection);
+    const candidate = discovery.candidates.find(item =>
+      item.criteriaQuery === '"the just shall live by faith"'
+    );
+    return {
+      candidate: candidate ? candidate.matchingVerses.map(item => item.id).sort() : null,
+      decision: { valid:decision.valid, type:decision.type, query:decision.kjvPassageQuery || '' }
+    };
+  });
+
+  expect(result.candidate).toEqual(['45:1:17','48:3:11','58:10:38']);
+  expect(result.decision.valid).toBe(true);
+  expect(result.decision.type).toBe('KJV_PASSAGE');
+  expect(result.decision.query).toContain('"the just shall live by faith"');
+});
