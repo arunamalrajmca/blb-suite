@@ -10,6 +10,14 @@ function installGenericClauseExtractionResearch() {
     const closes=[right.indexOf('”'),right.indexOf('"'),right.indexOf('’')].filter(x=>x>=0).map(x=>x+end);
     return open>=0 && closes.some(x=>x>start);
   };
+  function assessCandidateQuality(phraseWords, coverage, isQuoted) {
+    const contentWords=phraseWords.filter(word=>!stop.has(word));
+    if(phraseWords.length<4) return {accepted:false,reason:'too-short'};
+    if(contentWords.length<3) return {accepted:false,reason:'insufficient-content-words'};
+    if(stop.has(phraseWords[phraseWords.length-1])) return {accepted:false,reason:'incomplete-grammatical-ending'};
+    if(coverage<0.55&&!isQuoted) return {accepted:false,reason:'incidental-low-context-coverage'};
+    return {accepted:true,contentWordCount:contentWords.length};
+  }
   function discoverGenericClauseCandidates(selectionText) {
     const source=String(selectionText||'').trim();
     if(!source || !Array.isArray(KJV_CORPUS_VERSES)) return {source,units:[],candidates:[],reviewQueue:[],diagnostics:{corpusReady:false}};
@@ -31,15 +39,13 @@ function installGenericClauseExtractionResearch() {
             let left=0; while(si-left-1>=0&&j-left-1>=0&&sw[si-left-1]===vw[j-left-1]) left++;
             let right=4; while(si+right<sw.length&&j+right<vw.length&&sw[si+right]===vw[j+right]) right++;
             const phraseWords=sw.slice(si-left,si+right);
-            if(phraseWords.length<4) continue;
-            const content=phraseWords.filter(w=>!stop.has(w));
-            if(content.length<3 || stop.has(phraseWords[phraseWords.length-1])) continue;
             const first=si-left,last=si+right-1;
             const start=offsets[first]?.start??0,end=offsets[last]?.end??unit.length;
             const coverage=phraseWords.length/sw.length, isQuoted=quoted(unit,start,end);
-            if(coverage<0.55&&!isQuoted) continue;
+            const quality=assessCandidateQuality(phraseWords,coverage,isQuoted);
+            if(!quality.accepted) continue;
             const phrase=phraseWords.join(' ');
-            if(!records.has(phrase)) records.set(phrase,{phrase,wordCount:phraseWords.length,contentWordCount:content.length,sourceUnit:unit,sourceUnitIndex:unitIndex,sourceExcerpt:unit.slice(Math.max(0,start-70),Math.min(unit.length,end+70)),sourceSpan:{start,end},coverage:Number(coverage.toFixed(3)),quoted:isQuoted,verseIds:new Set()});
+            if(!records.has(phrase)) records.set(phrase,{phrase,wordCount:phraseWords.length,contentWordCount:quality.contentWordCount,sourceUnit:unit,sourceUnitIndex:unitIndex,sourceExcerpt:unit.slice(Math.max(0,start-70),Math.min(unit.length,end+70)),sourceSpan:{start,end},coverage:Number(coverage.toFixed(3)),quoted:isQuoted,verseIds:new Set()});
             const rec=records.get(phrase); rec.verseIds.add([entry[0],entry[1],entry[2]].join(':'));
             if(coverage>rec.coverage){rec.sourceUnit=unit;rec.sourceUnitIndex=unitIndex;rec.sourceExcerpt=unit.slice(Math.max(0,start-70),Math.min(unit.length,end+70));rec.sourceSpan={start,end};rec.coverage=Number(coverage.toFixed(3));rec.quoted=isQuoted;}
           }
