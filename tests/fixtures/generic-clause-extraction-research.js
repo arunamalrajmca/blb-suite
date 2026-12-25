@@ -100,8 +100,8 @@ function installGenericClauseExtractionResearch() {
     if(statementWords.length<2 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
     if(!normalizedKjvVerses) normalizedKjvVerses=KJV_CORPUS_VERSES.map(entry=>({entry,words:words(entry?.[3])}));
     const matchesByText=new Map();
-    for(let start=0;start<statementWords.length;start++) {
-      for(let seedLength=2;seedLength<=Math.min(5,statementWords.length-start);seedLength++) {
+    const seedLength=Math.min(5,statementWords.length);
+    for(let start=0;start<=statementWords.length-seedLength;start++) {
         const seed=statementWords.slice(start,start+seedLength);
         if(contentWordCount(seed)<2) continue;
         for(const record of normalizedKjvVerses) {
@@ -126,7 +126,6 @@ function installGenericClauseExtractionResearch() {
             if(!group.verses.some(item=>item.id===verseId)) group.verses.push({id:verseId,book:verse[0],chapter:verse[1],verse:verse[2]});
           }
         }
-      }
     }
     const ranked=[...matchesByText.values()].sort((a,b)=>
       (b.length/statementWords.length)-(a.length/statementWords.length) ||
