@@ -357,6 +357,33 @@ try {
   'generic selection research changes must allocate their existing References matrix job: ' + genericMatrix.output);
   resetScenario(base);
 
+  // The production generic-clause integration changes only the shared selection
+  // path. Keep its browser coverage focused; unrelated study-session, toggle,
+  // redirect, and broad feature-group suites are not implicated.
+  resetScenario(base);
+  write('extension/background.js', '// generic clause production integration\n');
+  write('extension/selection-text-helpers.js', '// generic clause helper integration\n');
+  write('tests/browser/generic-selection-extraction.spec.js', '// production integration regression\n');
+  write('scripts/ci-routing-registry.mjs', '// routing registry update\n');
+  write('scripts/test-suite-inventory.json', '{}\n');
+  commit('integrate generic clause extraction');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'focused generic clause production integration');
+  assertValue(result, 'group_a_required', false, 'focused generic clause production integration');
+  assertValue(result, 'group_b_required', false, 'focused generic clause production integration');
+  assertValue(result, 'study_sessions_required', false, 'focused generic clause production integration');
+  assertValue(result, 'reference_required', true, 'focused generic clause production integration');
+  assert(result.values.changed_specs.includes('generic-selection-extraction.spec.js'));
+  assert(result.values.changed_specs.includes('arbitrary-webpage-selection-matrix.spec.js'));
+  assert(!result.values.changed_specs.includes('study-session-concurrency.spec.js'));
+  const focusedGenericMatrix = referenceMatrixResult({ CHANGED_SPECS: result.values.changed_specs });
+  assert(focusedGenericMatrix.entries.some(entry => entry.group === 'generic-selection-extraction'));
+  assert(focusedGenericMatrix.entries.some(entry => entry.group === 'arbitrary-webpage-selection'));
+  assert(!focusedGenericMatrix.entries.some(entry => entry.group === 'study-session-concurrency'));
+  console.log('PASS: generic clause integration selects only relevant References coverage');
+
+  resetScenario(base);
+
   // A mapped production feature should select only its declared E2E specs.
   resetScenario(base);
   write('extension/redirect-bibleref-ranges.js', '// changed redirect adapter\n');
