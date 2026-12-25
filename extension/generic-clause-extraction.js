@@ -252,51 +252,43 @@ function installGenericClauseExtractionProduction() {
   }
   function discoverGenericClauseCandidates(selectionText) {
     const source=String(selectionText||'').trim();
-    if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') {
-      return {source,references:[],residualText:source,units:[],candidates:[],reviewQueue:[],diagnostics:{ready:false}};
-    }
+    if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') return {candidates:[]};
     const references=extractBibleRefsFromSelectedTextUncached(source);
     let residualText=removeReferenceLabels(source,references);
     if(references.length) {
       if(typeof removeKjvVerseTextFromSelection==='function') residualText=removeKjvVerseTextFromSelection(residualText,references);
       if(typeof normalizeMixedReferenceResidualText==='function') residualText=normalizeMixedReferenceResidualText(residualText);
     }
-    const units=sentenceUnits(residualText), candidates=[], unitEvaluations=[];
-    for(let index=0;index<units.length;index++) {
-      const sentence=units[index], evaluations=[];
+
+    // Production returns only Scripture-validated Criteria candidates. Research
+    // diagnostics and the human-review queue are deliberately not carried into
+    // the live service-worker path.
+    const candidatesByQuery=new Map();
+    for(const sentence of sentenceUnits(residualText)) {
       for(const discovered of discoverClauseUnits(sentence)) {
-        const clause=discovered.text, grammar=assessGrammaticalForm(clause);
-        const relevance=grammar.accepted ? validateKjvRelevance(clause) : null;
-        evaluations.push({text:clause,kind:discovered.kind,grammaticality:grammar,searchability:relevance ? {searchable:true,matchedText:relevance.text,matchingVerseCount:relevance.verses.length} : {searchable:false,reason:grammar.accepted?'no-sufficient-KJV-match':'not-a-recognized-grammatical-form'}});
-        if(!grammar.accepted || !relevance) continue;
+        const clause=discovered.text;
+        const grammar=assessGrammaticalForm(clause);
+        if(!grammar.accepted) continue;
+        const relevance=validateKjvRelevance(clause);
+        if(!relevance) continue;
         const criteriaQuery='"'+relevance.text+'"';
-        candidates.push({
-          phrase:clause,sourceUnit:sentence,sourceUnitIndex:index,clauseKind:discovered.kind,
-          wordCount:grammar.wordCount,contentWordCount:grammar.contentWordCount,
-          criteriaQuery,matchingVerses:relevance.verses,
-          qualityReasons:['grammatical-form assessment passed ('+grammar.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV wording covers '+Math.round(relevance.length/grammar.wordCount*100)+'% of candidate words (minimum 80%)','all matching KJV verses retained ('+relevance.verses.length+')'],
-          reviewStatus:'PENDING'
-        });
+        let candidate=candidatesByQuery.get(criteriaQuery);
+        if(!candidate) {
+          candidate={
+            phrase:clause,
+            criteriaQuery,
+            matchingVerses:relevance.verses.slice(),
+            wordCount:grammar.wordCount
+          };
+          candidatesByQuery.set(criteriaQuery,candidate);
+          continue;
+        }
+        for(const verse of relevance.verses) {
+          if(!candidate.matchingVerses.some(item=>item.id===verse.id)) candidate.matchingVerses.push(verse);
+        }
       }
-      unitEvaluations.push({sentence,evaluations});
     }
-    const filteredCandidates=candidates;
-    const uniqueCandidates=[], candidateByQuery=new Map();
-    for(const candidate of filteredCandidates) {
-      const existing=candidateByQuery.get(candidate.criteriaQuery);
-      if(!existing) {
-        candidate.sourceCandidates=[{phrase:candidate.phrase,sourceUnit:candidate.sourceUnit,sourceUnitIndex:candidate.sourceUnitIndex,kind:candidate.clauseKind}];
-        candidateByQuery.set(candidate.criteriaQuery,candidate);uniqueCandidates.push(candidate);continue;
-      }
-      existing.sourceCandidates.push({phrase:candidate.phrase,sourceUnit:candidate.sourceUnit,sourceUnitIndex:candidate.sourceUnitIndex,kind:candidate.clauseKind});
-      for(const verse of candidate.matchingVerses) if(!existing.matchingVerses.some(item=>item.id===verse.id)) existing.matchingVerses.push(verse);
-    }
-    return {
-      source,references:references.map(ref=>({book:ref.book,chapter:ref.chapter,from:ref.from,to:ref.to})),
-      residualText,units,unitEvaluations,candidates:uniqueCandidates,
-      reviewQueue:uniqueCandidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,matchingVerses:item.matchingVerses,sourceCandidates:item.sourceCandidates,qualityReasons:item.qualityReasons})),
-      diagnostics:{ready:true,referenceCount:references.length,sentenceCount:units.length,rawCandidateCount:candidates.length,candidateCount:uniqueCandidates.length}
-    };
+    return {candidates:[...candidatesByQuery.values()]};
   }
   globalThis.discoverGenericClauseCandidates=discoverGenericClauseCandidates;
 }
