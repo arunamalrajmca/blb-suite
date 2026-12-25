@@ -1177,18 +1177,21 @@ test('production clause discovery does not reintroduce wording already represent
     ensureGenericClauseExtractionInstalled();
     const selection = 'The article cites John 3:16 — For God so loved the world, that he gave his only begotten Son.';
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const citedVerseText = refs[0] ? getKjvVerseTextForSelectionRef(refs[0]) : null;
     const residual = removeKjvVerseTextFromSelection(selection, refs);
     const discovery = discoverGenericClauseProductionCandidates(residual);
     const decision = await classifySelectionForBlb(selection);
     return {
-      refs: refs.length,
+      refs,
+      citedVerseText,
       residual: normalizeKjvPassageWords(residual).join(' '),
       candidates: discovery.candidates,
       query: decision.kjvPassageQuery || ''
     };
   });
 
-  expect(result.refs).toBe(1);
+  expect(result.refs).toHaveLength(1);
+  expect(result.citedVerseText).toContain('For God so loved the world');
   expect(result.residual).not.toContain('for god so loved the world');
   expect(result.candidates).toEqual([]);
   expect(result.query).not.toContain('for god so loved the world');
