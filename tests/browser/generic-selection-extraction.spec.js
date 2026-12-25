@@ -1294,7 +1294,7 @@ test('production routing opens a single-match embedded KJV clause directly', asy
   expect(result.matchingVerses).toEqual(['52:5:16']);
   expect(result.type).toBe('KJV_REFERENCE_RANGE');
   expect(result.directRef).toMatchObject({
-    book:'1 Thessalonians',
+    book:'1 thessalonians',
     chapter:5,
     from:16,
     to:16
