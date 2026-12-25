@@ -149,12 +149,12 @@ for (const path of changed) {
          path === "tests/browser/context-menu-visibility-event-lifecycle.spec.js" ||
          path === "tests/browser/multiverse-disjoint-chapter-post.spec.js" ||
          path === "tests/browser/arbitrary-webpage-selection-matrix.spec.js" ||
-         path === "tests/browser/generic-statement-meaningfulness.spec.js") &&
+         path === "tests/browser/generic-selection-extraction.spec.js") &&
         existingBrowserSpecs.has(path) && hasAddedSpecLines(path)) {
       // These regressions have dedicated workflow routing: the source-page
       // refresh matrix, Group B ScriptTagger injection, Group A context-menu
-      // lifecycle runner, the generic arbitrary-webpage selection matrix, the generic clause-grammar
-      // research matrix, and the residual-quality regression matrix.
+      // lifecycle runner, the generic arbitrary-webpage selection matrix, the generic selection extraction and clause-grammar research matrix, and the
+      // residual-quality regression matrix.
       // Keep them out of changed_browser_specs so dedicated jobs do not suppress
       // themselves. Experimental quality-helper tests remain test-only; the
       // fixed-source live BLB audit is opt-in and excluded from routine CI.
