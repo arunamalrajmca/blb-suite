@@ -203,7 +203,13 @@ function installGenericClauseExtractionResearch() {
       b.length-a.length || b.verses.length-a.verses.length
     );
     const best=ranked[0]||null;
-    if(!best || best.length/statementWords.length<0.5) return null;
+    // A candidate must itself be predominantly Scripture wording. A valid
+    // grammatical sentence containing a short KJV fragment is not a
+    // Scripture candidate merely because that fragment overlaps the verse.
+    // Allow a small amount of grammatical framing (for example, an opening
+    // "that"), but require the matched KJV span to cover at least 80% of the
+    // discovered construction.
+    if(!best || best.length/statementWords.length<0.8) return null;
     const matchedWords=words(best.text);
     if(['a','an','the','and','but','or','nor','yet'].includes(matchedWords[matchedWords.length-1])) return null;
     // A long match made mostly of grammatical filler is often incidental
@@ -239,7 +245,7 @@ function installGenericClauseExtractionResearch() {
           phrase:clause,sourceUnit:sentence,sourceUnitIndex:index,clauseKind:discovered.kind,
           wordCount:grammar.wordCount,contentWordCount:grammar.contentWordCount,
           criteriaQuery,matchingVerses:relevance.verses,
-          qualityReasons:['grammatical-form assessment passed ('+grammar.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+grammar.wordCount+' candidate words','all matching KJV verses retained ('+relevance.verses.length+')'],
+          qualityReasons:['grammatical-form assessment passed ('+grammar.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV wording covers '+Math.round(relevance.length/grammar.wordCount*100)+'% of candidate words (minimum 80%)','all matching KJV verses retained ('+relevance.verses.length+')'],
           reviewStatus:'PENDING'
         });
       }
