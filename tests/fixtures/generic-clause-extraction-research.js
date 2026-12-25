@@ -25,12 +25,11 @@ function installGenericClauseExtractionResearch() {
   // an otherwise unrelated sentence a candidate.
   function validateKjvRelevance(sentence) {
     const sentenceWords=words(sentence);
-    if(sentenceWords.length<5 || typeof isGeneratedKjvPhraseCandidate!=='function'
-      || typeof findExactKjvPhraseInLoadedCorpus!=='function') return null;
+    if(sentenceWords.length<5 || typeof findExactKjvPhraseInLoadedCorpus!=='function') return null;
     let best=null;
     for(let start=0;start<=sentenceWords.length-5;start++) {
       const seed=sentenceWords.slice(start,start+5);
-      if(!isGeneratedKjvPhraseCandidate(seed)) continue;
+      if(seed.filter(word=>!stop.has(word)).length<2) continue;
       const verse=findExactKjvPhraseInLoadedCorpus(seed);
       if(!verse) continue;
       const verseWords=words(verse[3]);
