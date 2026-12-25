@@ -75,11 +75,18 @@ function installGenericClauseExtractionResearch() {
       }
     }
 
-    const hasSubjectBefore=index=>tokens.slice(0,index).some(word=>
-      subjectPronouns.has(word) || (!stop.has(word) && !/^(?:ly)$/.test(word))
+    const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','for','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
+    const hasSubjectBefore=index=>{
+      const prefix=tokens.slice(0,index);
+      if(!prefix.length || prepositions.has(prefix[0])) return false;
+      return prefix.some(word=>subjectPronouns.has(word) || (!stop.has(word) && !prepositions.has(word) && !/^(?:ly)$/.test(word)));
+    };
+    const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>
+      subjectPronouns.has(word) || (!stop.has(word) && !prepositions.has(word))
     );
-    const hasSubjectAfter=index=>tokens.slice(index+1).some(word=>subjectPronouns.has(word));
-    const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (inverted && hasSubjectAfter(predicateIndex)));
+    const questionSubjectAfter=isQuestion && predicateIndex>=0 && hasSubjectAfter(predicateIndex);
+    const invertedSubject=inverted && hasSubjectAfter(predicateIndex);
+    const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || questionSubjectAfter || invertedSubject);
     const imperative=predicateIndex<0 && knownImperativeVerbs.has(tokens[0]) && tokens.length>1;
     if(predicateIndex<0 && !imperative) return {accepted:false,reason:'no-finite-predicate'};
     if(predicateIndex>=0 && !hasSubject) return {accepted:false,reason:'no-subject-for-predicate'};
