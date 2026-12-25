@@ -29,6 +29,17 @@ function installGenericClauseExtractionResearch() {
     const determiners=new Set(['a','an','the','this','that','these','those','my','your','his','her','its','our','their']);
     const terminalIncomplete=new Set(['a','an','and','as','at','because','before','but','by','for','from','if','in','into','of','on','or','since','than','that','though','through','to','unless','until','when','where','while','with']);
     if(terminalIncomplete.has(tokens[tokens.length-1])) return {accepted:false,reason:'incomplete-grammatical-ending'};
+    // Reject a finite copula/auxiliary placed after an already expressed lexical
+    // predicate (e.g. “God love is” or “Love God is”). This is a narrow word-order
+    // guard, not a semantic judgement or a general-purpose grammar parser.
+    const laterAuxiliaryIndex=tokens.findIndex((word,index)=>index>0 && auxiliaries.has(word));
+    const earlierLexicalVerbIndex=tokens.findIndex((word,index)=>index>0 && knownLexicalVerbs.has(word));
+    if(laterAuxiliaryIndex>0 && earlierLexicalVerbIndex>=0 && earlierLexicalVerbIndex<laterAuxiliaryIndex) {
+      return {accepted:false,reason:'malformed-predicate-order'};
+    }
+    if(laterAuxiliaryIndex>0 && knownLexicalVerbs.has(tokens[0])) {
+      return {accepted:false,reason:'malformed-predicate-order'};
+    }
 
     let predicateIndex=-1,predicateType='',inverted=false;
     for(let index=0;index<tokens.length;index++) {
