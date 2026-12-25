@@ -539,9 +539,10 @@ test('explicit Scripture references are extracted separately before period-based
 test('independent discovery finds a coordinated KJV clause in a longer sentence', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
     'The passage contrasts two outcomes in a longer explanation: the wages of sin is death, but the gift of God is eternal life through Jesus Christ our Lord.');
-  expect(result.candidates, JSON.stringify({ units: result.units, candidates: result.candidates }, null, 2)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ clauseKind: 'coordinated-clause' })
-  ]));
+  expect(result.candidates.some(item =>
+    item.clauseKind === 'coordinated-clause' &&
+    item.phrase.replace(/[.!?]+$/, '') === 'the gift of God is eternal life through Jesus Christ our Lord'
+  )).toBe(true);
 });
 
 test('independent discovery rejects incidental conjunction fragments in ordinary prose', async ({ extensionWorker }) => {
