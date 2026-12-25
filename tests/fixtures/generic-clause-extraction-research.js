@@ -18,7 +18,7 @@ function installGenericClauseExtractionResearch() {
   // Clauses and well-formed phrases may be useful candidates even when they
   // do not express a complete or sensible thought. This is a lightweight
   // structural heuristic, not a full grammar parser.
-  function assessStatement(statement) {
+  function assessGrammaticalForm(statement) {
     const source=String(statement||'').trim().replace(/[.!?]+$/,'').trim();
     const tokens=words(source);
     if(!tokens.length) return {accepted:false,reason:'empty-construction'};
@@ -162,16 +162,16 @@ function installGenericClauseExtractionResearch() {
     for(let index=0;index<units.length;index++) {
       const sentence=units[index], evaluations=[];
       for(const discovered of discoverClauseUnits(sentence)) {
-        const clause=discovered.text, quality=assessStatement(clause);
-        const relevance=quality.accepted ? validateKjvRelevance(clause) : null;
-        evaluations.push({text:clause,kind:discovered.kind,grammaticality:quality,searchability:relevance ? {searchable:true,matchedText:relevance.text,matchingVerseCount:relevance.verses.length} : {searchable:false,reason:quality.accepted?'no-sufficient-KJV-match':'not-a-recognized-grammatical-form'}});
-        if(!quality.accepted || !relevance) continue;
+        const clause=discovered.text, grammar=assessGrammaticalForm(clause);
+        const relevance=grammar.accepted ? validateKjvRelevance(clause) : null;
+        evaluations.push({text:clause,kind:discovered.kind,grammaticality:grammar,searchability:relevance ? {searchable:true,matchedText:relevance.text,matchingVerseCount:relevance.verses.length} : {searchable:false,reason:grammar.accepted?'no-sufficient-KJV-match':'not-a-recognized-grammatical-form'}});
+        if(!grammar.accepted || !relevance) continue;
         const criteriaQuery='"'+relevance.text+'"';
         candidates.push({
           phrase:clause,sourceUnit:sentence,sourceUnitIndex:index,clauseKind:discovered.kind,
-          wordCount:quality.wordCount,contentWordCount:quality.contentWordCount,
+          wordCount:grammar.wordCount,contentWordCount:grammar.contentWordCount,
           criteriaQuery,matchingVerses:relevance.verses,
-          qualityReasons:['grammatical-form assessment passed ('+quality.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+quality.wordCount+' statement words','all matching KJV verses retained ('+relevance.verses.length+')'],
+          qualityReasons:['grammatical-form assessment passed ('+quality.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+grammar.wordCount+' statement words','all matching KJV verses retained ('+relevance.verses.length+')'],
           reviewStatus:'PENDING'
         });
       }
