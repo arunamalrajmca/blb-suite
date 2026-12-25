@@ -156,7 +156,8 @@ function installGenericClauseExtractionResearch() {
     const seedLength=Math.min(5,statementWords.length);
     for(let start=0;start<=statementWords.length-seedLength;start++) {
         const seed=statementWords.slice(start,start+seedLength);
-        if(contentWordCount(seed)<2) continue;
+        const exactSingleContentSeed=seedLength===statementWords.length && seedLength>=4 && contentWordCount(seed)===1;
+        if(contentWordCount(seed)<2 && !exactSingleContentSeed) continue;
         for(const record of normalizedKjvVerses) {
           const verse=record.entry, verseWords=record.words;
           if(verseWords.length<seedLength) continue;
@@ -171,7 +172,8 @@ function installGenericClauseExtractionResearch() {
             let right=seedLength;
             while(start+right<statementWords.length && verseStart+right<verseWords.length && statementWords[start+right]===verseWords[verseStart+right]) right++;
             const length=left+right, matchedWords=statementWords.slice(start-left,start+right);
-            if(contentWordCount(matchedWords)<2) continue;
+            const exactSingleContentMatch=matchedWords.length===statementWords.length && matchedWords.length>=4 && contentWordCount(matchedWords)===1;
+            if(contentWordCount(matchedWords)<2 && !exactSingleContentMatch) continue;
             const text=matchedWords.join(' ');
             let group=matchesByText.get(text);
             if(!group) {group={start:start-left,end:start+right,length,text,verses:[]};matchesByText.set(text,group);}
@@ -190,7 +192,9 @@ function installGenericClauseExtractionResearch() {
     // (for example, "at the end of the year"). Require a modest content-word
     // density as a separate search-quality check; grammar remains independent.
     const matchedContentWords=contentWordCount(words(best.text));
-    if(matchedContentWords/best.length<0.4) return null;
+    const exactSingleContentPhrase=matchedContentWords===1 && best.length>=4 &&
+      best.length===statementWords.length && best.verses.length===1;
+    if(matchedContentWords/best.length<0.4 && !exactSingleContentPhrase) return null;
     return best;
   }
   function discoverGenericClauseCandidates(selectionText) {
