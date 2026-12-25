@@ -9,8 +9,7 @@ const makeGenericClauseResearchEvaluator = () => new Function('selectionText', `
   installGenericClauseExtractionResearch();
   return (async () => {
     await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-    return compareGenericClauseExtraction(selectionText);
+    return discoverGenericClauseCandidates(selectionText);
   })();
 `);
 
@@ -469,130 +468,33 @@ test('generic partial KJV quotation selected from an unrelated webpage routes to
 
 
 
-test('generic clause research compares whole-selection and context-unit extraction', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
-    'An unrelated article discusses a difficult question. The just shall live by faith.\\n\\nReaders may also consider “that he gave his only begotten Son.”');
 
-  expect(result.units.length).toBeGreaterThan(1);
+test('independent discovery finds a coherent KJV clause in an arbitrary selection', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'A short reflection on belief: The just shall live by faith.');
   expect(result.candidates.length).toBeGreaterThan(0);
+  expect(result.candidates.some(item => item.phrase === 'the just shall live by faith')).toBe(true);
   expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
-  expect(result.candidates.every(item => item.provenance.length > 0)).toBe(true);
-  expect(result.reviewQueue).toHaveLength(result.candidates.length);
-  expect(result.candidates.some(item => item.phrase.includes('live by faith'))).toBe(true);
-  expect(result.candidates.some(item => item.phrase.includes('only begotten son'))).toBe(true);
+  expect(result.candidates.every(item => item.qualityReasons.length >= 4)).toBe(true);
 });
 
-test('generic clause research preserves conjunctions and source context', async ({ extensionWorker }) => {
+test('independent discovery rejects incidental KJV fragments in ordinary prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
-    'The article explains that grace and peace are central themes. The just shall live by faith.');
-
-  expect(result.source).toContain('grace and peace');
-  expect(result.units.some(unit => unit.includes('grace and peace'))).toBe(true);
-  expect(result.candidates.every(item => item.sourceExcerpt.length > 0)).toBe(true);
-  expect(result.candidates.some(item => item.provenance.includes('whole-enhanced'))).toBe(true);
-});
-
-test('generic clause research returns an empty review queue for unrelated prose', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
-    'This article compares publishing methods, archival systems, and modern research workflows.');
-
+    'The report was prepared at the end of the year after the committee reviewed several unrelated archives and publishing workflows.');
   expect(result.candidates).toEqual([]);
   expect(result.reviewQueue).toEqual([]);
 });
 
+test('independent discovery returns no candidates for prose without KJV search material', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'This article compares publishing methods, archival systems, and modern research workflows.');
+  expect(result.candidates).toEqual([]);
+  expect(result.reviewQueue).toEqual([]);
+});
 
-// Source-based pilot for Joel Hayes's 250-point article.
-// The article's original Substack URL is retained as provenance. Its complete
-// numbered text is read at test time from the author's accessible Substack
-// republication; no article text or fixed phrase inventory is committed.
-test('generic clause research compares the complete 250-point article with point-level contexts', async ({
-  page, extensionWorker
-}) => {
-  const originalSubstackUrl =
-    'https://joelhayes.substack.com/p/250-things-the-holy-spirit-does-for';
-  const accessibleRepublicationUrl =
-    'https://www.supplyofgrace.com/p/250-things-the-holy-spirit-does-for-us';
-
-  await page.goto(accessibleRepublicationUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  const points = await page.evaluate(() => {
-    const lines = document.body.innerText.split(/\r?\n/);
-    const parsed = [];
-    for (const line of lines) {
-      const match = line.match(/^\s*(\d{1,3})\.\s+(.*)$/);
-      if (match) {
-        parsed.push({ number: Number(match[1]), text: match[2].trim() });
-      } else if (parsed.length && line.trim()) {
-        parsed[parsed.length - 1].text += ' ' + line.trim();
-      }
-    }
-    return parsed.filter(point => point.number >= 1 && point.number <= 250);
-  });
-
-  expect(points).toHaveLength(250);
-  expect(points.map(point => point.number)).toEqual(
-    Array.from({ length: 250 }, (_, index) => index + 1)
-  );
-  expect(points[249].text.length).toBeGreaterThan(200);
-
-  const report = await extensionWorker.evaluate(async ({ points, originalSubstackUrl, accessibleRepublicationUrl }) => {
-    await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-
-    const fullSelection = points
-      .map(point => point.number + '. ' + point.text)
-      .join('\n\n');
-    const wholeArticle = compareGenericClauseExtraction(fullSelection);
-
-    const pointResults = [];
-    for (const point of points) {
-      const result = compareGenericClauseExtraction(point.number + '. ' + point.text);
-      pointResults.push({
-        pointNumber: point.number,
-        sourceCharacters: point.text.length,
-        unitCount: result.units.length,
-        contextCandidateCount: result.candidates.filter(item =>
-          item.provenance.some(source => source.startsWith('context-'))
-        ).length,
-        provenance: [...new Set(result.candidates.flatMap(item =>
-          item.provenance.filter(source => source.startsWith('context-'))
-        ))],
-        pendingContextCount: result.candidates.filter(item =>
-          item.reviewStatus === 'PENDING' &&
-          item.provenance.some(source => source.startsWith('context-'))
-        ).length
-      });
-    }
-
-    return {
-      source: {
-        originalSubstackUrl,
-        accessibleRepublicationUrl,
-        pointCount: points.length,
-        totalCharacters: fullSelection.length
-      },
-      wholeSelection: {
-        unitCount: wholeArticle.units.length,
-        legacyTermCount: wholeArticle.strategyA.legacyTerms.length,
-        enhancedTermCount: wholeArticle.strategyA.enhancedTerms.length,
-        candidateCount: wholeArticle.candidates.length,
-        pendingCount: wholeArticle.reviewQueue.filter(item => item.status === 'PENDING').length
-      },
-      pointLevel: {
-        pointCount: pointResults.length,
-        pointsWithCandidates: pointResults.filter(item => item.candidateCount > 0).length,
-        totalContextCandidates: pointResults.reduce((sum, item) => sum + item.contextCandidateCount, 0),
-        totalPendingContextCandidates: pointResults.reduce((sum, item) => sum + item.pendingContextCount, 0),
-        results: pointResults
-      }
-    };
-  }, { points, originalSubstackUrl, accessibleRepublicationUrl });
-
-  // Log only counts, point numbers, and provenance. Do not copy the article's
-  // copyrighted prose or candidate excerpts into CI logs or repository files.
-  console.log('[JOEL-HAYES-250-POINT-PILOT]', JSON.stringify(report));
-  expect(report.source.pointCount).toBe(250);
-  expect(report.pointLevel.pointCount).toBe(250);
-  expect(report.pointLevel.totalPendingContextCandidates).toBe(report.pointLevel.totalContextCandidates);
-  expect(report.wholeSelection.pendingCount).toBe(report.wholeSelection.candidateCount);
-  expect(report.pointLevel.results.every(item => item.pointNumber >= 1 && item.pointNumber <= 250)).toBe(true);
+test('independent discovery implementation does not call the existing phrase extractors', () => {
+  const source = installGenericClauseExtractionResearch.toString();
+  expect(source).not.toContain('extractResidualProseShortCriteriaQuery');
+  expect(source).not.toContain('extractKjvPassageSearchQuery');
+  expect(source).not.toContain('compareGenericClauseExtraction');
 });
