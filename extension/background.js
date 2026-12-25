@@ -3685,7 +3685,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   const queuedAt = Date.now();
   const tabId = sender?.tab?.id ?? null;
-  recordMultiVerseQueueAdmission(tabId);
   const requestId = typeof message.requestId === 'string' ? message.requestId.trim() : '';
   if (!requestId || requestId.length > 128) {
     sendResponse({ok:false, error:'Invalid Multi-Verse queue request ID'});
@@ -3693,6 +3692,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   console.info('[BLB MV timing]', {stage:'queue-request-received', tabId, requestId, queuedAt});
   const respondSafely = response => {
+    // Notify the originating selection only after the durable FIFO slot has
+    // been reserved and the handoff response is ready to send.
+    recordMultiVerseQueueAdmission(tabId);
     try { sendResponse(response); } catch (_) {}
   };
   grantMultiVersePostSlot(MULTIVERSE_POST_MIN_INTERVAL_MS, tabId, queuedAt, requestId).then(
