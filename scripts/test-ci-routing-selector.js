@@ -364,6 +364,7 @@ try {
   write('extension/background.js', '// generic clause production integration\n');
   write('extension/selection-text-helpers.js', '// generic clause helper integration\n');
   write('tests/browser/generic-selection-extraction.spec.js', '// production integration regression\n');
+  write('tests/fixtures/generic-clause-extraction-research.js', '// clause extraction research fixture\\n');
   write('scripts/ci-routing-registry.mjs', '// routing registry update\n');
   write('scripts/test-suite-inventory.json', '{}\n');
   commit('integrate generic clause extraction');
