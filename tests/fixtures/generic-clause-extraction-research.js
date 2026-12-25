@@ -126,6 +126,11 @@ function installGenericClauseExtractionResearch() {
       const markerContinuation=clauseBoundary>=0 && connector==='that' &&
         /^(?:and|but|yet|nor|or)\b/i.test(text.slice(clauseBoundary+1).trim());
       if(clauseBoundary>=0 && !markerContinuation) text=text.slice(0,clauseBoundary).trim();
+      const independentContinuation=/,\s*(?:and|but|yet|or|nor)\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\b)/i.exec(text);
+      if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
+      if(words(text).length && !found.some(item=>item.text===text)) {
+        found.push({text,kind:coordinated?'coordinated-clause':'subordinate-clause'});
+      }
       if(connector==='that') {
         let contentClause=sentence.slice(match.index+match[0].length).trim();
         const contentBoundary=contentClause.search(/[,;:—–]/);
@@ -137,11 +142,6 @@ function installGenericClauseExtractionResearch() {
         if(words(contentClause).length && !found.some(item=>item.text===contentClause)) {
           found.push({text:contentClause,kind:'content-clause'});
         }
-      }
-      const independentContinuation=/,\s*(?:and|but|yet|or|nor)\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\b)/i.exec(text);
-      if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
-      if(words(text).length && !found.some(item=>item.text===text)) {
-        found.push({text,kind:coordinated?'coordinated-clause':'subordinate-clause'});
       }
     }
     // Punctuation can delimit a complete clause even when no grammatical
