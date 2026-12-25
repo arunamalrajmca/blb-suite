@@ -3,7 +3,7 @@
 // with a strong contiguous KJV match are returned as Criteria candidates.
 // The grammar assessor is intentionally conservative and heuristic.
 (function(global) {
-// Test-only research: discover clauses from selection context before KJV validation.
+// Discover clauses from selection context before KJV validation.
 function installGenericClauseExtractionProduction() {
   const stop = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
@@ -169,6 +169,18 @@ function installGenericClauseExtractionProduction() {
     }
     return found;
   }
+  const normalizedVerseWordsCache = new Map();
+  function getNormalizedVerseWords(verseIndex, verse) {
+    if (normalizedVerseWordsCache.has(verseIndex)) return normalizedVerseWordsCache.get(verseIndex);
+    const normalized = words(verse?.[3]);
+    normalizedVerseWordsCache.set(verseIndex, normalized);
+    // Keep memory bounded on older machines and unusually broad selections.
+    if (normalizedVerseWordsCache.size > 512) {
+      const oldest = normalizedVerseWordsCache.keys().next().value;
+      normalizedVerseWordsCache.delete(oldest);
+    }
+    return normalized;
+  }
   // Production validation uses the existing compact word-to-verse postings
   // index. It examines only verses containing a rare word from each candidate
   // seed, then verifies the complete contiguous phrase. This avoids normalizing
@@ -198,7 +210,7 @@ function installGenericClauseExtractionProduction() {
       for(const verseIndex of verseIndexes) {
         const verse=KJV_CORPUS_VERSES[verseIndex];
         if(!verse) continue;
-        const verseWords=words(verse[3]);
+        const verseWords=getNormalizedVerseWords(verseIndex,verse);
         if(verseWords.length<seedLength) continue;
         for(let verseStart=0;verseStart<=verseWords.length-seedLength;verseStart++) {
           let same=true;
