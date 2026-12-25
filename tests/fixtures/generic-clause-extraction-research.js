@@ -61,36 +61,49 @@ function installGenericClauseExtractionResearch() {
   }
   function validateKjvRelevance(clause) {
     const sentenceWords=words(clause);
-    if(sentenceWords.length<5 || typeof findExactKjvPhraseInLoadedCorpus!=='function') return null;
-    let best=null;
+    if(sentenceWords.length<5 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
+    const matchesByText=new Map();
     for(let start=0;start<=sentenceWords.length-5;start++) {
       const seed=sentenceWords.slice(start,start+5);
-      // Require at least three meaningful words in the matching run. This
-      // rejects generic overlaps such as "the end of the year".
+      // Require at least two meaningful words in the seed, then at least
+      // three in the complete contiguous match.
       if(seed.filter(word=>!stop.has(word)).length<2) continue;
-      const verse=findExactKjvPhraseInLoadedCorpus(seed);
-      if(!verse) continue;
-      const verseWords=words(verse[3]);
-      for(let verseStart=0;verseStart<=verseWords.length-5;verseStart++) {
-        let same=true;
-        for(let offset=0;offset<5;offset++) {
-          if(verseWords[verseStart+offset]!==seed[offset]) {same=false;break;}
-        }
-        if(!same) continue;
-        let left=0;
-        while(start-left-1>=0 && verseStart-left-1>=0
-          && sentenceWords[start-left-1]===verseWords[verseStart-left-1]) left++;
-        let right=5;
-        while(start+right<sentenceWords.length && verseStart+right<verseWords.length
-          && sentenceWords[start+right]===verseWords[verseStart+right]) right++;
-        const length=left+right;
-        const matchedWords=sentenceWords.slice(start-left,start+right);
-        if(matchedWords.filter(word=>!stop.has(word)).length<3) continue;
-        if(!best || length>best.length) {
-          best={start:start-left,end:start+right,length,text:matchedWords.join(' ')};
+      const seedText=' '+seed.join(' ')+' ';
+      for(const verse of KJV_CORPUS_VERSES) {
+        const verseWords=words(verse?.[3]);
+        if(verseWords.length<5) continue;
+        for(let verseStart=0;verseStart<=verseWords.length-5;verseStart++) {
+          let same=true;
+          for(let offset=0;offset<5;offset++) {
+            if(verseWords[verseStart+offset]!==seed[offset]) {same=false;break;}
+          }
+          if(!same) continue;
+          let left=0;
+          while(start-left-1>=0 && verseStart-left-1>=0
+            && sentenceWords[start-left-1]===verseWords[verseStart-left-1]) left++;
+          let right=5;
+          while(start+right<sentenceWords.length && verseStart+right<verseWords.length
+            && sentenceWords[start+right]===verseWords[verseStart+right]) right++;
+          const length=left+right;
+          const matchedWords=sentenceWords.slice(start-left,start+right);
+          if(matchedWords.filter(word=>!stop.has(word)).length<3) continue;
+          const text=matchedWords.join(' ');
+          let group=matchesByText.get(text);
+          if(!group) {
+            group={start:start-left,end:start+right,length,text,verses:[]};
+            matchesByText.set(text,group);
+          }
+          const verseId=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+          if(!group.verses.some(item=>item.id===verseId)) {
+            group.verses.push({id:verseId,book:verse[0],chapter:verse[1],verse:verse[2]});
+          }
         }
       }
     }
+    const ranked=[...matchesByText.values()].sort((a,b)=>
+      b.length-a.length || b.verses.length-a.verses.length
+    );
+    const best=ranked[0]||null;
     if(!best || best.length<5 || best.length/sentenceWords.length<0.5) return null;
     return best;
   }
@@ -125,7 +138,8 @@ function installGenericClauseExtractionResearch() {
           wordCount:quality.wordCount,
           contentWordCount:quality.contentWordCount,
           criteriaQuery,
-          qualityReasons:[quality.wordCount+' words in discovered '+discovered.kind,quality.contentWordCount+' content words','candidate preserved in original wording','KJV overlap covers '+relevance.length+' of '+quality.wordCount+' candidate words and contains at least three meaningful words'],
+          matchingVerses:relevance.verses,
+          qualityReasons:[quality.wordCount+' words in discovered '+discovered.kind,quality.contentWordCount+' content words','candidate preserved in original wording','KJV overlap covers '+relevance.length+' of '+quality.wordCount+' candidate words and contains at least three meaningful words','all matching KJV verses retained ('+relevance.verses.length+')'],
           reviewStatus:'PENDING'
         });
       }
@@ -134,7 +148,7 @@ function installGenericClauseExtractionResearch() {
     return {
       source,references:references.map(ref=>({book:ref.book,chapter:ref.chapter,from:ref.from,to:ref.to})),
       residualText,units,unitEvaluations,candidates,
-      reviewQueue:candidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,qualityReasons:item.qualityReasons})),
+      reviewQueue:candidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,matchingVerses:item.matchingVerses,qualityReasons:item.qualityReasons})),
       diagnostics:{ready:true,referenceCount:references.length,sentenceCount:units.length,candidateCount:candidates.length}
     };
   }
