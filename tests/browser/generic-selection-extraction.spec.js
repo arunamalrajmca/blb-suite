@@ -997,7 +997,7 @@ test('independent varied selections produce an unlabelled human-review artifact'
   for (const row of rows) {
     for (const candidate of row.candidates) {
       expect(candidate.criteriaQuery, `Search query must not end in a dangling coordinator: ${candidate.criteriaQuery}`)
-        .not.toMatch(/\\b(?:and|but|or|nor|yet)\"$/i);
+        .not.toMatch(/\b(?:and|but|or|nor|yet)"$/i);
     }
   }
   for (const id of ['no-scripture-overlap-short', 'no-scripture-overlap-long', 'generic-phrase-negative']) {
