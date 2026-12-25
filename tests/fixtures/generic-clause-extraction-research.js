@@ -172,6 +172,11 @@ function installGenericClauseExtractionResearch() {
     );
     const best=ranked[0]||null;
     if(!best || best.length/statementWords.length<0.5) return null;
+    // A long match made mostly of grammatical filler is often incidental
+    // (for example, "at the end of the year"). Require a modest content-word
+    // density as a separate search-quality check; grammar remains independent.
+    const matchedContentWords=contentWordCount(words(best.text));
+    if(matchedContentWords/best.length<0.4) return null;
     return best;
   }
   function discoverGenericClauseCandidates(selectionText) {
