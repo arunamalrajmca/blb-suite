@@ -1106,3 +1106,39 @@ test('broader independent grammatical non-Scripture selections never enter the c
     candidates: result.candidates.length
   }))));
 });
+
+
+test('production routing discovers an embedded KJV clause and retains every matching verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection =
+      "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.";
+    const discovery = discoverGenericClauseCandidates(selection);
+    const decision = await classifySelectionForBlb(selection);
+    const candidate = discovery.candidates.find(item =>
+      item.criteriaQuery === '"the just shall live by faith"'
+    );
+    return {
+      candidate: candidate ? {
+        criteriaQuery: candidate.criteriaQuery,
+        matchingVerses: candidate.matchingVerses.map(item => item.id).sort()
+      } : null,
+      decision: {
+        valid: decision.valid,
+        type: decision.type,
+        query: decision.kjvPassageQuery || ''
+      }
+    };
+  });
+
+  expect(result.candidate).not.toBeNull();
+  expect(result.candidate.criteriaQuery).toBe('"the just shall live by faith"');
+  expect(result.candidate.matchingVerses).toEqual([
+    '45:1:17',
+    '48:3:11',
+    '58:10:38'
+  ]);
+  expect(result.decision.valid).toBe(true);
+  expect(result.decision.type).toBe('KJV_PASSAGE');
+  expect(result.decision.query).toContain('"the just shall live by faith"');
+});
