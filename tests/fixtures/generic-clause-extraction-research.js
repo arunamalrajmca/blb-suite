@@ -75,10 +75,11 @@ function installGenericClauseExtractionResearch() {
       }
     }
 
-    const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','for','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
-    if(predicateIndex>=0 && prepositions.has(tokens[0]) && tokens.slice(predicateIndex+1).some(word=>subjectPronouns.has(word))) inverted=true;
+    const prepositions=new Set(['about','above','across','after','against','among','around','at','before','behind','below','beneath','beside','between','beyond','by','despite','during','from','in','inside','into','near','of','off','on','onto','out','outside','over','through','throughout','to','toward','under','until','unto','upon','with','within','without']);
+    const subjectStart=['and','but','for','yet'].includes(tokens[0])?1:0;
+    if(predicateIndex>=0 && prepositions.has(tokens[subjectStart]) && tokens.slice(predicateIndex+1).some(word=>subjectPronouns.has(word))) inverted=true;
     const hasSubjectBefore=index=>{
-      const prefix=tokens.slice(0,index);
+      const prefix=tokens.slice(subjectStart,index);
       if(!prefix.length || prepositions.has(prefix[0])) return false;
       return prefix.some(word=>subjectPronouns.has(word) || (!stop.has(word) && !prepositions.has(word) && !/^(?:ly)$/.test(word)));
     };
