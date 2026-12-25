@@ -53,7 +53,9 @@ function installGenericClauseExtractionResearch() {
       }
     }
     if(predicateIndex<0) return {accepted:false,reason:'no-finite-predicate'};
-    const hasSubjectOrImperative=predicateIndex>0 || (tokens[0]==='be' && tokens.length>1);
+    const subjectPronouns=new Set(['i','we','you','he','she','they','ye','thou']);
+    const hasSubjectBefore=contentWordCount(tokens.slice(0,predicateIndex))>0 || tokens.slice(0,predicateIndex).some(word=>subjectPronouns.has(word));
+    const hasSubjectOrImperative=hasSubjectBefore || (tokens[0]==='be' && tokens.length>1);
     if(!hasSubjectOrImperative) return {accepted:false,reason:'no-subject-or-imperative'};
     return {accepted:true,predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
   }
