@@ -5,7 +5,6 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "study-session-service.js",
   "site-feature-permission-lifecycle.js",
   "selection-text-helpers.js",
-  "generic-clause-extraction.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
   "case-sensitive-search-core.js",
