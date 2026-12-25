@@ -65,6 +65,14 @@ test('grammatical fragments and dependent clauses are accepted without semantic-
   }
 });
 
+test('an introductory content-clause that is not mislabeled as a relative clause', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'That God is love.');
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality).toMatchObject({
+    accepted: true,
+    form: 'clause'
+  });
+});
+
 test('a stranded preposition in a grammatical relative construction is not rejected by a suffix blacklist', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeEvaluator(), 'The man I spoke to.');
   expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
