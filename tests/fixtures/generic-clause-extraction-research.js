@@ -128,7 +128,7 @@ function installGenericClauseExtractionResearch() {
         const contentBoundary=contentClause.search(/[,;:—–]/);
         if(contentBoundary>=0) {
           const continuation=contentClause.slice(contentBoundary+1).trim();
-          const sharedPredicate=/^(?:and|but|yet|nor|or)\\b/i.test(continuation);
+          const sharedPredicate=/^(?:and|but|yet|nor|or)\b/i.test(continuation);
           if(!sharedPredicate) contentClause=contentClause.slice(0,contentBoundary).trim();
         }
         if(words(contentClause).length && !found.some(item=>item.text===contentClause)) {
@@ -160,9 +160,9 @@ function installGenericClauseExtractionResearch() {
   let normalizedKjvVerses=null;
   function validateKjvRelevance(statement) {
     const statementWords=words(statement);
-    // Searchability has its own threshold: a useful query needs at least two
-    // content words in an exact contiguous KJV match. Grammatical acceptability
-    // is assessed independently and does not imply a search result.
+    // Searchability is separate from grammar. Normally a contiguous KJV match
+    // needs two content words; an exact, sufficiently long, unique full-phrase
+    // match may qualify with one distinctive content word.
     if(statementWords.length<2 || !Array.isArray(KJV_CORPUS_VERSES)) return null;
     if(!normalizedKjvVerses) normalizedKjvVerses=KJV_CORPUS_VERSES.map(entry=>({entry,words:words(entry?.[3])}));
     const matchesByText=new Map();
