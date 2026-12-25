@@ -191,6 +191,14 @@ try {
     entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
   'generic selection extraction changes must allocate their dedicated References matrix job: ' + matrix.output);
 
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: 'tests/browser/generic-statement-meaningfulness.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', true, 'generic clause grammar research spec');
+  assert.ok(matrix.entries.some(entry => entry.group === 'generic-clause-grammar-research' &&
+    entry.file === 'tests/browser/generic-statement-meaningfulness.spec.js'),
+  'generic clause grammar research changes must allocate their dedicated References matrix job: ' + matrix.output);
+
   // Keep fixed-source BLB diagnostics out of routine generic regression jobs.
   matrix = referenceMatrixResult({
     CHANGED_SPECS: 'tests/browser/multiverse-contiguous-range-routing.spec.js'
@@ -294,6 +302,7 @@ try {
     'tests/browser/case-sensitive-routing-behavior.spec.js',
     'tests/browser/kjv-corpus-lazy-loading.spec.js',
     'tests/browser/generic-selection-extraction.spec.js',
+    'tests/browser/generic-statement-meaningfulness.spec.js',
     'tests/browser/arbitrary-webpage-selection-matrix.spec.js',
     'tests/browser/explicit-reference-phrase-index-guard.spec.js',
     'tests/browser/performance.spec.js',
