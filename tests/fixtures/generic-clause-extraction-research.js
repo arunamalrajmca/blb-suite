@@ -28,7 +28,7 @@ function installGenericClauseExtractionResearch() {
     // Discover subordinate clauses from grammatical introducers only when
     // enough material follows to form a clause. This does not split at every
     // conjunction or comma, and it runs before any KJV lookup.
-    const marker=/\\b(that|because|although|when|while|whereas|if|unless|since|after|before|though|which|who|whom|whose|where|until|once|lest|for|but|yet|nor|or|and)\\b/gi;
+    const marker=/\b(that|because|although|when|while|whereas|if|unless|since|after|before|though|which|who|whom|whose|where|until|once|lest|for|but|yet|nor|or|and)\b/gi;
     let match;
     while((match=marker.exec(sentence))) {
       const connector=match[1].toLowerCase();
