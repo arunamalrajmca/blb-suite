@@ -508,6 +508,13 @@
           "requiredText": [
             "a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not"
           ]
+        },
+        {
+          "path": "tests/browser/generic-selection-extraction.spec.js",
+          "requiredText": [
+            "production routing discovers an embedded KJV clause and retains every matching verse",
+            "production routing discovers an embedded quoted KJV clause after editorial framing"
+          ]
         }
       ],
       "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."
@@ -1304,6 +1311,20 @@
         }
       ],
       "gap": "PDF URL classification, preference eligibility, and local-PDF handoff are directly exercised; finer branch-level coverage is not yet measured."
+    },
+    {
+      "path": "extension/generic-clause-extraction.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/generic-selection-extraction.spec.js",
+          "requiredText": [
+            "production routing discovers an embedded KJV clause and retains every matching verse",
+            "production routing discovers an embedded quoted KJV clause after editorial framing"
+          ]
+        }
+      ],
+      "gap": "Clause discovery and KJV relevance validation are directly exercised through production selection classification; grammar remains a heuristic rather than a full parser."
     }
   ]
 }
