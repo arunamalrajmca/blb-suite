@@ -7127,10 +7127,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // source. The ordinary residual scanner gets its collapsed parsing copy;
     // generic clause discovery gets the same cleaned text with list boundaries
     // intact, avoiding a second expensive cited-verse removal pass.
-    let genericClauseSource = normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
-    genericClauseSource = removeKjvVerseTextFromSelection(genericClauseSource, combinedRefs);
-    genericClauseSource = normalizeMixedReferenceResidualText(genericClauseSource);
-    let residualText = normalizeSelectedScriptureText(genericClauseSource);
+    // Keep the original line-preserving source for the generic extractor.
+    // discoverGenericClauseProductionCandidates performs reference-label and
+    // cited-verse removal itself. Pre-cleaning it here would remove cited
+    // wording twice and could consume independent clauses later in a large
+    // selection. The legacy scanner uses its own cleaned, collapsed copy.
+    const genericClauseSource = normalizeSelectedScriptureTextPreservingLineBreaks(selectionText);
+    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    residualText = normalizeSelectedScriptureText(residualText);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
