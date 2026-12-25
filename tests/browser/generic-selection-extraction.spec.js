@@ -515,10 +515,10 @@ test('generic clause research compares the complete 250-point article with point
 
   await page.goto(accessibleRepublicationUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
   const points = await page.evaluate(() => {
-    const lines = document.body.innerText.split(/\\r?\\n/);
+    const lines = document.body.innerText.split(/\r?\n/);
     const parsed = [];
     for (const line of lines) {
-      const match = line.match(/^\\s*(\\d{1,3})\\.\\s+(.*)$/);
+      const match = line.match(/^\s*(\d{1,3})\.\s+(.*)$/);
       if (match) {
         parsed.push({ number: Number(match[1]), text: match[2].trim() });
       } else if (parsed.length && line.trim()) {
@@ -540,7 +540,7 @@ test('generic clause research compares the complete 250-point article with point
 
     const fullSelection = points
       .map(point => point.number + '. ' + point.text)
-      .join('\\n\\n');
+      .join('\n\n');
     const wholeArticle = compareGenericClauseExtraction(fullSelection);
 
     const pointResults = [];
