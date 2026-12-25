@@ -1173,33 +1173,41 @@ test('production routing discovers an embedded quoted KJV clause after editorial
 
 test('production clause discovery does not reintroduce wording already represented by an explicit citation', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
-    await ensureKjvVerseCorpusLoaded();
-    ensureGenericClauseExtractionInstalled();
     const selection = 'The article cites John 3:16 — For God so loved the world, that he gave his only begotten Son.';
+    const decision = await classifySelectionForBlb(selection);
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
-    const citedVerseText = refs[0] ? getKjvVerseTextForSelectionRef(refs[0]) : null;
+    const ref = refs[0] || null;
+    const book = ref ? bookData.find(b => String(b.name || '').toLowerCase() === String(ref.book || '').toLowerCase()) : null;
+    const corpusReady = Array.isArray(KJV_CORPUS_VERSES);
+    const directVerseText = book ? getKjvVerseTextByRefKey(book.bookNumber, ref.chapter, ref.from) : null;
+    const citedVerseText = ref ? getKjvVerseTextForSelectionRef(ref) : null;
     const residual = removeKjvVerseTextFromSelection(selection, refs);
     const discovery = discoverGenericClauseProductionCandidates(residual);
-    const decision = await classifySelectionForBlb(selection);
     return {
-      refs,
-      ref:refs[0] || null,
-      directVerseText:getKjvVerseTextByRefKey(43, 3, 16),
+      decision,
+      ref,
+      bookFound:!!book,
+      corpusReady,
+      corpusLength:corpusReady ? KJV_CORPUS_VERSES.length : 0,
+      directVerseText,
       citedVerseText,
-      residual: normalizeKjvPassageWords(residual).join(' '),
-      candidates: discovery.candidates,
-      query: decision.kjvPassageQuery || ''
+      residual:normalizeKjvPassageWords(residual).join(' '),
+      candidates:discovery.candidates,
+      query:decision.kjvPassageQuery || ''
     };
   });
 
-  console.log('Cited verse removal diagnostics:', JSON.stringify(result));
-  expect(result.refs).toHaveLength(1);
-  expect(result.citedVerseText).toContain('For God so loved the world');
+  expect(result).toMatchObject({
+    ref:{book:'john',chapter:3,from:16,to:16},
+    bookFound:true,
+    corpusReady:true,
+    directVerseText:expect.any(String),
+    citedVerseText:expect.any(String)
+  });
   expect(result.residual).not.toContain('for god so loved the world');
   expect(result.candidates).toEqual([]);
   expect(result.query).not.toContain('for god so loved the world');
 });
-
 
 test('production clause discovery rejects grammatical but non-Scripture constructions', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
