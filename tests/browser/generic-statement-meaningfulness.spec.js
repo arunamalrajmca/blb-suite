@@ -99,3 +99,20 @@ test('a fragment with a subject but no finite predicate is not accepted', async 
   expect(assessment.accepted).toBe(false);
   expect(assessment.reason).toBe('no-finite-predicate');
 });
+test('inverted predicates and yes-no questions retain their grammatical subject', async ({ extensionWorker }) => {
+  const inverted = await extensionWorker.evaluate(makeEvaluator(), 'By grace are ye saved.');
+  const question = await extensionWorker.evaluate(makeEvaluator(), 'Is God love?');
+  const invertedAssessment = inverted.unitEvaluations[0].evaluations[0].meaningfulness;
+  const questionAssessment = question.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(invertedAssessment.accepted).toBe(true);
+  expect(questionAssessment.accepted).toBe(true);
+});
+
+test('a prepositional phrase alone is not mistaken for the subject of an inverted predicate', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'By grace are saved.');
+  const assessment = result.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(assessment.accepted).toBe(false);
+  expect(assessment.reason).toBe('no-subject-for-predicate');
+});
