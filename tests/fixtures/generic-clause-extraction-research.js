@@ -243,17 +243,7 @@ function installGenericClauseExtractionResearch() {
       }
       unitEvaluations.push({sentence,evaluations});
     }
-    const filteredCandidates=candidates.filter(candidate=>{
-      const candidateTokens=words(candidate.criteriaQuery.replace(/^"|"$/g,''));
-      return !candidates.some(other=>{
-        if(other===candidate || other.sourceUnitIndex!==candidate.sourceUnitIndex) return false;
-        const otherTokens=words(other.criteriaQuery.replace(/^"|"$/g,''));
-        if(otherTokens.length<=candidateTokens.length) return false;
-        const isContained=otherTokens.some((_,start)=>candidateTokens.every((token,offset)=>otherTokens[start+offset]===token));
-        if(!isContained) return false;
-        return candidate.matchingVerses.some(verse=>other.matchingVerses.some(otherVerse=>otherVerse.id===verse.id));
-      });
-    });
+    const filteredCandidates=candidates;
     const uniqueCandidates=[], candidateByQuery=new Map();
     for(const candidate of filteredCandidates) {
       const existing=candidateByQuery.get(candidate.criteriaQuery);
