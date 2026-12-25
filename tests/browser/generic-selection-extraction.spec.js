@@ -634,6 +634,8 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     return {
       id: item.id,
       expected: item.expected,
+      residualText: results[index].residualText,
+      units: results[index].unitEvaluations,
       candidates: candidates.map(candidate => ({
         phrase: candidate.phrase,
         kind: candidate.clauseKind,
