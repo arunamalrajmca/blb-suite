@@ -171,7 +171,7 @@ function installGenericClauseExtractionResearch() {
           phrase:clause,sourceUnit:sentence,sourceUnitIndex:index,clauseKind:discovered.kind,
           wordCount:grammar.wordCount,contentWordCount:grammar.contentWordCount,
           criteriaQuery,matchingVerses:relevance.verses,
-          qualityReasons:['grammatical-form assessment passed ('+quality.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+grammar.wordCount+' statement words','all matching KJV verses retained ('+relevance.verses.length+')'],
+          qualityReasons:['grammatical-form assessment passed ('+grammar.predicateType+')','grammatical acceptability assessed without requiring semantic completeness','candidate preserved in original wording','KJV match covers '+relevance.length+' of '+grammar.wordCount+' candidate words','all matching KJV verses retained ('+relevance.verses.length+')'],
           reviewStatus:'PENDING'
         });
       }
