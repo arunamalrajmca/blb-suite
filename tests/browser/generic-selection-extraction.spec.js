@@ -550,3 +550,93 @@ test('independent discovery rejects incidental conjunction fragments in ordinary
     'The committee reviewed the archives and then prepared a report about its findings.');
   expect(result.candidates).toEqual([]);
 });
+
+
+// Held-out evaluation set: independently authored article-style selections.
+// These examples are not imported from prior phrase inventories or research
+// result lists. Expected phrases are review labels, not discovery inputs.
+test('held-out selections measure useful-clause discovery and empty-result precision', async ({ extensionWorker }) => {
+  const cases = [
+    {
+      id: 'subordinate-clause-in-explanatory-prose',
+      selection: 'The speaker closed the discussion by reminding the group that be ye doers of the word, and not hearers only.',
+      expected: 'that be ye doers of the word, and not hearers only'
+    },
+    {
+      id: 'subordinate-clause-after-although',
+      selection: 'Although the audience had heard many arguments, the love of Christ constraineth us remained the central point of the lesson.',
+      expected: 'the love of Christ constraineth us'
+    },
+    {
+      id: 'coordinated-clause-in-contrast',
+      selection: 'The lesson contrasted human effort with grace, for by grace are ye saved through faith, and that not of yourselves.',
+      expected: 'by grace are ye saved through faith'
+    },
+    {
+      id: 'quotation-after-contextual-introducer',
+      selection: 'The writer explained the purpose of patience and said that charity suffereth long, and is kind.',
+      expected: 'that charity suffereth long, and is kind'
+    },
+    {
+      id: 'independent-clause-in-multi-sentence-selection',
+      selection: 'The first paragraph introduces the historical setting. We walk by faith, not by sight. The final paragraph discusses the audience.',
+      expected: 'We walk by faith, not by sight'
+    },
+    {
+      id: 'coordinated-clause-after-but',
+      selection: 'The account describes the difficulty of the journey, but the LORD is my shepherd; I shall not want.',
+      expected: 'the LORD is my shepherd'
+    },
+    {
+      id: 'reference-separated-from-independent-quotation',
+      selection: 'The article cites Romans 8:28. A soft answer turneth away wrath. The writer then returns to the historical setting.',
+      expected: 'A soft answer turneth away wrath'
+    },
+    {
+      id: 'incidental-common-phrase-negative',
+      selection: 'The report was completed at the end of the year after the committee reviewed several unrelated archives.',
+      expected: null
+    },
+    {
+      id: 'ordinary-modern-prose-negative',
+      selection: 'The project compares digital catalogues, regional publishing systems, and modern methods for organizing research notes.',
+      expected: null
+    },
+    {
+      id: 'short-overlap-negative',
+      selection: 'The editor said the work was good and useful.',
+      expected: null
+    },
+    {
+      id: 'conjunction-without-searchable-clause-negative',
+      selection: 'The committee reviewed the archives and then prepared a report about its findings.',
+      expected: null
+    },
+    {
+      id: 'multi-sentence-with-only-one-relevant-clause',
+      selection: 'The opening section describes the location. The just shall live by faith. The closing section lists publication dates.',
+      expected: 'The just shall live by faith'
+    }
+  ];
+
+  const results = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(), cases.map(item => item.selection));
+  const rows = cases.map((item, index) => {
+    const candidates = results[index].candidates || [];
+    const matched = item.expected
+      ? candidates.some(candidate => candidate.phrase.toLowerCase().includes(item.expected.toLowerCase()))
+      : candidates.length === 0;
+    return {
+      id: item.id,
+      expected: item.expected,
+      candidates: candidates.map(candidate => ({
+        phrase: candidate.phrase,
+        kind: candidate.clauseKind,
+        criteriaQuery: candidate.criteriaQuery
+      })),
+      matched
+    };
+  });
+
+  console.log('HELD_OUT_GENERIC_CLAUSE_EVALUATION', JSON.stringify(rows));
+  expect(rows.filter(row => row.matched)).toHaveLength(cases.length);
+});
