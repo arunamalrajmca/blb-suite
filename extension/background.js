@@ -6324,7 +6324,11 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
 // of lazily building a 31,102-entry Map on the first paragraph selection.
 // BOOKS already contains every chapter's verse count, so chapter offsets can
 // be built once from only the small book/chapter metadata.
-let kjvBookChapterOffsets = null;
+// The generated normalized verse corpus is not stored in canonical
+// book/chapter order. Cache only the chapter currently requested: this avoids
+// assuming a corpus ordering and keeps memory use proportional to cited
+// chapters rather than allocating a second index for all 31,102 verses.
+const kjvVerseChapterEntriesCache = new Map();
 function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
   if (!Array.isArray(KJV_CORPUS_VERSES)) return null;
 
@@ -6333,26 +6337,21 @@ function getKjvVerseTextByRefKey(bookNumber, chapter, verse) {
   const verseNo = Number(verse);
   if (!Number.isInteger(bookNo) || !Number.isInteger(chapterNo) || !Number.isInteger(verseNo) || verseNo < 1) return null;
 
-  if (!kjvBookChapterOffsets) {
-    const offsets = new Map();
-    let offset = 0;
-    for (const book of bookData) {
-      const number = Number(book.bookNumber);
-      const chapterCount = Number(book.chapterCount || book.verses?.length || 0);
-      for (let ch = 1; ch <= chapterCount; ch++) {
-        offsets.set(number + ':' + ch, offset);
-        offset += Number(book.verses?.[ch - 1] || 0);
+  const chapterKey = bookNo + ':' + chapterNo;
+  let chapterEntries = kjvVerseChapterEntriesCache.get(chapterKey);
+  if (!chapterEntries) {
+    chapterEntries = new Map();
+    for (const entry of KJV_CORPUS_VERSES) {
+      if (!entry || Number(entry[0]) !== bookNo || Number(entry[1]) !== chapterNo) continue;
+      const verseNumber = Number(entry[2]);
+      if (Number.isInteger(verseNumber) && verseNumber > 0) {
+        chapterEntries.set(verseNumber, String(entry[3] || '').trim());
       }
     }
-    kjvBookChapterOffsets = offsets;
+    kjvVerseChapterEntriesCache.set(chapterKey, chapterEntries);
   }
 
-  const chapterOffset = kjvBookChapterOffsets.get(bookNo + ':' + chapterNo);
-  if (!Number.isInteger(chapterOffset)) return null;
-  const entry = KJV_CORPUS_VERSES[chapterOffset + verseNo - 1];
-  if (!entry) return null;
-  if (Number(entry[0]) !== bookNo || Number(entry[1]) !== chapterNo || Number(entry[2]) !== verseNo) return null;
-  return String(entry[3] || '').trim() || null;
+  return chapterEntries.get(verseNo) || null;
 }
 
 function getKjvVerseTextForSelectionRef(ref) {
