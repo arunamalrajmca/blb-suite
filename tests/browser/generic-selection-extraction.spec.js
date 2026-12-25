@@ -714,14 +714,17 @@ test('generic clause discovery bounds coordinated clauses at independent continu
   )).toBe(false);
 });
 
-test('generic clause review queue deduplicates identical Criteria queries while retaining provenance', async ({ extensionWorker }) => {
+test('generic clause review queue deduplicates identical Criteria queries across sentences while retaining provenance', async ({ extensionWorker }) => {
+  const repeated = 'The just shall live by faith.';
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
-    'The speaker closed the discussion by reminding the group that be ye doers of the word, and not hearers only.');
+    repeated + ' ' + repeated);
   const matching = result.reviewQueue.filter(item =>
-    item.criteriaQuery === '"be ye doers of the word and not hearers only"'
+    item.criteriaQuery === '"the just shall live by faith"'
   );
+  expect(result.units).toHaveLength(2);
   expect(matching).toHaveLength(1);
-  expect(matching[0].sourceCandidates.length).toBeGreaterThan(1);
+  expect(matching[0].sourceCandidates).toHaveLength(2);
+  expect(matching[0].sourceCandidates.map(item => item.sourceUnitIndex)).toEqual([0, 1]);
   expect(result.diagnostics.rawCandidateCount).toBeGreaterThan(result.diagnostics.candidateCount);
 });
 
