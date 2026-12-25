@@ -52,7 +52,15 @@ function installGenericClauseExtractionResearch() {
       const coordinated=/^(and|but|yet|nor|or|for)$/.test(connector);
       // Coordinators start a candidate after the conjunction; subordinate
       // introducers remain part of the candidate wording.
-      const text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
+      let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
+      // Respect strong grammatical boundaries within a sentence. A semicolon
+      // closes the current clause; a comma plus an explicit new subject after
+      // a coordinator begins a new clause. Do not split shared-subject
+      // predicates such as "charity suffereth long, and is kind".
+      const semicolon=text.indexOf(';');
+      if(semicolon>=0) text=text.slice(0,semicolon).trim();
+      const independentContinuation=/,\\s*(?:and|but|yet|or|nor)\\s+(?=(?:that|this|these|those|he|she|it|they|we|you|I|the|a|an|his|her|their|our)\\b)/i.exec(text);
+      if(independentContinuation) text=text.slice(0,independentContinuation.index).trim();
       if(words(text).length>=5 && !found.some(item=>item.text===text)) {
         found.push({text,kind:coordinated?'coordinated-clause':'subordinate-clause'});
       }
@@ -147,11 +155,28 @@ function installGenericClauseExtractionResearch() {
       }
       unitEvaluations.push({sentence,evaluations});
     }
+    // Multiple discovery paths can converge on the same Criteria query.
+    // Keep one review item while retaining all source provenance and every
+    // matching verse; duplicate candidates must not inflate the review queue.
+    const uniqueCandidates=[], candidateByQuery=new Map();
+    for(const candidate of candidates) {
+      const existing=candidateByQuery.get(candidate.criteriaQuery);
+      if(!existing) {
+        candidate.sourceCandidates=[{phrase:candidate.phrase,sourceUnit:candidate.sourceUnit,sourceUnitIndex:candidate.sourceUnitIndex,kind:candidate.clauseKind}];
+        candidateByQuery.set(candidate.criteriaQuery,candidate);
+        uniqueCandidates.push(candidate);
+        continue;
+      }
+      existing.sourceCandidates.push({phrase:candidate.phrase,sourceUnit:candidate.sourceUnit,sourceUnitIndex:candidate.sourceUnitIndex,kind:candidate.clauseKind});
+      for(const verse of candidate.matchingVerses) {
+        if(!existing.matchingVerses.some(item=>item.id===verse.id)) existing.matchingVerses.push(verse);
+      }
+    }
     return {
       source,references:references.map(ref=>({book:ref.book,chapter:ref.chapter,from:ref.from,to:ref.to})),
-      residualText,units,unitEvaluations,candidates,
-      reviewQueue:candidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,matchingVerses:item.matchingVerses,qualityReasons:item.qualityReasons})),
-      diagnostics:{ready:true,referenceCount:references.length,sentenceCount:units.length,candidateCount:candidates.length}
+      residualText,units,unitEvaluations,candidates:uniqueCandidates,
+      reviewQueue:uniqueCandidates.map((item,index)=>({id:index+1,phrase:item.phrase,status:'PENDING',criteriaQuery:item.criteriaQuery,matchingVerses:item.matchingVerses,sourceCandidates:item.sourceCandidates,qualityReasons:item.qualityReasons})),
+      diagnostics:{ready:true,referenceCount:references.length,sentenceCount:units.length,rawCandidateCount:candidates.length,candidateCount:uniqueCandidates.length}
     };
   }
   globalThis.discoverGenericClauseCandidates=discoverGenericClauseCandidates;
