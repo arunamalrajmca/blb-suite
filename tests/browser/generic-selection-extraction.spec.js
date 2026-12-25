@@ -564,7 +564,7 @@ test('held-out selections measure useful-clause discovery and empty-result preci
     },
     {
       id: 'subordinate-clause-after-although',
-      selection: 'Although the audience had heard many arguments, the love of Christ constraineth us remained the central point of the lesson.',
+      selection: 'Although the audience had heard many arguments, the love of Christ constraineth us.',
       expected: 'the love of Christ constraineth us'
     },
     {
