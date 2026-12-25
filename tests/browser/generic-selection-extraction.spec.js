@@ -482,6 +482,20 @@ test('independent discovery finds a coherent KJV clause in an arbitrary selectio
   expect(result.candidates.every(item => item.qualityReasons.length >= 4)).toBe(true);
 });
 
+test('a clause shared by multiple KJV verses retains every matching verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
+    'The just shall live by faith.');
+  const candidate = result.candidates.find(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(candidate).toBeTruthy();
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['romans:1:17','galatians:3:11','hebrews:10:38'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(3);
+  expect(candidate.criteriaQuery).toBe('"the just shall live by faith"');
+});
+
 test('independent discovery rejects incidental KJV fragments in ordinary prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
     'The report was prepared at the end of the year after the committee reviewed several unrelated archives and publishing workflows.');
