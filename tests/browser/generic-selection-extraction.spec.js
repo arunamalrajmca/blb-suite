@@ -1227,31 +1227,39 @@ test('production clause discovery preserves an independent Scripture clause besi
 test('production clause extraction stays bounded on a representative multi-sentence selection', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    ensureGenericClauseExtractionInstalled();
+    // Force the first production classification in this test to include the
+    // analyzer's one-time initialization cost.
+    delete globalThis.discoverGenericClauseProductionCandidates;
     const selection = [
       "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.",
       "He reminded the class that charity suffereth long, and is kind, while describing the chapter.",
       "The speaker said that by grace are ye saved through faith, and the group discussed the verse."
     ].join(' ');
     const coldStart = performance.now();
-    const cold = discoverGenericClauseProductionCandidates(selection);
+    const coldDecision = await classifySelectionForBlb(selection);
     const coldMs = performance.now() - coldStart;
+    const coldCandidateCount = discoverGenericClauseProductionCandidates(selection).candidates.length;
     const warmStart = performance.now();
-    const warm = discoverGenericClauseProductionCandidates(selection);
+    const warmDecision = await classifySelectionForBlb(selection);
     const warmMs = performance.now() - warmStart;
+    const warmCandidateCount = discoverGenericClauseProductionCandidates(selection).candidates.length;
     return {
       coldMs,
       warmMs,
-      coldCandidateCount: cold.candidates.length,
-      warmCandidateCount: warm.candidates.length
+      coldCandidateCount,
+      warmCandidateCount,
+      coldType: coldDecision.type,
+      warmType: warmDecision.type
     };
   });
 
   console.log(
-    `Generic clause extraction timing: cold=${result.coldMs.toFixed(1)}ms, warm=${result.warmMs.toFixed(1)}ms, candidates=${result.warmCandidateCount}`
+    `Generic clause classification timing: cold=${result.coldMs.toFixed(1)}ms, warm=${result.warmMs.toFixed(1)}ms, candidates=${result.warmCandidateCount}`
   );
   expect(result.coldCandidateCount).toBeGreaterThanOrEqual(3);
   expect(result.warmCandidateCount).toBe(result.coldCandidateCount);
+  expect(result.coldType).toBe('KJV_PASSAGE');
+  expect(result.warmType).toBe('KJV_PASSAGE');
   expect(result.coldMs).toBeLessThan(5000);
   expect(result.warmMs).toBeLessThan(2500);
 });
