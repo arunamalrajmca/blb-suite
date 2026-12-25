@@ -3,17 +3,17 @@
 function normalizeSelectedScriptureTextPreservingLineBreaks(selectionText) {
     return String(selectionText || '')
       .normalize('NFKC')
-      .replace(/[\\u061C\\u200B-\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069\\uFEFF]/g, '')
-      .replace(/[\\u00a0\\u2007\\u202f]/g, ' ')
-      .replace(/[\\u2010-\\u2015\\u2212](?=\\s*\\d)/g, '-')
-      .replace(/\\r\\n?/g, '\\n')
-      .replace(/[\\t\\f\\v ]+/g, ' ')
+      .replace(/[\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '')
+      .replace(/[\u00a0\u2007\u202f]/g, ' ')
+      .replace(/[\u2010-\u2015\u2212](?=\s*\d)/g, '-')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\t\f\v ]+/g, ' ')
       .trim();
   }
 
   function normalizeSelectedScriptureText(selectionText) {
     return normalizeSelectedScriptureTextPreservingLineBreaks(selectionText)
-      .replace(/\\s+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 
