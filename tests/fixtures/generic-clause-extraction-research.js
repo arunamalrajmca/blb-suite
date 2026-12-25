@@ -28,12 +28,16 @@ function installGenericClauseExtractionResearch() {
     // Discover subordinate clauses from grammatical introducers only when
     // enough material follows to form a clause. This does not split at every
     // conjunction or comma, and it runs before any KJV lookup.
-    const marker=/\b(that|because|although|when|while|whereas|if|unless|since|after|before|though)\b/gi;
+    const marker=/\\b(that|because|although|when|while|whereas|if|unless|since|after|before|though|which|who|whom|whose|where|until|once|lest|for|but|yet|nor|or|and)\\b/gi;
     let match;
     while((match=marker.exec(sentence))) {
-      const text=sentence.slice(match.index).trim();
+      const connector=match[1].toLowerCase();
+      const coordinated=/^(and|but|yet|nor|or|for)$/.test(connector);
+      // Coordinators start a candidate after the conjunction; subordinate
+      // introducers remain part of the candidate wording.
+      const text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
       if(words(text).length>=5 && !found.some(item=>item.text===text)) {
-        found.push({text,kind:'subordinate-clause'});
+        found.push({text,kind:coordinated?'coordinated-clause':'subordinate-clause'});
       }
     }
     return found;
@@ -92,7 +96,7 @@ function installGenericClauseExtractionResearch() {
         // KJV lookup happens only after sentence/clause discovery. The match
         // must be substantial in both meaningful-word content and coverage.
         const relevance=validateKjvRelevance(clause);
-        if(!relevance || relevance.length/clause.split(/\\s+/).length<0.5) continue;
+        if(!relevance || relevance.length/words(clause).length<0.5) continue;
         const criteriaQuery='"'+relevance.text+'"';
         candidates.push({
           phrase:clause,
