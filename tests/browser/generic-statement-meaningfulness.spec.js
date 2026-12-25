@@ -65,3 +65,37 @@ test('long selections can contain multiple independently meaningful statements w
   expect(result.candidates.some(item => item.criteriaQuery === '"for god so loved the world"')).toBe(true);
   expect(result.candidates.every(item => item.reviewStatus === 'PENDING')).toBe(true);
 });
+test('dependent clauses are not accepted as standalone meaningful statements', async ({ extensionWorker }) => {
+  const cases = ['Because God is love.', 'Although the Lord is faithful.', 'That God is love.'];
+  for (const input of cases) {
+    const result = await extensionWorker.evaluate(makeEvaluator(), input);
+    const assessment = result.unitEvaluations[0].evaluations[0].meaningfulness;
+    expect(assessment.accepted, input).toBe(false);
+    expect(result.candidates, input).toEqual([]);
+  }
+});
+
+test('a dependent introduction with a complete main clause remains meaningful', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'Because God is love, we rejoice.');
+  const assessment = result.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(assessment.accepted).toBe(true);
+  expect(assessment.predicateType).toBe('main-clause-after-dependent-introduction');
+});
+
+test('questions and recognizable imperatives are assessed as complete thoughts', async ({ extensionWorker }) => {
+  const question = await extensionWorker.evaluate(makeEvaluator(), 'Who is the King?');
+  const imperative = await extensionWorker.evaluate(makeEvaluator(), 'Rejoice in the Lord.');
+
+  expect(question.unitEvaluations[0].evaluations[0].meaningfulness.accepted).toBe(true);
+  expect(imperative.unitEvaluations[0].evaluations[0].meaningfulness.accepted).toBe(true);
+  expect(imperative.unitEvaluations[0].evaluations[0].meaningfulness.predicateType).toBe('imperative');
+});
+
+test('a fragment with a subject but no finite predicate is not accepted', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'The faithful servant of God.');
+  const assessment = result.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(assessment.accepted).toBe(false);
+  expect(assessment.reason).toBe('no-finite-predicate');
+});
