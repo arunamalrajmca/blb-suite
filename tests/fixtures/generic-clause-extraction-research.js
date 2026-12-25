@@ -17,7 +17,10 @@ function installGenericClauseExtractionResearch() {
     const tokens=words(sentence), content=tokens.filter(word=>!stop.has(word));
     if(tokens.length<5) return {accepted:false,reason:'too-short'};
     if(content.length<3) return {accepted:false,reason:'insufficient-content-words'};
-    if(stop.has(tokens[tokens.length-1])) return {accepted:false,reason:'incomplete-ending'};
+    const terminalPronouns=new Set(['me','him','her','it','us','them','thee','thou','you']);
+    if(stop.has(tokens[tokens.length-1]) && !terminalPronouns.has(tokens[tokens.length-1])) {
+      return {accepted:false,reason:'incomplete-ending'};
+    }
     return {accepted:true,wordCount:tokens.length,contentWordCount:content.length};
   }
   // Discover the complete sentence independently. KJV data is used only as a
