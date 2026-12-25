@@ -1183,6 +1183,8 @@ test('production clause discovery does not reintroduce wording already represent
     const decision = await classifySelectionForBlb(selection);
     return {
       refs,
+      ref:refs[0] || null,
+      directVerseText:getKjvVerseTextByRefKey(43, 3, 16),
       citedVerseText,
       residual: normalizeKjvPassageWords(residual).join(' '),
       candidates: discovery.candidates,
@@ -1190,6 +1192,7 @@ test('production clause discovery does not reintroduce wording already represent
     };
   });
 
+  console.log('Cited verse removal diagnostics:', JSON.stringify(result));
   expect(result.refs).toHaveLength(1);
   expect(result.citedVerseText).toContain('For God so loved the world');
   expect(result.residual).not.toContain('for god so loved the world');
