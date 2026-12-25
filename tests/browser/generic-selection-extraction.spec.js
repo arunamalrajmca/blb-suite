@@ -519,10 +519,15 @@ test('independent discovery finds a relevant subordinate clause inside a longer 
   )).toBe(true);
 });
 
-test('independent discovery rejects a short sentence supported only by a generic KJV overlap', async ({ extensionWorker }) => {
+test('independent discovery rejects low-density incidental KJV overlap without rejecting grammatical form', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeGenericClauseResearchEvaluator(),
     'The report was prepared at the end of the year.');
   expect(result.candidates).toEqual([]);
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+  expect(result.unitEvaluations[0].evaluations[0].searchability).toEqual({
+    searchable: false,
+    reason: 'no-sufficient-KJV-match'
+  });
 });
 
 test('independent discovery implementation does not call the existing phrase extractors', () => {
