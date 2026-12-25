@@ -1231,9 +1231,9 @@ test('production clause extraction stays bounded on a representative multi-sente
     // analyzer's one-time initialization cost.
     delete globalThis.discoverGenericClauseProductionCandidates;
     const selection = [
-      "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.",
-      "He reminded the class that charity suffereth long, and is kind, while describing the chapter.",
-      "The speaker said that by grace are ye saved through faith, and the group discussed the verse."
+      "The teacher explained that the Lord is good, because this truth encouraged the class.",
+      "The lesson noted that God is love, while discussing the passage with the group.",
+      "The speaker reminded the class that the just shall live by faith, because Paul taught it."
     ].join(' ');
     const coldStart = performance.now();
     const coldDecision = await classifySelectionForBlb(selection);
