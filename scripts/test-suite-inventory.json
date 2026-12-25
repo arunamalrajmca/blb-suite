@@ -515,7 +515,8 @@
             "production routing discovers an embedded KJV clause and retains every matching verse",
             "production routing discovers an embedded quoted KJV clause after editorial framing",
             "production clause discovery does not reintroduce wording already represented by an explicit citation",
-            "production clause discovery rejects grammatical but non-Scripture constructions"
+            "production clause discovery rejects grammatical but non-Scripture constructions",
+            "production clause discovery preserves an independent Scripture clause beside an explicit reference"
           ]
         }
       ],
@@ -1324,7 +1325,8 @@
             "production routing discovers an embedded KJV clause and retains every matching verse",
             "production routing discovers an embedded quoted KJV clause after editorial framing",
             "production clause discovery does not reintroduce wording already represented by an explicit citation",
-            "production clause discovery rejects grammatical but non-Scripture constructions"
+            "production clause discovery rejects grammatical but non-Scripture constructions",
+            "production clause discovery preserves an independent Scripture clause beside an explicit reference"
           ]
         }
       ],
