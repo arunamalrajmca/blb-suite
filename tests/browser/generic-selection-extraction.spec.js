@@ -663,6 +663,7 @@ test('held-out selections measure useful-clause discovery and empty-result preci
         wordCount: candidate.wordCount,
         contentWordCount: candidate.contentWordCount,
         criteriaQuery: candidate.criteriaQuery,
+        matchingVerses: candidate.matchingVerses,
         qualityReasons: candidate.qualityReasons,
         reviewStatus: candidate.reviewStatus
       })),
