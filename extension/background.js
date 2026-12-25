@@ -6621,6 +6621,9 @@ async function classifySelectionForBlb(selectionText) {
   const genericClauseSource = remainingText;
   // Quoted material remains excluded from the legacy residual-prose scanner.
   remainingText = removeQuotedTextFromSelection(remainingText);
+  if (extractedRefs.length) {
+    remainingText = normalizeMixedReferenceResidualText(remainingText);
+  }
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
@@ -6966,6 +6969,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = normalizeMixedReferenceResidualText(residualText);
     const genericClauseSource = residualText;
     residualText = removeQuotedTextFromSelection(residualText);
+    residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
     // residual phrase uniquely identifies one KJV verse, open that verse.
     // Otherwise use the same complete residual-prose Criteria extractor as
