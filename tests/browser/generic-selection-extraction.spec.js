@@ -104,7 +104,7 @@ test('production clause discovery preserves an independent KJV clause when a sep
       'The article cites John 3:16 for its discussion.',
       'The just shall live by faith.',
       'Additional editorial explanation follows on another numbered line.'
-    ].join('\\n');
+    ].join('\n');
     const source = BLBSelectionTextHelpers.normalizeSelectedScriptureTextPreservingLineBreaks(selection);
     const discovery = discoverGenericClauseProductionCandidates(source);
     const query = extractKjvPassageSearchQueryWithGenericClauses(
@@ -115,7 +115,7 @@ test('production clause discovery preserves an independent KJV clause when a sep
       true
     );
     return {
-      lineBreaksPreserved:source.includes('\\n'),
+      lineBreaksPreserved:source.includes('\n'),
       candidates:discovery.candidates.map(candidate=>candidate.criteriaQuery),
       query
     };
