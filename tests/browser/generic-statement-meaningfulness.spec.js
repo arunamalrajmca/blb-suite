@@ -116,3 +116,15 @@ test('a prepositional phrase alone is not mistaken for the subject of an inverte
   expect(assessment.accepted).toBe(false);
   expect(assessment.reason).toBe('no-subject-for-predicate');
 });
+
+test('a relative clause inside a noun phrase does not make the selection an independent statement', async ({ extensionWorker }) => {
+  const fragment = await extensionWorker.evaluate(makeEvaluator(), 'The man who walked away.');
+  const complete = await extensionWorker.evaluate(makeEvaluator(), 'The man who walked away is wise.');
+  const fragmentAssessment = fragment.unitEvaluations[0].evaluations[0].meaningfulness;
+  const completeAssessment = complete.unitEvaluations[0].evaluations[0].meaningfulness;
+
+  expect(fragmentAssessment.accepted).toBe(false);
+  expect(fragmentAssessment.reason).toBe('relative-clause-without-independent-main-predicate');
+  expect(fragment.candidates).toEqual([]);
+  expect(completeAssessment.accepted).toBe(true);
+});
