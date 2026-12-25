@@ -80,7 +80,12 @@ function installGenericClauseExtractionResearch() {
     if(predicateIndex>=0 && hasSubject) {
       // An introductory “that” introduces a content clause, not a relative clause.
       const hasRelativeMarker= tokens.slice(1,predicateIndex).some(word=>['who','whom','whose','which','that'].includes(word));
-      const form=hasRelativeMarker && (determiners.has(tokens[0]) || subjectPronouns.has(tokens[0])) ? 'relative-clause-phrase' : 'clause';
+      const hasMatrixPredicate=tokens.slice(predicateIndex+1).some((word,index)=>{
+        const absoluteIndex=predicateIndex+1+index;
+        return auxiliaries.has(word) || (absoluteIndex>0 && /(?:ed|eth|th)$/.test(word) && word.length>3) ||
+          (absoluteIndex>0 && knownLexicalVerbs.has(word));
+      });
+      const form=hasRelativeMarker && !hasMatrixPredicate && (determiners.has(tokens[0]) || subjectPronouns.has(tokens[0])) ? 'relative-clause-phrase' : 'clause';
       return {accepted:true,form,predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
     }
     if(imperative) return {accepted:true,form:'verb-phrase',predicateType:'imperative',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
