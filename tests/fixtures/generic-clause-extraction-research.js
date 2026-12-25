@@ -6,7 +6,7 @@ function installGenericClauseExtractionResearch() {
   // References are removed first, so periods in book abbreviations or chapter
   // notation cannot terminate a sentence. Each remaining period advances to
   // the next sentence; processing never stops at the first one.
-  const sentenceUnits = value => String(value || '').trim().split(/\.\s+/).map(x=>x.trim().replace(/[.!?;:]+$/,'').trim()).filter(Boolean);
+  const sentenceUnits = value => String(value || '').trim().split(/\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
   function removeReferenceLabels(source, refs) {
     if (!refs.length) return source;
     return source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
