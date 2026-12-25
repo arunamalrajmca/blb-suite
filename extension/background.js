@@ -5,6 +5,7 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "study-session-service.js",
   "site-feature-permission-lifecycle.js",
   "selection-text-helpers.js",
+  "generic-clause-extraction.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
   "case-sensitive-search-core.js",
@@ -6462,9 +6463,8 @@ function ensureGenericClauseExtractionInstalled() {
   // Load the additional selection analyzer only when a larger selection needs
   // generic clause discovery. Ordinary startup, direct references, and short
   // phrase routing do not pay its import or initialization cost.
-  if (typeof BLBGenericClauseExtraction === 'undefined') {
-    importScripts('generic-clause-extraction.js');
-  }
+  // The helper script is packaged with the other background imports, but
+  // its analyzer state is initialized only when a qualifying selection needs it.
   if (typeof BLBGenericClauseExtraction?.install !== 'function') {
     throw new Error('Generic clause extraction module did not expose its installer');
   }
