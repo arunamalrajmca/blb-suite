@@ -77,6 +77,9 @@ function installGenericClauseExtractionResearch() {
     while((match=marker.exec(sentence))) {
       const connector=match[1].toLowerCase();
       const coordinated=/^(and|but|yet|nor|or|for)$/.test(connector);
+      // A coordinator at the very start belongs to the sentence itself; it
+      // does not introduce a second clause within that sentence.
+      if(coordinated && match.index===0) continue;
       let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
       const semicolon=text.indexOf(';');
       if(semicolon>=0) text=text.slice(0,semicolon).trim();
