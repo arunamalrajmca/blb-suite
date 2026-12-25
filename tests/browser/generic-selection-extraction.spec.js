@@ -1222,3 +1222,36 @@ test('production clause discovery preserves an independent Scripture clause besi
   expect(result.refs).toHaveLength(1);
   expect(result.kjvPassageQuery).toContain('"the just shall live by faith"');
 });
+
+
+test('production clause extraction stays bounded on a representative multi-sentence selection', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    ensureGenericClauseExtractionInstalled();
+    const selection = [
+      "The teacher explained that the just shall live by faith, because the lesson concerned Paul's teaching.",
+      "He reminded the class that charity suffereth long, and is kind, while describing the chapter.",
+      "The speaker said that by grace are ye saved through faith, and the group discussed the verse."
+    ].join(' ');
+    const coldStart = performance.now();
+    const cold = discoverGenericClauseProductionCandidates(selection);
+    const coldMs = performance.now() - coldStart;
+    const warmStart = performance.now();
+    const warm = discoverGenericClauseProductionCandidates(selection);
+    const warmMs = performance.now() - warmStart;
+    return {
+      coldMs,
+      warmMs,
+      coldCandidateCount: cold.candidates.length,
+      warmCandidateCount: warm.candidates.length
+    };
+  });
+
+  console.log(
+    `Generic clause extraction timing: cold=${result.coldMs.toFixed(1)}ms, warm=${result.warmMs.toFixed(1)}ms, candidates=${result.warmCandidateCount}`
+  );
+  expect(result.coldCandidateCount).toBeGreaterThanOrEqual(3);
+  expect(result.warmCandidateCount).toBe(result.coldCandidateCount);
+  expect(result.coldMs).toBeLessThan(5000);
+  expect(result.warmMs).toBeLessThan(2500);
+});
