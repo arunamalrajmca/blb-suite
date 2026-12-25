@@ -506,7 +506,8 @@
         {
           "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
           "requiredText": [
-            "a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not"
+            "a unique KJV word or phrase resolves directly, while ambiguous Criteria queries do not",
+            "all 114 controlling DIRECT phrases route to their live-validated unique KJV verse"
           ]
         },
         {
@@ -1327,6 +1328,12 @@
             "production clause discovery does not reintroduce wording already represented by an explicit citation",
             "production clause discovery rejects grammatical but non-Scripture constructions",
             "production clause discovery preserves an independent Scripture clause beside an explicit reference"
+          ]
+        },
+        {
+          "path": "tests/browser/kjv-corpus-lazy-loading.spec.js",
+          "requiredText": [
+            "all 114 controlling DIRECT phrases route to their live-validated unique KJV verse"
           ]
         }
       ],
