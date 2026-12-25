@@ -1270,6 +1270,11 @@ test('production routing opens a single-match embedded KJV clause directly', asy
     await ensureKjvVerseCorpusLoaded();
     const selection =
       'The teacher quoted this instruction: Rejoice evermore, because the passage encourages continual joy.';
+    const details = {};
+    const combinedQuery = extractKjvPassageSearchQueryWithGenericClauses(
+      selection, [], {}, selection, true, details
+    );
+    const existingQuery = extractKjvPassageSearchQuery(selection, [], {});
     const decision = await classifySelectionForBlb(selection);
     ensureGenericClauseExtractionInstalled();
     const candidate = discoverGenericClauseProductionCandidates(selection).candidates.find(item =>
@@ -1278,10 +1283,14 @@ test('production routing opens a single-match embedded KJV clause directly', asy
     return {
       type:decision.type,
       directRef:decision.directRef || null,
-      matchingVerses:candidate?.matchingVerses.map(item=>item.id) || []
+      matchingVerses:candidate?.matchingVerses.map(item=>item.id) || [],
+      details,
+      combinedQuery,
+      existingQuery
     };
   });
 
+  console.log('Unique embedded clause routing diagnostics:', JSON.stringify(result));
   expect(result.matchingVerses).toEqual(['52:5:16']);
   expect(result.type).toBe('KJV_REFERENCE_RANGE');
   expect(result.directRef).toMatchObject({
