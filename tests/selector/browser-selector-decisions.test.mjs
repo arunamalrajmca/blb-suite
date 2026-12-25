@@ -81,7 +81,6 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/case-sensitive-routing-behavior.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/kjv-corpus-lazy-loading.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/generic-selection-extraction.spec.js", "import { test } from '@playwright/test';\n");
-  put(root, "tests/browser/generic-statement-meaningfulness.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/arbitrary-webpage-selection-matrix.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/explicit-reference-phrase-index-guard.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/omnibox-boolean-operators.spec.js", "import { test } from '@playwright/test';\n");
