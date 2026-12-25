@@ -20,6 +20,41 @@ function installGenericClauseExtractionResearch() {
     if(stop.has(tokens[tokens.length-1])) return {accepted:false,reason:'incomplete-ending'};
     return {accepted:true,wordCount:tokens.length,contentWordCount:content.length};
   }
+  // Discover the complete sentence independently. KJV data is used only as a
+  // post-discovery relevance check: a short incidental overlap must not make
+  // an otherwise unrelated sentence a candidate.
+  function validateKjvRelevance(sentence) {
+    const sentenceWords=words(sentence);
+    if(sentenceWords.length<5 || typeof isGeneratedKjvPhraseCandidate!=='function'
+      || typeof findExactKjvPhraseInLoadedCorpus!=='function') return null;
+    let best=null;
+    for(let start=0;start<=sentenceWords.length-5;start++) {
+      const seed=sentenceWords.slice(start,start+5);
+      if(!isGeneratedKjvPhraseCandidate(seed)) continue;
+      const verse=findExactKjvPhraseInLoadedCorpus(seed);
+      if(!verse) continue;
+      const verseWords=words(verse[3]);
+      for(let verseStart=0;verseStart<=verseWords.length-5;verseStart++) {
+        let same=true;
+        for(let offset=0;offset<5;offset++) {
+          if(verseWords[verseStart+offset]!==seed[offset]) {same=false;break;}
+        }
+        if(!same) continue;
+        let left=0;
+        while(start-left-1>=0 && verseStart-left-1>=0
+          && sentenceWords[start-left-1]===verseWords[verseStart-left-1]) left++;
+        let right=5;
+        while(start+right<sentenceWords.length && verseStart+right<verseWords.length
+          && sentenceWords[start+right]===verseWords[verseStart+right]) right++;
+        const length=left+right;
+        if(!best || length>best.length) {
+          best={start:start-left,end:start+right,length,text:sentenceWords.slice(start-left,start+right).join(' ')};
+        }
+      }
+    }
+    if(!best || best.length<5 || best.length/sentenceWords.length<0.5) return null;
+    return best;
+  }
   function discoverGenericClauseCandidates(selectionText) {
     const source=String(selectionText||'').trim();
     if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') {
@@ -36,10 +71,12 @@ function installGenericClauseExtractionResearch() {
       const sentence=units[index];
       const quality=assessSentence(sentence);
       if(!quality.accepted) continue;
-      // Discovery retains the sentence in the author's own wording. The KJV
-      // corpus is consulted only afterward to validate search relevance.
-      const criteriaQuery=extractKjvPassageSearchQuery(sentence, [], {allowResidualProseTerms:true});
-      if(!criteriaQuery) continue;
+      // Discovery retains the sentence in the author's own wording. Only
+      // afterward do we require a substantial KJV overlap: at least five
+      // consecutive words covering at least half of the sentence.
+      const relevance=validateKjvRelevance(sentence);
+      if(!relevance) continue;
+      const criteriaQuery='"'+relevance.text+'"';
       candidates.push({
         phrase:sentence,
         sourceUnit:sentence,
@@ -47,7 +84,7 @@ function installGenericClauseExtractionResearch() {
         wordCount:quality.wordCount,
         contentWordCount:quality.contentWordCount,
         criteriaQuery,
-        qualityReasons:[quality.wordCount+' words in source sentence',quality.contentWordCount+' content words','sentence preserved in original wording','KJV relevance validated for Criteria Search'],
+        qualityReasons:[quality.wordCount+' words in source sentence',quality.contentWordCount+' content words','sentence preserved in original wording','KJV overlap covers '+relevance.length+' of '+quality.wordCount+' sentence words'],
         reviewStatus:'PENDING'
       });
     }
