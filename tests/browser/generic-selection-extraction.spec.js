@@ -1099,7 +1099,7 @@ test('broader independent grammatical non-Scripture selections never enter the c
       candidates: result.candidates,
       reviewQueue: result.reviewQueue
     }))
-  }, null, 2) + '\\n');
+  }, null, 2) + '\n');
   console.log('GENERIC_CLAUSE_NONSCRIPTURE_CHALLENGE', JSON.stringify(results.map((result, index) => ({
     selection: selections[index],
     grammaticalUnits: result.unitEvaluations.flatMap(unit => unit.evaluations.filter(item => item.grammaticality.accepted).length),
