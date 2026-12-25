@@ -45,6 +45,41 @@ test('a grammatical clause is not rejected merely because it feels semantically 
   expect(assessment.form).toBe('clause');
 });
 
+test('grammatical fragments and dependent clauses are accepted without semantic-completeness requirements', async ({ extensionWorker }) => {
+  const cases = [
+    ['God is.', 'clause'],
+    ['The faithful servant of God.', 'noun-phrase'],
+    ['The man who walked away.', 'noun-phrase'],
+    ['Because God is love.', 'clause'],
+    ['Although the Lord is faithful.', 'clause'],
+    ['That God is love.', 'clause'],
+    ['The blue house sings loudly.', 'clause'],
+    ['By grace are ye saved.', 'clause']
+  ];
+  for (const [selection, expectedForm] of cases) {
+    const result = await extensionWorker.evaluate(makeEvaluator(), selection);
+    expect(result.unitEvaluations[0].evaluations[0].grammaticality, selection).toMatchObject({
+      accepted: true,
+      form: expectedForm
+    });
+  }
+});
+
+test('a stranded preposition in a grammatical relative construction is not rejected by a suffix blacklist', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(makeEvaluator(), 'The man I spoke to.');
+  expect(result.unitEvaluations[0].evaluations[0].grammaticality.accepted).toBe(true);
+});
+
+test('unmistakably dangling coordinators and determiners are rejected', async ({ extensionWorker }) => {
+  for (const selection of ['God is love and.', 'The faithful servant of the.']) {
+    const result = await extensionWorker.evaluate(makeEvaluator(), selection);
+    expect(result.unitEvaluations[0].evaluations[0].grammaticality).toMatchObject({
+      accepted: false,
+      reason: 'dangling-structural-word'
+    });
+  }
+});
+
 test('a grammatical construction without a sufficiently distinctive KJV match is not forced into a Criteria query', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(makeEvaluator(), 'The committee reviewed the archive.');
   const assessment = result.unitEvaluations[0].evaluations[0];
