@@ -4107,6 +4107,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    let primaryActionResponded = false;
     try {
       const behavior = message.tabBehavior && typeof message.tabBehavior === 'object' ? {
         activeIfNew: !!message.tabBehavior.activeIfNew,
@@ -4143,7 +4144,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ok:true,criteriaSearch:true,actionSource:'show-on-blb'});
         return true;
       }
-      let primaryActionResponded = false;
       const result = await openSharedSelectionAction({
         tabId:sender?.tab?.id,
         tabUrl:sender?.url || sender?.tab?.url || '',
@@ -4170,7 +4170,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         error:String(error),
         stack:error?.stack || ''
       });
-      sendResponse({ok:false, reason:'selection-open-failed', error:String(error)});
+      if (!primaryActionResponded) {
+        sendResponse({ok:false, reason:'selection-open-failed', error:String(error)});
+      } else {
+        console.warn('KJV Scripture Tools residual selection processing failed after primary navigation:', String(error));
+      }
     }
     return true;
   }
