@@ -250,6 +250,11 @@ function installGenericClauseExtractionProduction() {
     if(matchedContentWords/best.length<0.4 && !exactSingleContentPhrase) return null;
     return best;
   }
+  function findGenericClauseCriteriaMatchingVerses(phrase) {
+    const match=validateKjvRelevance(String(phrase||''));
+    return match?.verses || [];
+  }
+
   function discoverGenericClauseProductionCandidates(selectionText) {
     const source=String(selectionText||'').trim();
     if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') return {candidates:[]};
@@ -291,6 +296,7 @@ function installGenericClauseExtractionProduction() {
     return {candidates:[...candidatesByQuery.values()]};
   }
   globalThis.discoverGenericClauseProductionCandidates=discoverGenericClauseProductionCandidates;
+  globalThis.findGenericClauseCriteriaMatchingVerses=findGenericClauseCriteriaMatchingVerses;
 }
 
   global.BLBGenericClauseExtraction = Object.freeze({
