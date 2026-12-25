@@ -6459,9 +6459,15 @@ function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseText
   return makeQuotedCriteriaOrQuery(terms) || null;
 }
 
-function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText) {
+function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false) {
   const existingQuery = extractKjvPassageSearchQuery(selectionText, excludedVerseTexts, options);
   if (typeof discoverGenericClauseCandidates !== 'function') return existingQuery;
+  // Preserve established short-phrase routing. Generic clause discovery is
+  // for clauses found inside a larger selection; short standalone selections
+  // continue through the existing unique-verse/Criteria decision path.
+  if (!allowShortGenericClauses && normalizeKjvPassageWords(genericClauseSource).length < 5) {
+    return existingQuery;
+  }
   let discovery;
   try {
     discovery = discoverGenericClauseCandidates(genericClauseSource);
@@ -6665,9 +6671,9 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true}, genericClauseSource);
+      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true}, genericClauseSource, normalizeKjvPassageWords(source).length >= 5);
     } else {
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {}, genericClauseSource);
+      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {}, genericClauseSource, normalizeKjvPassageWords(source).length >= 5);
     }
     if (passageQuery) {
       if (extractedRefs.length) {
@@ -6992,7 +6998,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         residualText,
         excludedVerseTexts,
         {allowResidualProseTerms:true},
-        genericClauseSource
+        genericClauseSource,
+        normalizeKjvPassageWords(text).length >= 5
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
