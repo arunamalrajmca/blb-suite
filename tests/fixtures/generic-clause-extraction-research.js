@@ -18,7 +18,7 @@ function installGenericClauseExtractionResearch() {
   // This lightweight structural check is deliberately separate from KJV
   // searchability and is not a substitute for a full natural-language parser.
   function assessStatement(statement) {
-    const source=String(statement||'').trim().replace(/[.!?]+$/,'').trim();
+    const source=String(statement||'').trim().replace(/[.!]+$/,'').trim();
     const tokens=words(source);
     if(!tokens.length) return {accepted:false,reason:'empty-statement'};
     const terminalStopWords=new Set(['a','an','am','and','are','as','at','be','been','being','because','before','but','by','can','could','did','do','does','for','from','had','has','have','if','in','into','is','may','might','must','of','on','or','shall','should','that','the','to','was','were','when','where','while','will','with','would']);
