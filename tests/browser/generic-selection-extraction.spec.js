@@ -988,6 +988,18 @@ test('independent varied selections produce an unlabelled human-review artifact'
       expect(actual.has(expectedId), `Expected ${id} to discover and retain KJV verse ${expectedId}; got ${[...actual].join(', ')}`).toBe(true);
     }
   }
+  expect(rowsById.get('quotation-in-personal-reflection').candidates.some(candidate =>
+    candidate.criteriaQuery === '"i shall not want"'
+  )).toBe(true);
+  expect(rowsById.get('quotation-with-coordination').candidates.some(candidate =>
+    candidate.criteriaQuery === '"charity suffereth long and is kind"'
+  )).toBe(true);
+  for (const row of rows) {
+    for (const candidate of row.candidates) {
+      expect(candidate.criteriaQuery, `Search query must not end in a dangling coordinator: ${candidate.criteriaQuery}`)
+        .not.toMatch(/\\b(?:and|but|or|nor|yet)\"$/i);
+    }
+  }
   for (const id of ['no-scripture-overlap-short', 'no-scripture-overlap-long', 'generic-phrase-negative']) {
     expect(rowsById.get(id).candidates, `Expected negative control ${id} to remain empty`).toHaveLength(0);
   }
