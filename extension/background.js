@@ -6458,7 +6458,7 @@ function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseText
 }
 
 function ensureGenericClauseExtractionInstalled() {
-  if (typeof discoverGenericClauseCandidates === 'function') return true;
+  if (typeof discoverGenericClauseProductionCandidates === 'function') return true;
   // Load the additional selection analyzer only when a larger selection needs
   // generic clause discovery. Ordinary startup, direct references, and short
   // phrase routing do not pay its import or initialization cost.
@@ -6469,7 +6469,7 @@ function ensureGenericClauseExtractionInstalled() {
     throw new Error('Generic clause extraction module did not expose its installer');
   }
   BLBGenericClauseExtraction.install();
-  return typeof discoverGenericClauseCandidates === 'function';
+  return typeof discoverGenericClauseProductionCandidates === 'function';
 }
 
 function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false) {
@@ -6483,7 +6483,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
   let discovery;
   try {
     if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
-    discovery = discoverGenericClauseCandidates(genericClauseSource);
+    discovery = discoverGenericClauseProductionCandidates(genericClauseSource);
   } catch (error) {
     // The optional clause extractor must never break established selection
     // routing. Fall back to the existing Criteria extractor if it fails.
