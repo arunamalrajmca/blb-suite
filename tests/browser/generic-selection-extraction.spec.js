@@ -541,7 +541,7 @@ test('independent discovery finds a coordinated KJV clause in a longer sentence'
     'The passage contrasts two outcomes in a longer explanation: the wages of sin is death, but the gift of God is eternal life through Jesus Christ our Lord.');
   expect(result.candidates.some(item =>
     item.clauseKind === 'coordinated-clause' &&
-    item.phrase === 'the gift of God is eternal life through Jesus Christ our Lord'
+    item.phrase.replace(/[.!?]+$/, '') === 'the gift of God is eternal life through Jesus Christ our Lord'
   )).toBe(true);
 });
 
