@@ -4143,6 +4143,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ok:true,criteriaSearch:true,actionSource:'show-on-blb'});
         return true;
       }
+      let primaryActionResponded = false;
       const result = await openSharedSelectionAction({
         tabId:sender?.tab?.id,
         tabUrl:sender?.url || sender?.tab?.url || '',
@@ -4152,9 +4153,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         contextualReference:contextualReference || null,
         contextualReferenceResolved: message.contextualReferenceResolved === true || !!contextualReference,
         directUrl:message.directUrl || '',
-        expectedStudySessionId
+        expectedStudySessionId,
+        onPrimaryActionComplete: response => {
+          if (primaryActionResponded) return;
+          primaryActionResponded = true;
+          sendResponse(response);
+        }
       });
-      sendResponse(result);
+      if (!primaryActionResponded) sendResponse(result);
     } catch (error) {
       console.error('KJV Scripture Tools shared selection action:', {
         tabId:sender?.tab?.id ?? null,
@@ -6929,7 +6935,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
   }
 }
 
-async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined) {
+async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onPrimaryActionComplete = null) {
   const text = normalizeSelectedScriptureText(selectionText);
 
   // FAST MULTI-REFERENCE PATH:
@@ -7029,6 +7035,20 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // reference tab is opened, since it is optional to the primary action.
     await referenceOpen;
     await studyCapture;
+    // The reference navigation is the primary Show on BLB action. Respond to
+    // the originating content-script message now; the optional residual Criteria
+    // analysis below can be expensive for very large selections and must not keep
+    // Chromium's one-shot message channel open while it runs.
+    if (typeof onPrimaryActionComplete === 'function') {
+      try {
+        onPrimaryActionComplete({
+          ok:true,
+          referenceNavigation:true,
+          referenceCount:combinedRefs.length,
+          residualCriteriaPending:true
+        });
+      } catch (_) {}
+    }
     await ensureKjvVerseCorpusLoaded();
 
     const excludedVerseTexts = combinedRefs
@@ -7340,7 +7360,8 @@ async function openSharedSelectionAction({
   contextualReferenceResolved = false,
   directUrl = '',
   documentId = null,
-  expectedStudySessionId = undefined
+  expectedStudySessionId = undefined,
+  onPrimaryActionComplete = null
 }) {
   if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
     const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
@@ -7439,7 +7460,7 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
-  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onPrimaryActionComplete);
   return {ok:true};
 }
 
