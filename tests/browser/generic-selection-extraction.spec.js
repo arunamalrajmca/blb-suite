@@ -994,10 +994,20 @@ test('independent varied selections produce an unlabelled human-review artifact'
   expect(rowsById.get('quotation-with-coordination').candidates.some(candidate =>
     candidate.criteriaQuery === '"charity suffereth long and is kind"'
   )).toBe(true);
+  expect(rowsById.get('quotation-in-explanatory-prose').candidates.some(candidate =>
+    candidate.criteriaQuery === '"be ye doers of the word and not hearers only"'
+  )).toBe(true);
+  expect(rowsById.get('quotation-in-explanatory-prose').candidates.some(candidate =>
+    /speaker concluded the lesson/i.test(candidate.phrase)
+  )).toBe(false);
   for (const row of rows) {
     for (const candidate of row.candidates) {
       expect(candidate.criteriaQuery, `Search query must not end in a dangling coordinator: ${candidate.criteriaQuery}`)
         .not.toMatch(/\b(?:and|but|or|nor|yet)"$/i);
+      const phraseWordCount=(candidate.phrase.match(/[a-z0-9'-]+/gi)||[]).length;
+      const queryWordCount=(candidate.criteriaQuery.match(/[a-z0-9'-]+/gi)||[]).length;
+      expect(queryWordCount/phraseWordCount, `KJV wording must cover at least 80% of the candidate: ${candidate.phrase}`)
+        .toBeGreaterThanOrEqual(0.8);
     }
   }
   for (const id of ['no-scripture-overlap-short', 'no-scripture-overlap-long', 'generic-phrase-negative']) {
