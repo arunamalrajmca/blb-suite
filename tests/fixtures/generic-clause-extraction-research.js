@@ -43,7 +43,8 @@ function installGenericClauseExtractionResearch() {
 
     const auxiliaries=new Set(['am','are','is','was','were','be','been','being','hath','has','have','had','do','does','did','doth','shall','should','will','would','can','could','may','might','must']);
     const subjectPronouns=new Set(['i','we','you','he','she','they','ye','thou','who','what']);
-    const knownImperativeVerbs=new Set(['abide','ask','believe','be','come','consider','depart','do','fear','follow','forgive','give','go','hear','hold','keep','know','let','look','love','make','pray','rejoice','remember','repent','seek','serve','speak','take','trust','watch','work']);
+    const knownLexicalVerbs=new Set(['abide','ask','believe','come','consider','depart','fear','follow','forgive','give','go','hear','hold','keep','know','let','look','love','make','pray','rejoice','remember','repent','seek','serve','speak','take','trust','watch','work']);
+    const knownImperativeVerbs=new Set([...knownLexicalVerbs,'be','do']);
     let predicateIndex=-1,predicateType='',inverted=false;
     for(let index=0;index<tokens.length;index++) {
       const word=tokens[index];
@@ -57,6 +58,9 @@ function installGenericClauseExtractionResearch() {
       }
       if(index>0 && /s$/.test(word) && !/(?:ss|us|is)$/.test(word) && word.length>3) {
         predicateIndex=index;predicateType='third-person-lexical-verb';break;
+      }
+      if(index>0 && knownLexicalVerbs.has(word)) {
+        predicateIndex=index;predicateType='lexical-verb';break;
       }
       if(index>0 && /ing$/.test(word) && index>1 && auxiliaries.has(tokens[index-1])) {
         predicateIndex=index-1;predicateType='auxiliary-progressive';break;
