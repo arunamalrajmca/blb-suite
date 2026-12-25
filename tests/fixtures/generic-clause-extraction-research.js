@@ -124,7 +124,7 @@ function installGenericClauseExtractionResearch() {
       let text=sentence.slice(match.index+(coordinated?match[0].length:0)).trim();
       const clauseBoundary=text.search(/[,;:—–]/);
       const markerContinuation=clauseBoundary>=0 && connector==='that' &&
-        /^(?:and|but|yet|nor|or)\\b/i.test(text.slice(clauseBoundary+1).trim());
+        /^(?:and|but|yet|nor|or)\b/i.test(text.slice(clauseBoundary+1).trim());
       if(clauseBoundary>=0 && !markerContinuation) text=text.slice(0,clauseBoundary).trim();
       if(connector==='that') {
         let contentClause=sentence.slice(match.index+match[0].length).trim();
