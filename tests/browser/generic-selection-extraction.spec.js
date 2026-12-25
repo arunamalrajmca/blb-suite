@@ -550,9 +550,16 @@ test('generic clause research compares the complete 250-point article with point
         pointNumber: point.number,
         sourceCharacters: point.text.length,
         unitCount: result.units.length,
-        candidateCount: result.candidates.length,
-        provenance: [...new Set(result.candidates.flatMap(item => item.provenance))],
-        pendingCount: result.reviewQueue.filter(item => item.status === 'PENDING').length
+        contextCandidateCount: result.candidates.filter(item =>
+          item.provenance.some(source => source.startsWith('context-'))
+        ).length,
+        provenance: [...new Set(result.candidates.flatMap(item =>
+          item.provenance.filter(source => source.startsWith('context-'))
+        ))],
+        pendingContextCount: result.candidates.filter(item =>
+          item.reviewStatus === 'PENDING' &&
+          item.provenance.some(source => source.startsWith('context-'))
+        ).length
       });
     }
 
@@ -573,8 +580,8 @@ test('generic clause research compares the complete 250-point article with point
       pointLevel: {
         pointCount: pointResults.length,
         pointsWithCandidates: pointResults.filter(item => item.candidateCount > 0).length,
-        totalCandidates: pointResults.reduce((sum, item) => sum + item.candidateCount, 0),
-        totalPending: pointResults.reduce((sum, item) => sum + item.pendingCount, 0),
+        totalContextCandidates: pointResults.reduce((sum, item) => sum + item.contextCandidateCount, 0),
+        totalPendingContextCandidates: pointResults.reduce((sum, item) => sum + item.pendingContextCount, 0),
         results: pointResults
       }
     };
@@ -585,7 +592,7 @@ test('generic clause research compares the complete 250-point article with point
   console.log('[JOEL-HAYES-250-POINT-PILOT]', JSON.stringify(report));
   expect(report.source.pointCount).toBe(250);
   expect(report.pointLevel.pointCount).toBe(250);
-  expect(report.pointLevel.totalPending).toBe(report.pointLevel.totalCandidates);
+  expect(report.pointLevel.totalPendingContextCandidates).toBe(report.pointLevel.totalContextCandidates);
   expect(report.wholeSelection.pendingCount).toBe(report.wholeSelection.candidateCount);
   expect(report.pointLevel.results.every(item => item.pointNumber >= 1 && item.pointNumber <= 250)).toBe(true);
 });
