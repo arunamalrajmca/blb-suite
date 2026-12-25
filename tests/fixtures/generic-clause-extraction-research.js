@@ -204,6 +204,8 @@ function installGenericClauseExtractionResearch() {
     );
     const best=ranked[0]||null;
     if(!best || best.length/statementWords.length<0.5) return null;
+    const matchedWords=words(best.text);
+    if(['a','an','the','and','but','or','nor','yet'].includes(matchedWords[matchedWords.length-1])) return null;
     // A long match made mostly of grammatical filler is often incidental
     // (for example, "at the end of the year"). Require a modest content-word
     // density as a separate search-quality check; grammar remains independent.
