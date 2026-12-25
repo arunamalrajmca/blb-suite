@@ -168,6 +168,7 @@ test('a relative-clause phrase is accepted without requiring an independent main
   expect(fragmentAssessment.form).toBe('relative-clause-phrase');
   expect(fragment.candidates).toEqual([]);
   expect(completeAssessment.accepted).toBe(true);
+  expect(completeAssessment.form).toBe('clause');
 });
 
 test('malformed lexical-predicate and auxiliary order is rejected', async ({ extensionWorker }) => {
