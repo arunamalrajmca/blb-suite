@@ -93,6 +93,39 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
+test('production clause discovery preserves an independent KJV clause when a separate reference is selected', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    if (!ensureGenericClauseExtractionInstalled()) {
+      throw new Error('Production generic clause extractor did not install');
+    }
+    const selection = [
+      'The article cites John 3:16 for its discussion.',
+      'The just shall live by faith.',
+      'Additional editorial explanation follows on another numbered line.'
+    ].join('\\n');
+    const source = BLBSelectionTextHelpers.normalizeSelectedScriptureTextPreservingLineBreaks(selection);
+    const discovery = discoverGenericClauseProductionCandidates(source);
+    const query = extractKjvPassageSearchQueryWithGenericClauses(
+      normalizeSelectedScriptureText(selection),
+      [getKjvVerseTextForSelectionRef(extractBibleRefsFromSelectedTextUncached(selection)[0])],
+      { allowResidualProseTerms:true },
+      source,
+      true
+    );
+    return {
+      lineBreaksPreserved:source.includes('\\n'),
+      candidates:discovery.candidates.map(candidate=>candidate.criteriaQuery),
+      query
+    };
+  });
+
+  expect(result.lineBreaksPreserved).toBe(true);
+  expect(result.candidates).toContain('"the just shall live by faith"');
+  expect(result.query).toContain('"the just shall live by faith"');
+});
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
