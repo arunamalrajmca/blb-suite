@@ -38,7 +38,7 @@ function installGenericClauseExtractionResearch() {
     // guard, not a semantic judgement or a general-purpose grammar parser.
     const laterAuxiliaryIndex=tokens.findIndex((word,index)=>index>0 && auxiliaries.has(word));
     const earlierLexicalVerbIndex=tokens.findIndex((word,index)=>index>0 && knownLexicalVerbs.has(word));
-    const relativeMarkerBeforeAuxiliary=tokens.slice(0,laterAuxiliaryIndex).some(word=>['who','whom','whose','which','that'].includes(word));
+    const relativeMarkerBeforeAuxiliary=tokens.slice(1,laterAuxiliaryIndex).some(word=>['who','whom','whose','which','that'].includes(word));
     if(laterAuxiliaryIndex>0 && earlierLexicalVerbIndex>=0 && earlierLexicalVerbIndex<laterAuxiliaryIndex && !relativeMarkerBeforeAuxiliary) {
       return {accepted:false,reason:'malformed-predicate-order'};
     }
@@ -78,7 +78,8 @@ function installGenericClauseExtractionResearch() {
     const hasSubject=predicateIndex>=0 && (hasSubjectBefore(predicateIndex) || (isQuestion && hasSubjectAfter(predicateIndex)) || (inverted && hasSubjectAfter(predicateIndex)));
     const imperative=predicateIndex<0 && knownLexicalVerbs.has(tokens[0]) && tokens.length>1;
     if(predicateIndex>=0 && hasSubject) {
-      const hasRelativeMarker= tokens.slice(0,predicateIndex).some(word=>['who','whom','whose','which','that'].includes(word));
+      // An introductory “that” introduces a content clause, not a relative clause.
+      const hasRelativeMarker= tokens.slice(1,predicateIndex).some(word=>['who','whom','whose','which','that'].includes(word));
       const form=hasRelativeMarker && (determiners.has(tokens[0]) || subjectPronouns.has(tokens[0])) ? 'relative-clause-phrase' : 'clause';
       return {accepted:true,form,predicateType,wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
     }
