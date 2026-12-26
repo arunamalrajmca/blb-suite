@@ -6531,7 +6531,7 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
     );
     nonRedundantCandidates.sort((a,b) => b.words.length-a.words.length);
     const additionalTerms = nonRedundantCandidates
-      .slice(0, KJV_PASSAGE_MAX_TERMS)
+      .slice(0, Math.max(0, KJV_PASSAGE_MAX_TERMS - existingTerms.length))
       .map(candidate => candidate.query);
     const terms = [...existingTerms, ...additionalTerms];
     return terms.length ? terms.join(' OR ') : existingQuery;
