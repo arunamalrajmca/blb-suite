@@ -17,6 +17,7 @@
     const managedTargets = new Map();
     let observer = null, processScheduled = false, scheduledFrame = 0, active = true;
     let clickIntentGeneration = 0;
+    let settingsReady = false;
     const pendingRoots = [];
 
     // Restore only target values this module changed. Preserve a site's
@@ -142,7 +143,50 @@
       // clicked before the MutationObserver's next animation frame.
       const clickedLink = event.target.closest?.("a");
       if (isSuiteEnabledNow() && clickedLink) manageVerseLink(clickedLink);
-      if (!isSuiteEnabledNow() || isModifiedLinkActivation(event)) return;
+      if (isModifiedLinkActivation(event)) return;
+
+      // On a newly opened BLB tab, the content bundle can install its listeners
+      // before the initial storage read has resolved. A verse link clicked in
+      // that interval would otherwise follow its native same-tab behavior.
+      // Defer only bVerse links until the authoritative setting is known; the
+      // background destination manager can then open the new tab without relying
+      // on a delayed window.open gesture. If Master is OFF, retain native
+      // same-tab navigation.
+      const isVerseContainerLink = clickedLink &&
+        clickedLink.closest('div[id^="bVerse_"]') &&
+        !clickedLink.closest(".parse-popup");
+      if (!settingsReady && isVerseContainerLink && !isSuiteEnabledNow()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const sourceDocumentUrl = location.href;
+        const targetUrl = clickedLink.href;
+        Promise.resolve(suiteSettingsReadyPromise).catch(() => {}).then(() => {
+          if (location.href !== sourceDocumentUrl || !clickedLink.isConnected) return;
+          if (!active || !isSuiteEnabledNow()) {
+            try { location.assign(targetUrl); } catch (_) {}
+            return;
+          }
+          let pending;
+          try { pending = openBlbDestinationFromContent(targetUrl); }
+          catch (_) { try { location.assign(targetUrl); } catch (_) {} return; }
+          if (pending && typeof pending.then === "function") {
+            pending.then(ok => {
+              if (ok !== true && location.href === sourceDocumentUrl && clickedLink.isConnected) {
+                try { location.assign(targetUrl); } catch (_) {}
+              }
+            }).catch(() => {
+              if (location.href === sourceDocumentUrl && clickedLink.isConnected) {
+                try { location.assign(targetUrl); } catch (_) {}
+              }
+            });
+          } else if (pending !== true) {
+            try { location.assign(targetUrl); } catch (_) {}
+          }
+        });
+        return;
+      }
+
+      if (!isSuiteEnabledNow()) return;
       const link = event.target.closest?.("a.nowrap");
       if (!link) return;
       // Criteria Search owns ordinary KJV verse links on its results page.
@@ -181,6 +225,7 @@
     // BLB links without requiring the user to reload the page.
     Promise.resolve(suiteSettingsReadyPromise).catch(() => {}).then(() => {
       if (!active) return;
+      settingsReady = true;
       if (isSuiteEnabledNow()) scheduleProcess();
       else restoreManagedTargets();
     });
