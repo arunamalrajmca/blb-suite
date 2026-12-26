@@ -226,8 +226,7 @@ test('production generic clause query preserves legacy terms and bounds non-redu
     const originalExtractor = extractKjvPassageSearchQuery;
     const originalDiscovery = globalThis.discoverGenericClauseProductionCandidates;
     try {
-      extractKjvPassageSearchQuery = () =>
-        '"legacy one" OR "legacy two" OR "legacy three" OR "legacy four" OR "legacy five" OR "legacy six" OR "legacy seven" OR "legacy eight"';
+      extractKjvPassageSearchQuery = () => '"legacy one" OR "legacy two"';
       globalThis.discoverGenericClauseProductionCandidates = () => ({
         candidates: [
           { criteriaQuery: '"the complete statement of faith"', matchingVerses: [{ id: '43:2:8' }] },
@@ -258,11 +257,8 @@ test('production generic clause query preserves legacy terms and bounds non-redu
     }
   });
 
-  expect(result.slice(0, 8)).toEqual([
-    'legacy one', 'legacy two', 'legacy three', 'legacy four',
-    'legacy five', 'legacy six', 'legacy seven', 'legacy eight'
-  ]);
-  expect(result.length).toBeLessThanOrEqual(16);
+  expect(result.slice(0, 2)).toEqual(['legacy one', 'legacy two']);
+  expect(result.length).toBeLessThanOrEqual(8);
   expect(result).not.toContain('complete statement of faith');
   expect(result).toContain('the complete statement of faith');
   expect(result).not.toContain('godliness faith');
