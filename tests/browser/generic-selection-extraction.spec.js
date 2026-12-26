@@ -120,6 +120,26 @@ test('production clause extraction remains responsive for punctuation-heavy sele
   expect(result).toBe(true);
 });
 
+test('production clause discovery consumes residual prose without invoking reference extraction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    BLBGenericClauseExtraction.install();
+    const originalReferenceExtractor = extractBibleRefsFromSelectedTextUncached;
+    try {
+      extractBibleRefsFromSelectedTextUncached = () => {
+        throw new Error('Clause discovery must not re-extract references');
+      };
+      const residual = 'The article explains a doctrine in ordinary prose.\nThe just shall live by faith.';
+      return discoverGenericClauseProductionCandidates(residual).candidates
+        .some(candidate => candidate.criteriaQuery === '"the just shall live by faith"');
+    } finally {
+      extractBibleRefsFromSelectedTextUncached = originalReferenceExtractor;
+    }
+  });
+
+  expect(result).toBe(true);
+});
+
 test('production generic clause query preserves legacy terms and bounds non-redundant additions', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     BLBGenericClauseExtraction.install();
