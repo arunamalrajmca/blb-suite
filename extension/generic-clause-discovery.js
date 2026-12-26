@@ -366,13 +366,27 @@
     const units = sentenceUnits(source);
     const candidates = [];
     const unitEvaluations = [];
+    let evaluatedClauseCount = 0;
+    let grammaticalClauseCount = 0;
+    let kjvRelevantClauseCount = 0;
+    let multiVerseClauseCount = 0;
+    let rejectedByMultiVerseCoverageCount = 0;
     for (let index = 0; index < units.length; index++) {
       const sentence = units[index];
       const evaluations = [];
       for (const discovered of discoverClauseUnits(sentence)) {
         const clause = discovered.text;
+        evaluatedClauseCount++;
         const grammar = assessGrammaticalForm(clause);
+        if (grammar.accepted) grammaticalClauseCount++;
         const relevance = grammar.accepted ? await validateKjvRelevance(clause, kjvVerses, indexedContext) : null;
+        if (relevance) kjvRelevantClauseCount++;
+        if (relevance?.verses?.length > 1) {
+          multiVerseClauseCount++;
+          if (relevance.verses.every(verse => excludedVerseIds.has(verse.id))) {
+            rejectedByMultiVerseCoverageCount++;
+          }
+        }
         evaluations.push({
           text:clause,
           kind:discovered.kind,
@@ -428,15 +442,44 @@
         if (!existing.matchingVerses.some(item => item.id === verse.id)) existing.matchingVerses.push(verse);
       }
     }
+    const diagnostics = {
+      ready:true,
+      sentenceCount:units.length,
+      evaluatedClauseCount,
+      grammaticalClauseCount,
+      kjvRelevantClauseCount,
+      multiVerseClauseCount,
+      rejectedByMultiVerseCoverageCount,
+      discoveredClauseCount:candidates.length,
+      rawCandidateCount:candidates.length,
+      retainedClauseCount:uniqueCandidates.length,
+      candidateCount:uniqueCandidates.length
+    };
+    // A zero-candidate result is otherwise indistinguishable from a discovery
+    // phase that never ran. Emit one compact service-worker diagnostic only
+    // when no generic clause survives; no reference or navigation behavior is
+    // involved.
+    if (diagnostics.retainedClauseCount === 0) {
+      console.info('[KJV-ST] Generic clause discovery found no retained clauses.', diagnostics);
+    }
     return {
       source,
       units,
       unitEvaluations,
       candidates:uniqueCandidates,
-      diagnostics:{
+      diagnostics
+    };
+  }
         ready:true,
         sentenceCount:units.length,
+        evaluatedClauseCount,
+        grammaticalClauseCount,
+        kjvRelevantClauseCount,
+        multiVerseClauseCount,
+        rejectedByMultiVerseCoverageCount,
+        discoveredClauseCount:candidates.length,
         rawCandidateCount:candidates.length,
+        retainedClauseCount:uniqueCandidates.length,
         candidateCount:uniqueCandidates.length
       }
     };
