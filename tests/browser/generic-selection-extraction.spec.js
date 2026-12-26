@@ -1243,17 +1243,48 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
 });
 
 
-test('residual clauses matching only one verse are rejected', async ({ extensionWorker }) => {
+test('single-verse Criteria terms are retained unless their verse is already represented by MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'A soft answer turneth away wrath.',
-      KJV_CORPUS_VERSES
+    const phrase = 'A soft answer turneth away wrath.';
+    const uncovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      phrase,
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
     );
+    const covered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      phrase,
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [{bookNumber:20,chapter:15,from:1,to:1}]
+    );
+    const legacyUncovered = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['a soft answer turneth away wrath'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    const legacyCovered = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['a soft answer turneth away wrath'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [{bookNumber:20,chapter:15,from:1,to:1}]
+    );
+    return {
+      uncovered:uncovered.candidates,
+      covered:covered.candidates,
+      diagnostics:uncovered.diagnostics,
+      legacyUncovered:legacyUncovered.map(item=>item.term),
+      legacyCovered:legacyCovered.map(item=>item.term)
+    };
   });
-  expect(result.candidates.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(false);
   expect(result.diagnostics.singleVerseMatchCount).toBeGreaterThan(0);
   expect(result.diagnostics.multiVerseClauseCount).toBe(0);
+  expect(result.uncovered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(true);
+  expect(result.covered).toEqual([]);
+  expect(result.legacyUncovered).toContain('a soft answer turneth away wrath');
+  expect(result.legacyCovered).not.toContain('a soft answer turneth away wrath');
 });
 
 test('residual clauses with uncovered matches remain available when only some matches are in MultiVerse', async ({ extensionWorker }) => {
