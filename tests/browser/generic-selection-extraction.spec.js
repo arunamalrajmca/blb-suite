@@ -1240,3 +1240,52 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
   expect(result.residual).toContain('"the just shall live by faith"');
   expect(result.residualMode).toContain('"the just shall live by faith"');
 });
+
+
+test('residual clauses matching only one verse are rejected', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'A soft answer turneth away wrath.',
+      KJV_CORPUS_VERSES
+    );
+  });
+  expect(result.candidates.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(false);
+});
+
+test('residual clauses already represented by MultiVerse are rejected', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const excludedVerseRefs = [{bookNumber:20,chapter:15,from:1,to:1}];
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'A soft answer turneth away wrath.',
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith','a soft answer turneth away wrath'],
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      [{bookNumber:20,chapter:15,from:1,to:1}]
+    );
+    return {discovered:discovered.candidates, qualified:qualified.map(item=>item.term)};
+  });
+  expect(result.discovered).toEqual([]);
+  expect(result.qualified).not.toContain('a soft answer turneth away wrath');
+  expect(result.qualified).toContain('the just shall live by faith');
+});
+
+test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith'],
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+  });
+  expect(result).toHaveLength(1);
+  expect(result[0].matchingVerses.map(item=>item.id)).toEqual(['45:1:17','48:3:11','58:10:38']);
+});
