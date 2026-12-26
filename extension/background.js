@@ -7540,15 +7540,12 @@ async function openSharedSelectionAction({
   const dispatchStartedAt = Date.now();
   const dispatchText = String(text || '');
   const dispatchHost = normalizeSiteHostname(hostnameFromTabUrl(tabUrl));
-  const dispatchRefs = extractBibleRefsFromSelectedTextUncached(normalizeSelectedScriptureText(dispatchText));
   const dispatchLog = (stage, details = {}) => console.info('[BLB selection dispatch]', {
     stage,
     elapsedMs:Date.now() - dispatchStartedAt,
     tabId:Number.isInteger(tabId) ? tabId : null,
     host:dispatchHost,
     selectionCharacters:dispatchText.length,
-    selectionWords:normalizeKjvPassageWords(dispatchText).length,
-    parsedReferenceCount:dispatchRefs.length,
     contextualReferenceCount:Array.isArray(contextualReference?.refs) ? contextualReference.refs.length : 0,
     hasContextualUrl:!!contextualReference?.url,
     ...details
@@ -7609,6 +7606,7 @@ async function openSharedSelectionAction({
   const strong = canonicalStrongValue(normalized);
   const bookOnly = getSelectedBookOnlyReference(normalized);
   const selectedRefs = extractBibleRefsFromSelectedTextUncached(normalized);
+  dispatchLog('text-references-parsed', {selectedReferenceCount:selectedRefs.length});
 
   // A compact book/chapter token (for example, John3 or Romans14) is only
   // chapter-specific by itself. When the DOM-context resolver has identified
@@ -7660,9 +7658,7 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
-  dispatchLog('delegating-to-selection-pipeline', {
-    selectedReferenceCount:dispatchRefs.length
-  });
+  dispatchLog('delegating-to-selection-pipeline');
   await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onPrimaryActionComplete);
   return {ok:true};
 }
