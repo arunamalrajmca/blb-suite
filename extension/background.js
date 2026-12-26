@@ -6497,15 +6497,24 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
       });
       if (isCited) continue;
       candidateSeen.add(candidate.criteriaQuery);
-      candidateTerms.push({query:candidate.criteriaQuery,words:phrase});
+      candidateTerms.push({
+        query:candidate.criteriaQuery,
+        words:phrase,
+        verseIds:(Array.isArray(candidate.matchingVerses) ? candidate.matchingVerses : [])
+          .map(verse => String(verse?.id || '')).filter(Boolean)
+      });
     }
 
     // Keep the established extractor's terms unchanged, then add only the
-    // strongest non-redundant generic clauses. A shorter candidate already
-    // contained in a longer candidate adds no distinct search coverage.
+    // strongest generic clauses. A contained phrase is redundant only when
+    // the longer clause already accounts for every KJV verse matched by the
+    // shorter phrase; this preserves distinct matches for repeated wording.
     const nonRedundantCandidates = candidateTerms.filter((candidate,index) =>
       !candidateTerms.some((other,otherIndex) => {
-        if (index === otherIndex || other.words.length <= candidate.words.length) return false;
+        if (index === otherIndex || other.words.length <= candidate.words.length ||
+            !candidate.verseIds.length) return false;
+        const otherVerseIds = new Set(other.verseIds);
+        if (!candidate.verseIds.every(id => otherVerseIds.has(id))) return false;
         outer: for (let start=0;start<=other.words.length-candidate.words.length;start++) {
           for (let offset=0;offset<candidate.words.length;offset++) {
             if (other.words[start+offset] !== candidate.words[offset]) continue outer;
