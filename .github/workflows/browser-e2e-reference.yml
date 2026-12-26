@@ -197,8 +197,7 @@ jobs:
           fallback-sha: ${{ github.event.before }}
       - name: Classify changed files
         id: classify
-        env:
-          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
+        env:          BASE_SHA: ${{ steps.pr-base.outputs.sha || github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -397,8 +396,7 @@ jobs:
               spec="${specs[$index]}"
               if [[ "$spec" == "tests/browser/native-prerender-activation.spec.js" ]]; then
                 echo "Delegated to the single-owner native X11 workflow: $spec"
-                continue
-              fi
+                continue              fi
               if [[ ! -f "$spec" ]]; then
                 echo "::error::Selected Playwright spec does not exist: $spec"
                 exit 1
@@ -597,8 +595,7 @@ jobs:
             reasons+=("change detection: $CHANGE_RESULT")
           fi
 
-          if [[ "$GROUPS_RESULT" != "success" && "$GROUPS_RESULT" != "not_required" ]]; then
-            failed=1
+          if [[ "$GROUPS_RESULT" != "success" && "$GROUPS_RESULT" != "not_required" ]]; then            failed=1
             reasons+=("Group A/B browser E2E was required but was $GROUPS_RESULT")
           fi
 
@@ -766,16 +763,22 @@ jobs:
             set -euo pipefail
             IFS=',' read -r -a selected_specs <<< "$FOCUSED_SPECS"
             specs=()
+            delegated=0
             for selected_spec in "${selected_specs[@]}"; do
               if [[ "$selected_spec" == "tests/browser/native-prerender-activation.spec.js" ]]; then
                 echo "Delegated to the single-owner native X11 workflow: $selected_spec"
+                delegated=$((delegated + 1))
               else
                 specs+=("$selected_spec")
               fi
             done
             total="${#specs[@]}"
             if (( total == 0 )); then
-              echo "::error::No focused behavior specs remain after native-test delegation."
+              if (( delegated > 0 )); then
+                echo "::notice::All focused specs are delegated to their owning workflow; no local focused behavior tests are required."
+                exit 0
+              fi
+              echo "::error::No focused behavior specs were selected."
               exit 1
             fi
             for index in "${!specs[@]}"; do
@@ -798,8 +801,3 @@ jobs:
         with:
           name: blb-suite-focused-behavior-diagnostics
           path: |
-            test-results/selection-action-timing.json
-            test-results/generic-clause-evaluation.json
-            playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
