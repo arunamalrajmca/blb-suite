@@ -6320,7 +6320,7 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   return query || null;
 }
 
-function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = []) {
+async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = []) {
   const legacyTerms = [];
   const termPattern = /"([^"]+)"/g;
   let termMatch;
@@ -6336,7 +6336,7 @@ function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVer
 
   let result;
   try {
-    result = discovery(String(residualText), KJV_CORPUS_VERSES);
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining established Criteria query.', error);
     return legacyQuery || null;
@@ -6399,13 +6399,13 @@ function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVer
 }
 
 
-function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
+async function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
   const legacyQuery = extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts, options);
   // Generic clause discovery belongs exclusively to the existing residual-prose
   // extraction mode. It does not participate in reference parsing, destination
   // selection, tab creation, navigation, or verse loading.
   if (!options?.allowResidualProseTerms) return legacyQuery;
-  return buildResidualCriteriaSearchQuery(legacyQuery, selectionText, excludedVerseTexts);
+  return await buildResidualCriteriaSearchQuery(legacyQuery, selectionText, excludedVerseTexts);
 }
 
 
@@ -6696,9 +6696,9 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
+      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
     } else {
-      passageQuery = extractKjvPassageSearchQuery(remainingText, excludedVerseTexts);
+      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts);
     }
     if (passageQuery) {
       if (extractedRefs.length) {
@@ -6730,7 +6730,7 @@ async function classifySelectionForBlb(selectionText) {
       // having every individual word in the KJV vocabulary is not sufficient:
       // ordinary search terms such as "saved how" would otherwise be treated
       // as Scripture wording and sent to BLB Criteria Search.
-      const corpusPhrase = extractKjvPassageSearchQuery(source);
+      const corpusPhrase = await extractKjvPassageSearchQuery(source);
       if (corpusPhrase) {
         return {valid:true, type:'KJV_PHRASE', text:corpusPhrase, kjvPassageQuery:corpusPhrase};
       }
@@ -7017,7 +7017,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const criteriaQuery = extractKjvPassageSearchQuery(
+      const criteriaQuery = await extractKjvPassageSearchQuery(
         residualText,
         excludedVerseTexts,
         {allowResidualProseTerms:true}
