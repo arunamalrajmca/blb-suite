@@ -6986,7 +6986,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-      let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
@@ -7010,8 +7010,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const criteriaQuery = extractKjvPassageSearchQueryWithGenericClauses(
         residualText,
         excludedVerseTexts,
-        {allowResidualProseTerms:true},
-        residualText
+        {allowResidualProseTerms:true}
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
