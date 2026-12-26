@@ -1129,6 +1129,22 @@ test('production generic clause discovery operates only on caller-supplied resid
   expect(candidate.matchingVerses).toHaveLength(3);
 });
 
+test('production generic clause discovery yields to pending background events', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    let timerFired = false;
+    setTimeout(() => { timerFired = true; }, 0);
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES
+    );
+    return {timerFired, candidateCount:discovered.candidates.length};
+  });
+  expect(result.timerFired).toBe(true);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
+
 test('production generic clause discovery does not invoke reference extraction or cited-verse removal', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
