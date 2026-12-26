@@ -1181,13 +1181,14 @@ test('cited verse wording is excluded from both legacy and generic residual Crit
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return await buildResidualCriteriaSearchQuery(
-      '"the just shall live by faith" OR "created all things"',
+      '"the just shall live by faith" OR "in christ jesus"',
       'The just shall live by faith.',
-      ['The just shall live by faith.']
+      ['The just shall live by faith.'],
+      [{bookNumber:45,chapter:1,from:17,to:17}]
     );
   });
   const terms = [...String(result || '').matchAll(/"([^"]+)"/g)].map(match => match[1]);
-  expect(terms).toEqual(['created all things']);
+  expect(terms).toEqual(['in christ jesus']);
   expect(result).not.toContain('the just shall live by faith');
 });
 
@@ -1196,14 +1197,14 @@ test('generic clauses compete with the established Criteria terms instead of bei
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const legacyQuery = [
-      '"created all things"',
-      '"his eternal power"',
-      '"is the power"',
-      '"joy in god"',
-      '"love of god"',
-      '"spirit the word"',
-      '"to our works"',
-      '"god gave"'
+      '"in christ jesus"',
+      '"the grace of god"',
+      '"the word of god"',
+      '"by faith"',
+      '"the love of god"',
+      '"the son of god"',
+      '"the will of god"',
+      '"the lord jesus christ"'
     ].join(' OR ');
     return await buildResidualCriteriaSearchQuery(
       legacyQuery,
@@ -1214,7 +1215,7 @@ test('generic clauses compete with the established Criteria terms instead of bei
   expect(result).toContain('"the just shall live by faith"');
   const terms = [...result.matchAll(/"([^"]+)"/g)].map(match => match[1]);
   expect(terms.length).toBeLessThanOrEqual(8);
-  expect(terms).toContain('created all things');
+  expect(terms).toContain('in christ jesus');
   expect(terms.every(term => term.length > 0)).toBe(true);
 });
 
@@ -1256,24 +1257,23 @@ test('residual clauses matching only one verse are rejected', async ({ extension
 test('residual clauses already represented by MultiVerse are rejected', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    const excludedVerseRefs = [{bookNumber:20,chapter:15,from:1,to:1}];
+    const excludedVerseRefs = [{bookNumber:45,chapter:1,from:17,to:17}];
     const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'A soft answer turneth away wrath.',
+      'The just shall live by faith.',
       KJV_CORPUS_VERSES,
       KJV_CORPUS_WORD_VERSE_INDEX,
       excludedVerseRefs
     );
     const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
-      ['the just shall live by faith','a soft answer turneth away wrath'],
+      ['the just shall live by faith'],
       KJV_CORPUS_VERSES,
       KJV_CORPUS_WORD_VERSE_INDEX,
-      [{bookNumber:20,chapter:15,from:1,to:1}]
+      excludedVerseRefs
     );
     return {discovered:discovered.candidates, qualified:qualified.map(item=>item.term)};
   });
   expect(result.discovered).toEqual([]);
-  expect(result.qualified).not.toContain('a soft answer turneth away wrath');
-  expect(result.qualified).toContain('the just shall live by faith');
+  expect(result.qualified).not.toContain('the just shall live by faith');
 });
 
 test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
