@@ -1106,3 +1106,118 @@ test('broader independent grammatical non-Scripture selections never enter the c
     candidates: result.candidates.length
   }))));
 });
+
+
+test('production generic clause discovery operates only on caller-supplied residual text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES
+    );
+  });
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.candidates.some(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  )).toBe(true);
+  const candidate = result.candidates.find(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['45:1:17','48:3:11','58:10:38'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(3);
+});
+
+test('production generic clause discovery does not invoke reference extraction or cited-verse removal', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalExtract = globalThis.extractBibleRefsFromSelectedTextUncached;
+    const originalRemove = globalThis.removeKjvVerseTextFromSelection;
+    let extractionCalls = 0;
+    let removalCalls = 0;
+    globalThis.extractBibleRefsFromSelectedTextUncached = (...args) => {
+      extractionCalls++;
+      return originalExtract(...args);
+    };
+    globalThis.removeKjvVerseTextFromSelection = (...args) => {
+      removalCalls++;
+      return originalRemove(...args);
+    };
+    try {
+      const discovered = BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'The just shall live by faith.',
+        KJV_CORPUS_VERSES
+      );
+      return {extractionCalls, removalCalls, candidateCount:discovered.candidates.length};
+    } finally {
+      globalThis.extractBibleRefsFromSelectedTextUncached = originalExtract;
+      globalThis.removeKjvVerseTextFromSelection = originalRemove;
+    }
+  });
+  expect(result.extractionCalls).toBe(0);
+  expect(result.removalCalls).toBe(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
+
+test('generic clauses compete with the established Criteria terms instead of being crowded out', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const legacyQuery = [
+      '"created all things"',
+      '"his eternal power"',
+      '"is the power"',
+      '"joy in god"',
+      '"love of god"',
+      '"spirit the word"',
+      '"to our works"',
+      '"god gave"'
+    ].join(' OR ');
+    return buildResidualCriteriaSearchQuery(
+      legacyQuery,
+      'The just shall live by faith.',
+      []
+    );
+  });
+  expect(result).toContain('"the just shall live by faith"');
+  const terms = [...result.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  expect(terms.length).toBeLessThanOrEqual(8);
+  expect(terms).toContain('created all things');
+  expect(terms.every(term => term.length > 0)).toBe(true);
+});
+
+
+test('generic clause discovery is invoked only by the residual-prose extraction phase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    const originalLegacy = globalThis.extractKjvPassageSearchQueryLegacy;
+    const originalDiscovery = globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates;
+    let discoveryCalls = 0;
+    globalThis.extractKjvPassageSearchQueryLegacy = () => '"legacy phrase"';
+    globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates = () => {
+      discoveryCalls++;
+      return {
+        diagnostics:{ready:true},
+        candidates:[{
+          criteriaQuery:'"new contextual clause"',
+          matchingVerses:[{id:'1:1:1'}]
+        }]
+      };
+    };
+    try {
+      const ordinary = extractKjvPassageSearchQuery('some selected text');
+      const residual = extractKjvPassageSearchQuery(
+        'some residual prose',
+        [],
+        {allowResidualProseTerms:true}
+      );
+      return {ordinary, residual, discoveryCalls};
+    } finally {
+      globalThis.extractKjvPassageSearchQueryLegacy = originalLegacy;
+      globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates = originalDiscovery;
+    }
+  });
+  expect(result.ordinary).toBe('"legacy phrase"');
+  expect(result.residual).toContain('"new contextual clause"');
+  expect(result.discoveryCalls).toBe(1);
+});
