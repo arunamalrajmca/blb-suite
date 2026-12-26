@@ -300,12 +300,9 @@ function installGenericClauseExtractionProduction() {
   function discoverGenericClauseProductionCandidates(selectionText) {
     const source=String(selectionText||'').trim();
     if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') return {candidates:[]};
-    const references=extractBibleRefsFromSelectedTextUncached(source);
-    let residualText=removeReferenceLabels(source,references);
-    if(references.length) {
-      if(typeof removeKjvVerseTextFromSelection==='function') residualText=removeKjvVerseTextFromSelection(residualText,references);
-      if(typeof normalizeMixedReferenceResidualText==='function') residualText=normalizeMixedReferenceResidualText(residualText);
-    }
+    // Phase 2 receives residual prose from the established reference phase.
+    // It must not parse references, remove cited verses, or alter reference loading.
+    const residualText=source;
 
     // Production returns only Scripture-validated Criteria candidates. Research
     // diagnostics and the human-review queue are deliberately not carried into
