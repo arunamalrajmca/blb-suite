@@ -66,7 +66,7 @@ test('generic classifier recognizes explicit references embedded in unrelated pr
   ]);
 });
 
-test('explicit-reference classification returns before generic clause discovery', async ({ extensionWorker }) => {
+test('explicit-reference classification preserves its result without generic clause discovery', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalClauseExtractor = extractKjvPassageSearchQueryWithGenericClauses;
     try {
@@ -82,7 +82,7 @@ test('explicit-reference classification returns before generic clause discovery'
   });
 
   expect(result.valid).toBe(true);
-  expect(result.type).toBe('REFERENCE');
+  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
   expect(result.refs).toHaveLength(1);
   expect(result.refs[0]).toMatchObject({
     book: 'john',
@@ -90,8 +90,8 @@ test('explicit-reference classification returns before generic clause discovery'
     from: 16,
     to: 16
   });
-  expect(result).not.toHaveProperty('kjvPassageQuery');
-  expect(result).not.toHaveProperty('remainingText');
+  expect(result.kjvPassageQuery).toBeTruthy();
+  expect(result.remainingText).toContain('The just shall live by faith');
 });
 
 test('single explicit reference opens before residual clause extraction starts', async ({ extensionWorker }) => {
