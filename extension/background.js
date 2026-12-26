@@ -7006,8 +7006,10 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
 
 async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onPrimaryActionComplete = null) {
   const pipelineStartedAt = Date.now();
+  const pipelineRunId = String(pipelineStartedAt) + '-' + Math.random().toString(36).slice(2, 7);
   const logSelectionPipeline = (stage, details = {}) => {
     console.info('[BLB selection pipeline]', {
+      runId:pipelineRunId,
       stage,
       elapsedMs:Date.now() - pipelineStartedAt,
       ...details
