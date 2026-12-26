@@ -120,6 +120,55 @@ test('production clause extraction remains responsive for punctuation-heavy sele
   expect(result).toBe(true);
 });
 
+test('production generic clause query preserves legacy terms and bounds non-redundant additions', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    BLBGenericClauseExtraction.install();
+    const originalExtractor = extractKjvPassageSearchQuery;
+    const originalDiscovery = globalThis.discoverGenericClauseProductionCandidates;
+    try {
+      extractKjvPassageSearchQuery = () =>
+        '"legacy one" OR "legacy two" OR "legacy three" OR "legacy four" OR "legacy five" OR "legacy six" OR "legacy seven" OR "legacy eight"';
+      globalThis.discoverGenericClauseProductionCandidates = () => ({
+        candidates: [
+          { criteriaQuery: '"the complete statement of faith"' },
+          { criteriaQuery: '"complete statement of faith"' },
+          { criteriaQuery: '"the power of his resurrection"' },
+          { criteriaQuery: '"the fellowship of his sufferings"' },
+          { criteriaQuery: '"the hope of righteousness by faith"' },
+          { criteriaQuery: '"the children of promise"' },
+          { criteriaQuery: '"walk worthy of the lord"' },
+          { criteriaQuery: '"grounded in love"' },
+          { criteriaQuery: '"which passeth knowledge"' },
+          { criteriaQuery: '"we cry abba father"' },
+          { criteriaQuery: '"faith unfeigned"' },
+          { criteriaQuery: '"longsuffering with joyfulness"' },
+          { criteriaQuery: '"press toward the mark"' },
+          { criteriaQuery: '"the prize of the high calling"' },
+          { criteriaQuery: '"godliness faith"' },
+          { criteriaQuery: '"love patience"' },
+          { criteriaQuery: '"created all things"' }
+        ]
+      });
+      const source = 'A sufficiently long selection containing many discovered clauses for Criteria Search.';
+      const query = extractKjvPassageSearchQueryWithGenericClauses(source, [], {}, source);
+      return [...query.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    } finally {
+      extractKjvPassageSearchQuery = originalExtractor;
+      globalThis.discoverGenericClauseProductionCandidates = originalDiscovery;
+    }
+  });
+
+  expect(result.slice(0, 8)).toEqual([
+    'legacy one', 'legacy two', 'legacy three', 'legacy four',
+    'legacy five', 'legacy six', 'legacy seven', 'legacy eight'
+  ]);
+  expect(result.length).toBeLessThanOrEqual(16);
+  expect(result).not.toContain('complete statement of faith');
+  expect(result).toContain('the complete statement of faith');
+  expect(result).not.toContain('godliness faith');
+  expect(result).not.toContain('love patience');
+});
+
 test('production clause validation retains every verse for repeated KJV wording', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
