@@ -6594,6 +6594,13 @@ async function classifySelectionForBlb(selectionText) {
   // citations go to MultiVerse and the KJV wording goes to Criteria Search.
   const extractedRefs = extractBibleRefsFromSelectedTextUncached(source);
 
+  // Reference classification is a separate, latency-sensitive phase. Return
+  // the resolved references immediately; residual clause discovery is run by
+  // the destination path only after its reference tab(s) have been opened.
+  if (extractedRefs.length) {
+    return {valid:true, type:'REFERENCE', text:source, refs:extractedRefs};
+  }
+
   // When there are explicit references, do not let the contiguous KJV-range
   // resolver collapse the entire mixed selection into a single verse. The
   // explicit citations are authoritative, and the remaining selected wording
@@ -7026,6 +7033,55 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // inside an async IIFE, which can stall unrelated handlers after tabs open.
     // Do not run optional full-classifier reconciliation for multi-reference
     // PDF selections; keep the reference-opening path responsive.
+    return;
+  }
+
+  // A single explicit citation is also opened before optional residual
+  // Criteria discovery. Keep the established reference parser and destination
+  // opener untouched; only start clause extraction after the reference tab
+  // has been opened and its cited wording has been excluded.
+  if (combinedRefs.length === 1) {
+    const reference = combinedRefs[0];
+    const studyCapture = recordStudyRefs(
+      [parseBlbKjvUrlToStudyRef(reference.url)].filter(Boolean), expectedStudySessionId
+    );
+    await openBlbDestination(
+      reference.url,
+      !!tabBehavior.activeIfNew,
+      !!tabBehavior.activateExisting
+    );
+    await studyCapture;
+    await ensureKjvVerseCorpusLoaded();
+    const excludedVerseTexts = [getKjvVerseTextForSelectionRef(reference)].filter(Boolean);
+    let residualText = removeKjvVerseTextFromSelection(text, [reference]);
+    residualText = removeQuotedTextFromSelection(residualText);
+    residualText = normalizeMixedReferenceResidualText(residualText);
+    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+    const uniqueResidualMatch = residualPhrase
+      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
+      : null;
+    if (uniqueResidualMatch) {
+      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
+      if (book) {
+        await openBlbDestination(
+          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
+          false,
+          false
+        );
+      }
+    } else {
+      const criteriaQuery = extractKjvPassageSearchQueryWithGenericClauses(
+        residualText,
+        excludedVerseTexts,
+        {allowResidualProseTerms:true}
+      );
+      if (criteriaQuery) {
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
+      }
+    }
     return;
   }
 
