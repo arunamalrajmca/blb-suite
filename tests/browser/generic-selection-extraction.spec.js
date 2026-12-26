@@ -1194,12 +1194,18 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
     const selection = 'The just shall live by faith.';
     const legacy = extractKjvPassageSearchQueryLegacy(selection);
     const ordinary = extractKjvPassageSearchQuery(selection);
-    const residual = extractKjvPassageSearchQuery(selection, [], {
+    const residual = buildResidualCriteriaSearchQuery(
+      '"created all things"',
+      selection,
+      []
+    );
+    const residualMode = extractKjvPassageSearchQuery(selection, [], {
       allowResidualProseTerms:true
     });
-    return {legacy, ordinary, residual};
+    return {legacy, ordinary, residual, residualMode};
   });
   expect(result.ordinary).toBe(result.legacy);
+  expect(result.residual).toContain('"created all things"');
   expect(result.residual).toContain('"the just shall live by faith"');
-  expect(result.residual).toContain('"the just shall live by faith"');
+  expect(result.residualMode).toContain('"the just shall live by faith"');
 });
