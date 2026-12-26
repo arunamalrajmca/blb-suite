@@ -216,13 +216,37 @@ function installGenericClauseExtractionProduction() {
       let verseIndexes=null;
       if(typeof decodeKjvResidualWordVerseIndexes==='function' &&
           typeof KJV_CORPUS_WORD_VERSE_INDEX==='object' && KJV_CORPUS_WORD_VERSE_INDEX) {
-        let rarest=null;
-        for(const word of seed) {
-          if(stop.has(word)) continue;
+        // A rare-word anchor alone can still leave hundreds of candidate verses.
+        // Intersect postings for every indexed content word in this seed before
+        // doing exact positional verification. This preserves exact matching
+        // while reducing the amount of verse text examined for each clause.
+        const contentWords=[...new Set(seed.filter(word=>!stop.has(word)))];
+        const postingLists=[];
+        let missingPosting=false;
+        for(const word of contentWords) {
           const postings=decodeKjvResidualWordVerseIndexes(word);
-          if(postings.length && (!rarest || postings.length<rarest.length)) rarest=postings;
+          if(!postings.length) { missingPosting=true; break; }
+          postingLists.push(postings);
         }
-        verseIndexes=rarest || fullCorpusIndexes();
+        if(missingPosting) continue;
+        if(postingLists.length) {
+          postingLists.sort((a,b)=>a.length-b.length);
+          const anchor=postingLists[0];
+          verseIndexes=postingLists.length===1 ? anchor : anchor.filter(verseIndex =>
+            postingLists.slice(1).every(postings => {
+              let low=0,high=postings.length-1;
+              while(low<=high) {
+                const middle=(low+high)>>1;
+                if(postings[middle]===verseIndex) return true;
+                if(postings[middle]<verseIndex) low=middle+1;
+                else high=middle-1;
+              }
+              return false;
+            })
+          );
+        } else {
+          verseIndexes=fullCorpusIndexes();
+        }
       } else {
         verseIndexes=fullCorpusIndexes();
       }
