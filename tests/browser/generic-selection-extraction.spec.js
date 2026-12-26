@@ -107,6 +107,19 @@ test('production clause extraction adds an embedded KJV clause to Criteria witho
   expect(result.kjvPassageQuery).toContain('"the just shall live by faith"');
 });
 
+test('production clause extraction remains responsive for punctuation-heavy selections', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    BLBGenericClauseExtraction.install();
+    const source = Array.from({ length: 200 }, (_, index) => 'topic ' + index).join(', ') +
+      ', but the just shall live by faith.';
+    return discoverGenericClauseProductionCandidates(source).candidates
+      .some(candidate => candidate.criteriaQuery === '"the just shall live by faith"');
+  });
+
+  expect(result).toBe(true);
+});
+
 test('production clause validation retains every verse for repeated KJV wording', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
