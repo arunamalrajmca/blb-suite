@@ -718,7 +718,7 @@ test("isolated generic clause extraction selects only its References coverage, n
     commitChange(root, "extension/background.js", "// generic clause integration\\n");
     commitChange(root, "extension/generic-clause-discovery.js", "// generic clause discovery\\n");
     commitChange(root, "tests/browser/generic-selection-extraction.spec.js", "// generic clause regression\\n");
-    commitChange(root, "scripts/ci-routing-registry.mjs", "// registry mapping\\n");
+    commitChange(root, "scripts/ci-routing-registry.mjs", registrySource + "\\n// registry mapping change\\n");
     commitChange(root, "scripts/test-suite-inventory.json", "{}\\n");
     const output = select(root, base);
     assert.match(output, /full_browser_suite=false/);
