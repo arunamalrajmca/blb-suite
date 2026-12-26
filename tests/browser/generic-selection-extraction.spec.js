@@ -1111,7 +1111,7 @@ test('broader independent grammatical non-Scripture selections never enter the c
 test('production generic clause discovery operates only on caller-supplied residual text', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    return BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
       'The just shall live by faith.',
       KJV_CORPUS_VERSES
     );
@@ -1145,7 +1145,7 @@ test('production generic clause discovery does not invoke reference extraction o
       return originalRemove(...args);
     };
     try {
-      const discovered = BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
         'The just shall live by faith.',
         KJV_CORPUS_VERSES
       );
@@ -1174,7 +1174,7 @@ test('generic clauses compete with the established Criteria terms instead of bei
       '"to our works"',
       '"god gave"'
     ].join(' OR ');
-    return buildResidualCriteriaSearchQuery(
+    return await buildResidualCriteriaSearchQuery(
       legacyQuery,
       'The just shall live by faith.',
       []
@@ -1193,13 +1193,13 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
     await ensureKjvVerseCorpusLoaded();
     const selection = 'The just shall live by faith.';
     const legacy = extractKjvPassageSearchQueryLegacy(selection);
-    const ordinary = extractKjvPassageSearchQuery(selection);
-    const residual = buildResidualCriteriaSearchQuery(
+    const ordinary = await extractKjvPassageSearchQuery(selection);
+    const residual = await buildResidualCriteriaSearchQuery(
       '"created all things"',
       selection,
       []
     );
-    const residualMode = extractKjvPassageSearchQuery(selection, [], {
+    const residualMode = await extractKjvPassageSearchQuery(selection, [], {
       allowResidualProseTerms:true
     });
     return {legacy, ordinary, residual, residualMode};
