@@ -1252,6 +1252,8 @@ test('residual clauses matching only one verse are rejected', async ({ extension
     );
   });
   expect(result.candidates.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(false);
+  expect(result.diagnostics.singleVerseMatchCount).toBeGreaterThan(0);
+  expect(result.diagnostics.multiVerseClauseCount).toBe(0);
 });
 
 test('residual clauses with uncovered matches remain available when only some matches are in MultiVerse', async ({ extensionWorker }) => {
