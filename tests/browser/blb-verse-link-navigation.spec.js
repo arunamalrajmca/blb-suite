@@ -167,6 +167,7 @@ test('a bVerse link clicked before settings resolve opens through the background
   await extensionStorage.set({masterEnabled:true});
   await serveBlbFixture(context);
   await page.goto(HOME_URL, {waitUntil:'domcontentloaded'});
+  await waitForBlbRuntimeBundle(extensionWorker, page);
   const tabId = await extensionWorker.evaluate(async sourceUrl =>
     (await chrome.tabs.query({url:'https://www.blueletterbible.org/*'}))
       .find(tab => (tab.url || tab.pendingUrl) === sourceUrl)?.id,
