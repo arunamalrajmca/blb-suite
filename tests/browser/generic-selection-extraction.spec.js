@@ -1216,10 +1216,10 @@ test('generic clause discovery is invoked only by the residual-prose extraction 
     });
     try {
       const ordinary = extractKjvPassageSearchQuery('some selected text');
-      const residual = extractKjvPassageSearchQuery(
+      const residual = buildResidualCriteriaSearchQuery(
+        '"legacy phrase"',
         'some residual prose',
-        [],
-        {allowResidualProseTerms:true}
+        []
       );
       return {ordinary, residual, discoveryCalls};
     } finally {
