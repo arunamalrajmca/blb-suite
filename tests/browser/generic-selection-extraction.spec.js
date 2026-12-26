@@ -66,17 +66,23 @@ test('generic classifier recognizes explicit references embedded in unrelated pr
   ]);
 });
 
-test('generic classifier preserves an independent KJV clause alongside an explicit citation', async ({ extensionWorker }) => {
+test('explicit-reference classification returns before generic clause discovery', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
-    await ensureKjvVerseCorpusLoaded();
-    await ensureKjvPhraseIndexLoaded();
-    return classifySelectionForBlb(
-      'The article cites John 3:16. The just shall live by faith.'
-    );
+    const originalClauseExtractor = extractKjvPassageSearchQueryWithGenericClauses;
+    try {
+      extractKjvPassageSearchQueryWithGenericClauses = () => {
+        throw new Error('Reference classification must not wait for clause discovery');
+      };
+      return await classifySelectionForBlb(
+        'The article cites John 3:16. The just shall live by faith.'
+      );
+    } finally {
+      extractKjvPassageSearchQueryWithGenericClauses = originalClauseExtractor;
+    }
   });
 
   expect(result.valid).toBe(true);
-  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.type).toBe('REFERENCE');
   expect(result.refs).toHaveLength(1);
   expect(result.refs[0]).toMatchObject({
     book: 'john',
@@ -84,13 +90,8 @@ test('generic classifier preserves an independent KJV clause alongside an explic
     from: 16,
     to: 16
   });
-  // The residual scanner emits independently searchable contiguous KJV
-  // fragments as OR terms; the complete selected clause remains in residual
-  // text, and both exact fragments must survive in the Criteria query.
-  expect(result.remainingText).toContain('The just shall live by faith');
-  expect(result.kjvPassageQuery).toContain('live by faith');
-  expect(result.kjvPassageQuery).toContain('the just shall');
-  expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
+  expect(result).not.toHaveProperty('kjvPassageQuery');
+  expect(result).not.toHaveProperty('remainingText');
 });
 
 test('production clause extraction adds an embedded KJV clause to Criteria without changing routing', async ({ extensionWorker }) => {
