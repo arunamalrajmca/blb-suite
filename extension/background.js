@@ -5895,7 +5895,7 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   // behavior for selections without extracted references.
   const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
   const allowResidualProseTerms = Boolean(options?.allowResidualProseTerms);
-  if (!excluded.length && !allowResidualProseTerms && kjvPassageQueryCache.has(cacheKey)) return kjvPassageQueryCache.get(cacheKey);
+  if ((!Array.isArray(excludedVerseTexts) || !excludedVerseTexts.length) && !allowResidualProseTerms && kjvPassageQueryCache.has(cacheKey)) return kjvPassageQueryCache.get(cacheKey);
 
   const words = normalizeKjvPassageWords(cacheKey);
   if (words.length < KJV_PASSAGE_MIN_WORDS) {
