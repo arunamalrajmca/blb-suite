@@ -94,6 +94,45 @@ test('explicit-reference classification preserves its result without generic cla
   expect(result.remainingText).toContain('The just shall live by faith');
 });
 
+test('MultiVerse opens before residual clause extraction starts', async ({ extensionWorker }) => {
+  const events = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originals = {
+      openBlbMultiVerseRefs,
+      recordStudyRefs,
+      findSingleKjvCriteriaQueryMatch,
+      extractKjvPassageSearchQueryWithGenericClauses,
+      openKjvCriteriaQueryDestination
+    };
+    try {
+      openBlbMultiVerseRefs = async () => { events.push('multiverse-open'); return { id: 456 }; };
+      recordStudyRefs = async () => { events.push('study-capture'); };
+      findSingleKjvCriteriaQueryMatch = async () => null;
+      extractKjvPassageSearchQueryWithGenericClauses = () => {
+        events.push('clause-extraction');
+        return '"the just shall live by faith"';
+      };
+      openKjvCriteriaQueryDestination = async () => { events.push('criteria-open'); };
+      await openSelectedPdfBibleRefs(
+        'John 3:16 and Romans 8:28. The just shall live by faith.',
+        { activeIfNew:true, activateExisting:true }
+      );
+      return events;
+    } finally {
+      openBlbMultiVerseRefs = originals.openBlbMultiVerseRefs;
+      recordStudyRefs = originals.recordStudyRefs;
+      findSingleKjvCriteriaQueryMatch = originals.findSingleKjvCriteriaQueryMatch;
+      extractKjvPassageSearchQueryWithGenericClauses = originals.extractKjvPassageSearchQueryWithGenericClauses;
+      openKjvCriteriaQueryDestination = originals.openKjvCriteriaQueryDestination;
+    }
+  });
+
+  expect(events.indexOf('multiverse-open')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('clause-extraction')).toBeGreaterThan(events.indexOf('multiverse-open'));
+  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('clause-extraction'));
+});
+
 test('single explicit reference opens before residual clause extraction starts', async ({ extensionWorker }) => {
   const events = await extensionWorker.evaluate(async () => {
     const events = [];
