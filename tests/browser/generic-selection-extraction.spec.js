@@ -1276,6 +1276,32 @@ test('residual clauses with uncovered matches remain available when only some ma
   expect(result.qualified).toContain('the just shall live by faith');
 });
 
+test('residual clauses are rejected when every matching verse is already represented by MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const excludedVerseRefs = [
+      {bookNumber:45,chapter:1,from:17,to:17},
+      {bookNumber:48,chapter:3,from:11,to:11},
+      {bookNumber:58,chapter:10,from:38,to:38}
+    ];
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    return {discovered:discovered.candidates,qualified:qualified.map(item=>item.term)};
+  });
+  expect(result.discovered).toEqual([]);
+  expect(result.qualified).not.toContain('the just shall live by faith');
+});
+
 test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
