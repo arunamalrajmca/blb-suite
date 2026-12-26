@@ -316,13 +316,53 @@
     return best;
   }
 
-  async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null) {
+  function getExcludedVerseIds(kjvVerses, excludedVerseRefs = []) {
+    const ids = new Set();
+    for (const ref of Array.isArray(excludedVerseRefs) ? excludedVerseRefs : []) {
+      const book = Number(ref?.bookNumber);
+      const chapter = Number(ref?.chapter);
+      const from = ref?.from == null ? 1 : Number(ref.from);
+      const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
+      if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
+          !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
+      for (const verse of kjvVerses) {
+        if (Number(verse?.[0]) === book && Number(verse?.[1]) === chapter &&
+            Number(verse?.[2]) >= from && Number(verse?.[2]) <= to) {
+          ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+        }
+      }
+    }
+    return ids;
+  }
+
+  async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {
+    const indexedContext = createIndexedRelevanceContext(kjvVerses, wordVerseIndex);
+    const excludedIds = getExcludedVerseIds(kjvVerses, excludedVerseRefs);
+    const qualified = [];
+    for (const rawTerm of Array.isArray(terms) ? terms : []) {
+      const term = words(rawTerm).join(' ');
+      if (!term || qualified.some(item => item.term === term)) continue;
+      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);
+      if (!relevance || words(relevance.text).join(' ') !== term) continue;
+      const matchingVerseIds = relevance.verses.map(verse => verse.id);
+      // Residual Criteria is useful only when the exact phrase finds multiple
+      // KJV verses and none of those results is already represented in
+      // MultiVerse. A partially overlapping result set cannot be expressed
+      // as an exclusion in BLB's OR query, so reject that term altogether.
+      if (matchingVerseIds.length <= 1 || matchingVerseIds.some(id => excludedIds.has(id))) continue;
+      qualified.push({term, matchingVerses:relevance.verses});
+    }
+    return qualified;
+  }
+
+  async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {
     const source = String(residualText || '').trim();
     if (!source || !Array.isArray(kjvVerses)) {
       return {source, units:[], unitEvaluations:[], candidates:[], diagnostics:{ready:false}};
     }
     normalizedKjvVerses = null;
     const indexedContext = createIndexedRelevanceContext(kjvVerses, wordVerseIndex);
+    const excludedVerseIds = getExcludedVerseIds(kjvVerses, excludedVerseRefs);
     const units = sentenceUnits(source);
     const candidates = [];
     const unitEvaluations = [];
@@ -341,7 +381,8 @@
             ? {searchable:true, matchedText:relevance.text, matchingVerseCount:relevance.verses.length}
             : {searchable:false, reason:grammar.accepted ? 'no-sufficient-KJV-match' : 'not-a-recognized-grammatical-form'}
         });
-        if (!grammar.accepted || !relevance) continue;
+        if (!grammar.accepted || !relevance || relevance.verses.length <= 1 ||
+            relevance.verses.some(verse => excludedVerseIds.has(verse.id))) continue;
         candidates.push({
           phrase:clause,
           sourceUnit:sentence,
@@ -400,5 +441,5 @@
       }
     };
   }
-  root.BLBGenericClauseDiscovery = {discoverGenericClauseCandidates};
+  root.BLBGenericClauseDiscovery = {discoverGenericClauseCandidates, qualifyCriteriaTerms};
 })(globalThis);
