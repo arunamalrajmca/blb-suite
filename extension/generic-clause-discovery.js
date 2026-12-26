@@ -470,19 +470,5 @@
       diagnostics
     };
   }
-        ready:true,
-        sentenceCount:units.length,
-        evaluatedClauseCount,
-        grammaticalClauseCount,
-        kjvRelevantClauseCount,
-        multiVerseClauseCount,
-        rejectedByMultiVerseCoverageCount,
-        discoveredClauseCount:candidates.length,
-        rawCandidateCount:candidates.length,
-        retainedClauseCount:uniqueCandidates.length,
-        candidateCount:uniqueCandidates.length
-      }
-    };
-  }
   root.BLBGenericClauseDiscovery = {discoverGenericClauseCandidates, qualifyCriteriaTerms};
 })(globalThis);
