@@ -6323,7 +6323,19 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     const term = normalizeKjvPassageWords(termMatch[1]).join(' ');
     if (term && !isExcludedVerseWording(term) && !legacyTerms.includes(term)) legacyTerms.push(term);
   }
-  const legacyFallback = makeQuotedCriteriaOrQuery(legacyTerms) || null;
+
+  const qualifyTerms = globalThis.BLBGenericClauseDiscovery?.qualifyCriteriaTerms;
+  if (typeof qualifyTerms !== 'function') return null;
+  const qualify = async terms => {
+    try {
+      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+    } catch (error) {
+      console.warn('Residual Criteria verse-coverage qualification failed.', error);
+      return [];
+    }
+  };
+  const qualifiedLegacy = await qualify(legacyTerms);
+  const legacyFallback = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || null;
 
   const discovery = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
   if (typeof discovery !== 'function' || !String(residualText || '').trim()) {
@@ -6334,62 +6346,42 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   try {
     result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
   } catch (error) {
-    console.warn('Generic clause discovery failed; retaining established Criteria query.', error);
+    console.warn('Generic clause discovery failed; retaining only qualified Criteria terms.', error);
     return legacyFallback;
   }
   if (!result?.diagnostics?.ready || !Array.isArray(result.candidates)) {
     return legacyFallback;
   }
 
-  const candidateByTerm = new Map();
+  const candidateTerms = [];
   for (const candidate of result.candidates) {
     const term = normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$/g, '')).join(' ');
-    if (!term || isExcludedVerseWording(term)) continue;
-    candidateByTerm.set(term, {
-      term,
-      matchingVerseCount: Array.isArray(candidate.matchingVerses) ? candidate.matchingVerses.length : Number.MAX_SAFE_INTEGER,
-      sourceRank:1
-    });
+    if (term && !isExcludedVerseWording(term) && !candidateTerms.includes(term)) candidateTerms.push(term);
   }
-
+  const qualifiedGeneric = await qualify(candidateTerms);
   const terms = new Map();
-  for (const term of legacyTerms) {
-    const qualifiedCandidate = qualifiedTerms.get(term);
-    if (qualifiedCandidate) terms.set(term, {term, matchingVerseCount:qualifiedCandidate.matchingVerses.length, sourceRank:0});
+  for (const item of qualifiedLegacy) terms.set(item.term, {
+    term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:0
+  });
+  for (const item of qualifiedGeneric) {
+    const existing = terms.get(item.term);
+    if (!existing || item.matchingVerses.length < existing.matchingVerseCount) {
+      terms.set(item.term, {term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:1});
+    }
   }
-  for (const [term, candidate] of candidateByTerm) {
-    const qualifiedCandidate = qualifiedTerms.get(term);
-    if (qualifiedCandidate) terms.set(term, {...candidate, matchingVerseCount:qualifiedCandidate.matchingVerses.length});
-  }
+  if (!terms.size) return null;
 
-  const qualifyTerms = globalThis.BLBGenericClauseDiscovery?.qualifyCriteriaTerms;
-  if (typeof qualifyTerms !== 'function') return legacyFallback;
-  const allTerms = [...new Set([...legacyTerms, ...candidateByTerm.keys()])];
-  let qualified;
-  try {
-    qualified = await qualifyTerms(allTerms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
-  } catch (error) {
-    console.warn('Residual Criteria verse-coverage qualification failed; retaining established Criteria query.', error);
-    return legacyFallback;
-  }
-  const qualifiedTerms = new Map(qualified.map(item => [item.term, item]));
-  if (!qualifiedTerms.size) return null;
-
-  // Keep the established extractor as the baseline candidate source, but let
-  // context-validated generic clauses compete for the same bounded Criteria
-  // budget. Prefer more specific, longer exact phrases; use actual verse
-  // coverage as the tie-breaker. This prevents eight legacy fragments from
-  // automatically excluding every better contextual clause.
+  // The final Criteria set contains only exact KJV phrases with multiple
+  // matches, none of which are already represented by the extracted
+  // MultiVerse references. Prefer specific phrases within the existing cap.
   const ranked = [...terms.values()].sort((a, b) =>
     normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
     a.matchingVerseCount - b.matchingVerseCount ||
     b.sourceRank - a.sourceRank ||
     a.term.localeCompare(b.term)
   );
-  const selected = ranked.slice(0, KJV_PASSAGE_MAX_TERMS).map(item => item.term);
-  return makeQuotedCriteriaOrQuery(selected) || legacyFallback;
+  return makeQuotedCriteriaOrQuery(ranked.slice(0, KJV_PASSAGE_MAX_TERMS).map(item => item.term)) || null;
 }
-
 
 async function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
   const legacyQuery = extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts, options);
