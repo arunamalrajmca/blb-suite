@@ -1159,6 +1159,20 @@
       "gap": "Direct integration behavior is mapped; finer branch-level coverage is not yet measured."
     },
     {
+      "path": "extension/generic-clause-extraction.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/generic-selection-extraction.spec.js",
+          "requiredText": [
+            "production clause extraction adds an embedded KJV clause to Criteria without changing routing",
+            "production clause validation retains every verse for repeated KJV wording"
+          ]
+        }
+      ],
+      "gap": "Production clause discovery is directly exercised for embedded Criteria extraction and retention of repeated KJV matches; broader grammar edge coverage remains in the research suite."
+    },
+    {
       "path": "extension/selection-text-helpers.js",
       "coverageLevel": "direct-integration",
       "testFiles": [
