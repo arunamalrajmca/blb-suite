@@ -158,20 +158,37 @@
     return found;
   }
   let normalizedKjvVerses=null;
-  function validateKjvRelevance(statement, kjvVerses) {
+  const yieldToBackgroundEvents = () => new Promise(resolve => setTimeout(resolve, 0));
+  async function ensureNormalizedKjvVerses(kjvVerses) {
+    if (normalizedKjvVerses) return normalizedKjvVerses;
+    const normalized = [];
+    for (let start = 0; start < kjvVerses.length; start += 256) {
+      const end = Math.min(kjvVerses.length, start + 256);
+      for (let index = start; index < end; index++) {
+        const entry = kjvVerses[index];
+        normalized.push({entry, words:words(entry?.[3])});
+      }
+      if (end < kjvVerses.length) await yieldToBackgroundEvents();
+    }
+    normalizedKjvVerses = normalized;
+    return normalizedKjvVerses;
+  }
+  async function validateKjvRelevance(statement, kjvVerses) {
     const statementWords=words(statement);
     // Searchability is separate from grammar. Normally a contiguous KJV match
     // needs two content words; an exact, sufficiently long, unique full-phrase
     // match may qualify with one distinctive content word.
     if(statementWords.length<2 || !Array.isArray(kjvVerses)) return null;
-    if(!normalizedKjvVerses) normalizedKjvVerses=kjvVerses.map(entry=>({entry,words:words(entry?.[3])}));
+    await ensureNormalizedKjvVerses(kjvVerses);
     const matchesByText=new Map();
+    let inspectedVerseCount = 0;
     const seedLength=Math.min(5,statementWords.length);
     for(let start=0;start<=statementWords.length-seedLength;start++) {
         const seed=statementWords.slice(start,start+seedLength);
         const exactSingleContentSeed=seedLength===statementWords.length && seedLength>=4 && contentWordCount(seed)===1;
         if(contentWordCount(seed)<2 && !exactSingleContentSeed) continue;
         for(const record of normalizedKjvVerses) {
+          if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
           const verse=record.entry, verseWords=record.words;
           if(verseWords.length<seedLength) continue;
           for(let verseStart=0;verseStart<=verseWords.length-seedLength;verseStart++) {
@@ -219,7 +236,7 @@
     return best;
   }
 
-  function discoverGenericClauseCandidates(residualText, kjvVerses) {
+  async function discoverGenericClauseCandidates(residualText, kjvVerses) {
     const source = String(residualText || '').trim();
     if (!source || !Array.isArray(kjvVerses)) {
       return {source, units:[], unitEvaluations:[], candidates:[], diagnostics:{ready:false}};
@@ -234,7 +251,7 @@
       for (const discovered of discoverClauseUnits(sentence)) {
         const clause = discovered.text;
         const grammar = assessGrammaticalForm(clause);
-        const relevance = grammar.accepted ? validateKjvRelevance(clause, kjvVerses) : null;
+        const relevance = grammar.accepted ? await validateKjvRelevance(clause, kjvVerses) : null;
         evaluations.push({
           text:clause,
           kind:discovered.kind,
