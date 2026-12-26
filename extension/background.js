@@ -6470,19 +6470,24 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
   try {
     if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
     const discovery = discoverGenericClauseProductionCandidates(genericClauseSource);
-    const terms = [];
-    const seen = new Set();
-    const collect = query => {
+    const existingTerms = [];
+    const existingSeen = new Set();
+    const collectExisting = query => {
       for (const term of String(query || '').match(/"(?:\\.|[^"\\])*"/g) || []) {
-        if (!seen.has(term)) { seen.add(term); terms.push(term); }
+        if (!existingSeen.has(term)) { existingSeen.add(term); existingTerms.push(term); }
       }
     };
-    collect(existingQuery);
+    collectExisting(existingQuery);
     const excludedVerseWords = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
       .map(value => normalizeKjvPassageWords(value)).filter(words => words.length >= KJV_PASSAGE_MIN_WORDS);
+    const candidateTerms = [];
+    const candidateSeen = new Set(existingTerms);
     for (const candidate of discovery?.candidates || []) {
-      const phrase = normalizeKjvPassageWords(extractSingleOuterQuotedPhrase(candidate.criteriaQuery) || '');
-      const isCited = phrase.length && excludedVerseWords.some(verseWords => {
+      const quoted = String(candidate.criteriaQuery || '').match(/^"((?:\\.|[^"\\])*)"$/);
+      if (!quoted) continue;
+      const phrase = normalizeKjvPassageWords(quoted[1]);
+      if (!phrase.length || candidateSeen.has(candidate.criteriaQuery)) continue;
+      const isCited = excludedVerseWords.some(verseWords => {
         if (phrase.length > verseWords.length) return false;
         outer: for (let i=0;i<=verseWords.length-phrase.length;i++) {
           for (let j=0;j<phrase.length;j++) if (phrase[j]!==verseWords[i+j]) continue outer;
@@ -6490,8 +6495,31 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
         }
         return false;
       });
-      if (!isCited) collect(candidate.criteriaQuery);
+      if (isCited) continue;
+      candidateSeen.add(candidate.criteriaQuery);
+      candidateTerms.push({query:candidate.criteriaQuery,words:phrase});
     }
+
+    // Keep the established extractor's terms unchanged, then add only the
+    // strongest non-redundant generic clauses. A shorter candidate already
+    // contained in a longer candidate adds no distinct search coverage.
+    const nonRedundantCandidates = candidateTerms.filter((candidate,index) =>
+      !candidateTerms.some((other,otherIndex) => {
+        if (index === otherIndex || other.words.length <= candidate.words.length) return false;
+        outer: for (let start=0;start<=other.words.length-candidate.words.length;start++) {
+          for (let offset=0;offset<candidate.words.length;offset++) {
+            if (other.words[start+offset] !== candidate.words[offset]) continue outer;
+          }
+          return true;
+        }
+        return false;
+      })
+    );
+    nonRedundantCandidates.sort((a,b) => b.words.length-a.words.length);
+    const additionalTerms = nonRedundantCandidates
+      .slice(0, KJV_PASSAGE_MAX_TERMS)
+      .map(candidate => candidate.query);
+    const terms = [...existingTerms, ...additionalTerms];
     return terms.length ? terms.join(' OR ') : existingQuery;
   } catch (error) {
     console.error('KJV Scripture Tools generic clause extraction failed:', error);
