@@ -1254,7 +1254,7 @@ test('residual clauses matching only one verse are rejected', async ({ extension
   expect(result.candidates.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(false);
 });
 
-test('residual clauses already represented by MultiVerse are rejected', async ({ extensionWorker }) => {
+test('residual clauses with uncovered matches remain available when only some matches are in MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const excludedVerseRefs = [{bookNumber:45,chapter:1,from:17,to:17}];
@@ -1272,8 +1272,8 @@ test('residual clauses already represented by MultiVerse are rejected', async ({
     );
     return {discovered:discovered.candidates, qualified:qualified.map(item=>item.term)};
   });
-  expect(result.discovered).toEqual([]);
-  expect(result.qualified).not.toContain('the just shall live by faith');
+  expect(result.discovered.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(true);
+  expect(result.qualified).toContain('the just shall live by faith');
 });
 
 test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
