@@ -1315,3 +1315,42 @@ test('residual criteria retain all multiple verse matches when none are in Multi
   expect(result).toHaveLength(1);
   expect(result[0].matchingVerses.map(item=>item.id)).toEqual(['45:1:17','48:3:11','58:10:38']);
 });
+
+
+test('zero-clause discovery reports each extraction and qualification stage', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The blue house sings loudly.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+  });
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.diagnostics.evaluatedClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.discoveredClauseCount).toBe(0);
+  expect(result.diagnostics.retainedClauseCount).toBe(0);
+  expect(result.candidates).toEqual([]);
+});
+
+test('zero retained clauses distinguish complete MultiVerse coverage from no KJV matches', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [
+        {bookNumber:45,chapter:1,from:17,to:17},
+        {bookNumber:48,chapter:3,from:11,to:11},
+        {bookNumber:58,chapter:10,from:38,to:38}
+      ]
+    );
+  });
+  expect(result.diagnostics.kjvRelevantClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.multiVerseClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.rejectedByMultiVerseCoverageCount).toBeGreaterThan(0);
+  expect(result.diagnostics.discoveredClauseCount).toBe(0);
+  expect(result.diagnostics.retainedClauseCount).toBe(0);
+});
