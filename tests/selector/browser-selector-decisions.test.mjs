@@ -1084,6 +1084,7 @@ test("changed browser specs delegated to References are removed from Group A exe
 test("every protected shared-core path retains full browser coverage and all applicable gates", () => {
   const sharedCorePaths = [
     "extension/background.js",
+    "extension/generic-clause-discovery.js",
     "extension/content.js",
     "extension/reference-core.js",
     "extension/regex-patterns.js",
