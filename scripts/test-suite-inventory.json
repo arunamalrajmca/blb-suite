@@ -1304,6 +1304,21 @@
         }
       ],
       "gap": "PDF URL classification, preference eligibility, and local-PDF handoff are directly exercised; finer branch-level coverage is not yet measured."
+    },
+    {
+      "path": "extension/generic-clause-discovery.js",
+      "coverageLevel": "direct-integration",
+      "testFiles": [
+        {
+          "path": "tests/browser/generic-selection-extraction.spec.js",
+          "requiredText": [
+            "production generic clause discovery operates only on caller-supplied residual text",
+            "production generic clause discovery does not invoke reference extraction or cited-verse removal",
+            "generic clauses compete with the established Criteria terms instead of being crowded out"
+          ]
+        }
+      ],
+      "gap": "Generic clause grammar discovery, KJV relevance validation, retained matching verse coverage, and isolation from reference extraction are directly exercised."
     }
   ]
 }
