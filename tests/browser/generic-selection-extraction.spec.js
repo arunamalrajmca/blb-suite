@@ -93,6 +93,33 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
+test('production clause extraction adds an embedded KJV clause to Criteria without changing routing', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return classifySelectionForBlb(
+      'The article discusses the meaning of faith. The just shall live by faith. Readers should consider the passage carefully.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_PASSAGE');
+  expect(result.kjvPassageQuery).toContain('"the just shall live by faith"');
+});
+
+test('production clause validation retains every verse for repeated KJV wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    BLBGenericClauseExtraction.install();
+    return findGenericClauseCriteriaMatchingVerses('the just shall live by faith')
+      .map(verse => verse.id)
+      .sort();
+  });
+
+  expect(result).toEqual(['45:3:11', '52:10:38', '45:1:17'].sort());
+});
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
