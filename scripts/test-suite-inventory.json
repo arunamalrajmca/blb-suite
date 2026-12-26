@@ -1166,7 +1166,10 @@
           "path": "tests/browser/generic-selection-extraction.spec.js",
           "requiredText": [
             "production clause extraction adds an embedded KJV clause to Criteria without changing routing",
-            "production clause validation retains every verse for repeated KJV wording"
+            "production clause validation retains every verse for repeated KJV wording",
+            "explicit-reference classification preserves its result without generic clause discovery",
+            "single explicit reference opens before residual clause extraction starts",
+            "MultiVerse opens before residual clause extraction starts"
           ]
         }
       ],
