@@ -1106,3 +1106,56 @@ test('broader independent grammatical non-Scripture selections never enter the c
     candidates: result.candidates.length
   }))));
 });
+
+
+test('production generic clause discovery operates only on caller-supplied residual text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES
+    );
+  });
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.candidates.some(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  )).toBe(true);
+  const candidate = result.candidates.find(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['45:1:17','48:3:11','58:10:38'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(3);
+});
+
+test('production generic clause discovery does not invoke reference extraction or cited-verse removal', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalExtract = globalThis.extractBibleRefsFromSelectedTextUncached;
+    const originalRemove = globalThis.removeKjvVerseTextFromSelection;
+    let extractionCalls = 0;
+    let removalCalls = 0;
+    globalThis.extractBibleRefsFromSelectedTextUncached = (...args) => {
+      extractionCalls++;
+      return originalExtract(...args);
+    };
+    globalThis.removeKjvVerseTextFromSelection = (...args) => {
+      removalCalls++;
+      return originalRemove(...args);
+    };
+    try {
+      const discovered = BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'The just shall live by faith.',
+        KJV_CORPUS_VERSES
+      );
+      return {extractionCalls, removalCalls, candidateCount:discovered.candidates.length};
+    } finally {
+      globalThis.extractBibleRefsFromSelectedTextUncached = originalExtract;
+      globalThis.removeKjvVerseTextFromSelection = originalRemove;
+    }
+  });
+  expect(result.extractionCalls).toBe(0);
+  expect(result.removalCalls).toBe(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
