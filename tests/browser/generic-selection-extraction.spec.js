@@ -175,6 +175,7 @@ test('production clause extraction adds an embedded KJV clause to Criteria witho
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     await ensureKjvPhraseIndexLoaded();
+    if (!ensureGenericClauseExtractionInstalled()) throw new Error('Generic clause extraction did not install');
     const selection = 'The article discusses the meaning of faith. The just shall live by faith. Readers should consider the passage carefully.';
     const discovery = discoverGenericClauseProductionCandidates('The just shall live by faith.');
     const result = await classifySelectionForBlb(selection);
