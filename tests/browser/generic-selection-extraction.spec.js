@@ -1106,3 +1106,314 @@ test('broader independent grammatical non-Scripture selections never enter the c
     candidates: result.candidates.length
   }))));
 });
+
+
+test('production generic clause discovery operates only on caller-supplied residual text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES
+    );
+  });
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.candidates.some(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  )).toBe(true);
+  const candidate = result.candidates.find(item =>
+    item.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(candidate.matchingVerses.map(item => item.id)).toEqual(
+    expect.arrayContaining(['45:1:17','48:3:11','58:10:38'])
+  );
+  expect(candidate.matchingVerses).toHaveLength(3);
+});
+
+test('production generic clause discovery yields to pending background events', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    let timerFired = false;
+    setTimeout(() => { timerFired = true; }, 0);
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES
+    );
+    return {timerFired, candidateCount:discovered.candidates.length};
+  });
+  expect(result.timerFired).toBe(true);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
+
+test('production generic clause discovery does not invoke reference extraction or cited-verse removal', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalExtract = globalThis.extractBibleRefsFromSelectedTextUncached;
+    const originalRemove = globalThis.removeKjvVerseTextFromSelection;
+    let extractionCalls = 0;
+    let removalCalls = 0;
+    globalThis.extractBibleRefsFromSelectedTextUncached = (...args) => {
+      extractionCalls++;
+      return originalExtract(...args);
+    };
+    globalThis.removeKjvVerseTextFromSelection = (...args) => {
+      removalCalls++;
+      return originalRemove(...args);
+    };
+    try {
+      const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'The just shall live by faith.',
+        KJV_CORPUS_VERSES
+      );
+      return {extractionCalls, removalCalls, candidateCount:discovered.candidates.length};
+    } finally {
+      globalThis.extractBibleRefsFromSelectedTextUncached = originalExtract;
+      globalThis.removeKjvVerseTextFromSelection = originalRemove;
+    }
+  });
+  expect(result.extractionCalls).toBe(0);
+  expect(result.removalCalls).toBe(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
+
+test('cited verse wording is excluded from both legacy and generic residual Criteria terms', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await buildResidualCriteriaSearchQuery(
+      '"the just shall live by faith" OR "in christ jesus"',
+      'The just shall live by faith.',
+      ['The just shall live by faith.'],
+      [{bookNumber:45,chapter:1,from:17,to:17}]
+    );
+  });
+  const terms = [...String(result || '').matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  expect(terms).toEqual(['in christ jesus']);
+  expect(result).not.toContain('the just shall live by faith');
+});
+
+
+test('generic clauses compete with the established Criteria terms instead of being crowded out', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const legacyQuery = [
+      '"in christ jesus"',
+      '"the grace of god"',
+      '"the word of god"',
+      '"by faith"',
+      '"the love of god"',
+      '"the son of god"',
+      '"the will of god"',
+      '"the lord jesus christ"'
+    ].join(' OR ');
+    return await buildResidualCriteriaSearchQuery(
+      legacyQuery,
+      'The just shall live by faith.',
+      []
+    );
+  });
+  expect(result).toContain('"the just shall live by faith"');
+  const terms = [...result.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  expect(terms.length).toBeLessThanOrEqual(8);
+  expect(terms).toContain('in christ jesus');
+  expect(terms.every(term => term.length > 0)).toBe(true);
+});
+
+
+test('generic clause discovery is skipped for ordinary extraction and used by residual-prose extraction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection = 'The just shall live by faith.';
+    const legacy = extractKjvPassageSearchQueryLegacy(selection);
+    const ordinary = await extractKjvPassageSearchQuery(selection);
+    const residual = await buildResidualCriteriaSearchQuery(
+      '"in christ jesus"',
+      selection,
+      []
+    );
+    const residualMode = await extractKjvPassageSearchQuery(selection, [], {
+      allowResidualProseTerms:true
+    });
+    return {legacy, ordinary, residual, residualMode};
+  });
+  expect(result.ordinary).toBe(result.legacy);
+  expect(result.residual).toContain('"in christ jesus"');
+  expect(result.residual).toContain('"the just shall live by faith"');
+  expect(result.residualMode).toContain('"the just shall live by faith"');
+});
+
+
+test('single-verse Criteria terms are retained unless their verse is already represented by MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const phrase = 'A soft answer turneth away wrath.';
+    const uncovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      phrase,
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    const covered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      phrase,
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [{bookNumber:20,chapter:15,from:1,to:1}]
+    );
+    const legacyUncovered = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['a soft answer turneth away wrath'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    const legacyCovered = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['a soft answer turneth away wrath'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [{bookNumber:20,chapter:15,from:1,to:1}]
+    );
+    return {
+      uncovered:uncovered.candidates,
+      covered:covered.candidates,
+      diagnostics:uncovered.diagnostics,
+      legacyUncovered:legacyUncovered.map(item=>item.term),
+      legacyCovered:legacyCovered.map(item=>item.term)
+    };
+  });
+  expect(result.diagnostics.singleVerseMatchCount).toBeGreaterThan(0);
+  expect(result.diagnostics.multiVerseClauseCount).toBe(0);
+  expect(result.uncovered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(true);
+  expect(result.covered).toEqual([]);
+  expect(result.legacyUncovered).toContain('a soft answer turneth away wrath');
+  expect(result.legacyCovered).not.toContain('a soft answer turneth away wrath');
+});
+
+test('residual clauses with uncovered matches remain available when only some matches are in MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const excludedVerseRefs = [{bookNumber:45,chapter:1,from:17,to:17}];
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith'],
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    return {discovered:discovered.candidates, qualified:qualified.map(item=>item.term)};
+  });
+  expect(result.discovered.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(true);
+  expect(result.qualified).toContain('the just shall live by faith');
+});
+
+test('residual clauses are rejected when every matching verse is already represented by MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const excludedVerseRefs = [
+      {bookNumber:45,chapter:1,from:17,to:17},
+      {bookNumber:48,chapter:3,from:11,to:11},
+      {bookNumber:58,chapter:10,from:38,to:38}
+    ];
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith'],
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    return {discovered:discovered.candidates,qualified:qualified.map(item=>item.term)};
+  });
+  expect(result.discovered).toEqual([]);
+  expect(result.qualified).not.toContain('the just shall live by faith');
+});
+
+test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      ['the just shall live by faith'],
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+  });
+  expect(result).toHaveLength(1);
+  expect(result[0].matchingVerses.map(item=>item.id)).toEqual(['45:1:17','48:3:11','58:10:38']);
+});
+
+
+test('zero-clause discovery reports each extraction and qualification stage', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The blue house sings loudly.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+  });
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.diagnostics.evaluatedClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.discoveredClauseCount).toBe(0);
+  expect(result.diagnostics.retainedClauseCount).toBe(0);
+  expect(result.candidates).toEqual([]);
+});
+
+test('zero retained clauses distinguish complete MultiVerse coverage from no KJV matches', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      [
+        {bookNumber:45,chapter:1,from:17,to:17},
+        {bookNumber:48,chapter:3,from:11,to:11},
+        {bookNumber:58,chapter:10,from:38,to:38}
+      ]
+    );
+  });
+  expect(result.diagnostics.kjvRelevantClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.multiVerseClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.rejectedByMultiVerseCoverageCount).toBeGreaterThan(0);
+  expect(result.diagnostics.discoveredClauseCount).toBe(0);
+  expect(result.diagnostics.retainedClauseCount).toBe(0);
+});
+
+
+test('residual Criteria extraction reports source counts without logging selected text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalInfo = console.info;
+    const summaries = [];
+    console.info = (...args) => {
+      if (args[0] === '[KJV-ST] Residual Criteria extraction summary.') summaries.push(args[1]);
+    };
+    try {
+      const query = await buildResidualCriteriaSearchQuery(
+        '"in christ jesus"',
+        'The just shall live by faith.',
+        []
+      );
+      return {query, summaries};
+    } finally {
+      console.info = originalInfo;
+    }
+  });
+  expect(result.query).toContain('"the just shall live by faith"');
+  expect(result.summaries).toHaveLength(1);
+  expect(result.summaries[0].legacyCandidateCount).toBe(1);
+  expect(result.summaries[0].legacyQualifiedCount).toBe(1);
+  expect(result.summaries[0].genericCandidateCount).toBeGreaterThan(0);
+  expect(result.summaries[0].genericQualifiedCount).toBeGreaterThan(0);
+  expect(result.summaries[0].finalTermCount).toBeGreaterThan(0);
+  expect(JSON.stringify(result.summaries)).not.toContain('The just shall live by faith');
+});

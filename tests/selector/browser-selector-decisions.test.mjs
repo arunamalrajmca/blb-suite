@@ -51,6 +51,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "package.json", JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { test: "before" } }) + "\n");
   put(root, "extension/content.js");
   put(root, "extension/background.js");
+  put(root, "extension/generic-clause-discovery.js");
   put(root, "extension/study-session-service.js");
   put(root, "extension/popup.js");
   put(root, "extension/popup.html");
@@ -709,6 +710,24 @@ test("browser-spec-only edit does not launch feature E2E", () => {
     assert.match(output, /changed_specs=\n/);
     assert.match(output, /changed_browser_specs=\n/);
     assert.match(output, /group_a_required=false/);
+  });
+});
+
+test("isolated generic clause extraction selects only its References coverage, not Study Sessions", () => {
+  withFixture((root, base) => {
+    commitChange(root, "extension/background.js", "// generic clause integration\\n");
+    commitChange(root, "extension/generic-clause-discovery.js", "// generic clause discovery\\n");
+    commitChange(root, "tests/browser/generic-selection-extraction.spec.js", "// generic clause regression\\n");
+    commitChange(root, "scripts/ci-routing-registry.mjs", registrySource + "\n// registry mapping change\n");
+    commitChange(root, "scripts/test-suite-inventory.json", "{}\\n");
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=false/);
+    assert.match(output, /reference_required=true/);
+    assert.match(output, /study_sessions_required=false/);
+    assert.match(output, /group_a_required=false/);
+    assert.match(output, /group_b_required=false/);
+    assert.ok(output.includes("changed_specs=tests/browser/generic-selection-extraction.spec.js"), "only the generic clause regression is selected");
+    assert.doesNotMatch(output, /study-session-concurrency|study-backup-restore|study_sessions_required=true/);
   });
 });
 
