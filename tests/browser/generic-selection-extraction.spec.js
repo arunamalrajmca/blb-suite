@@ -1191,18 +1191,20 @@ test('generic clauses compete with the established Criteria terms instead of bei
 test('generic clause discovery is invoked only by the residual-prose extraction phase', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const originalLegacy = globalThis.extractKjvPassageSearchQueryLegacy;
-    const originalDiscovery = globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates;
+    const originalDiscoveryApi = globalThis.BLBGenericClauseDiscovery;
     let discoveryCalls = 0;
     globalThis.extractKjvPassageSearchQueryLegacy = () => '"legacy phrase"';
-    globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates = () => {
-      discoveryCalls++;
-      return {
-        diagnostics:{ready:true},
-        candidates:[{
-          criteriaQuery:'"new contextual clause"',
-          matchingVerses:[{id:'1:1:1'}]
-        }]
-      };
+    globalThis.BLBGenericClauseDiscovery = {
+      discoverGenericClauseCandidates: () => {
+        discoveryCalls++;
+        return {
+          diagnostics:{ready:true},
+          candidates:[{
+            criteriaQuery:'"new contextual clause"',
+            matchingVerses:[{id:'1:1:1'}]
+          }]
+        };
+      }
     };
     try {
       const ordinary = extractKjvPassageSearchQuery('some selected text');
@@ -1214,7 +1216,7 @@ test('generic clause discovery is invoked only by the residual-prose extraction 
       return {ordinary, residual, discoveryCalls};
     } finally {
       globalThis.extractKjvPassageSearchQueryLegacy = originalLegacy;
-      globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates = originalDiscovery;
+      globalThis.BLBGenericClauseDiscovery = originalDiscoveryApi;
     }
   });
   expect(result.ordinary).toBe('"legacy phrase"');
