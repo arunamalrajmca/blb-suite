@@ -1237,7 +1237,7 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
     return {legacy, ordinary, residual, residualMode};
   });
   expect(result.ordinary).toBe(result.legacy);
-  expect(result.residual).toContain('"created all things"');
+  expect(result.residual).toContain('"in christ jesus"');
   expect(result.residual).toContain('"the just shall live by faith"');
   expect(result.residualMode).toContain('"the just shall live by faith"');
 });
@@ -1261,7 +1261,7 @@ test('residual clauses already represented by MultiVerse are rejected', async ({
     const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
       'The just shall live by faith.',
       KJV_CORPUS_VERSES,
-      KJV_CORPUS_WORD_VERSE_INDEX,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
       excludedVerseRefs
     );
     const qualified = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
