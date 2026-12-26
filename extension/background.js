@@ -6464,12 +6464,12 @@ function ensureGenericClauseExtractionInstalled() {
   return typeof discoverGenericClauseProductionCandidates === 'function';
 }
 
-function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText) {
+function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}) {
   const existingQuery = extractKjvPassageSearchQuery(selectionText, excludedVerseTexts, options);
-  if (normalizeKjvPassageWords(genericClauseSource).length < 5) return existingQuery;
+  if (normalizeKjvPassageWords(selectionText).length < 5) return existingQuery;
   try {
     if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
-    const discovery = discoverGenericClauseProductionCandidates(genericClauseSource);
+    const discovery = discoverGenericClauseProductionCandidates(selectionText);
     const existingTerms = [];
     const existingSeen = new Set();
     const collectExisting = query => {
@@ -6636,7 +6636,6 @@ async function classifySelectionForBlb(selectionText) {
     remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
   }
 
-  const genericClauseSource = String(selectionText || '');
   // Quoted material is editorially supplied text, not independent paragraph
   // prose. Exclude every quoted segment before Criteria extraction so a quoted
   // Scripture phrase cannot become a Criteria term merely because it is valid
@@ -6687,9 +6686,9 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true}, genericClauseSource);
+      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
     } else {
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {}, genericClauseSource);
+      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {});
     }
     if (passageQuery) {
       if (extractedRefs.length) {
@@ -6987,8 +6986,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-    const genericClauseSource = String(selectionText || '');
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+      let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     // Preserve the established direct-navigation rule: if the complete
@@ -7013,7 +7011,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         residualText,
         excludedVerseTexts,
         {allowResidualProseTerms:true},
-        genericClauseSource
+        residualText
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
