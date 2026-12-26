@@ -7006,6 +7006,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
 
 async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onPrimaryActionComplete = null) {
   const pipelineStartedAt = Date.now();
+  const rawSelection = String(selectionText || '');
   const pipelineRunId = String(pipelineStartedAt) + '-' + rawSelection.length;
   const logSelectionPipeline = (stage, details = {}) => {
     console.info('[BLB selection pipeline]', {
@@ -7015,7 +7016,6 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ...details
     });
   };
-  const rawSelection = String(selectionText || '');
   const text = normalizeSelectedScriptureText(selectionText);
   logSelectionPipeline('started', {
     rawCharacters:rawSelection.length,
