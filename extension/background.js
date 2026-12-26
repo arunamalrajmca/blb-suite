@@ -5,7 +5,6 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "study-session-service.js",
   "site-feature-permission-lifecycle.js",
   "selection-text-helpers.js",
-  "generic-clause-extraction.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
   "case-sensitive-search-core.js",
@@ -6458,10 +6457,17 @@ function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseText
 }
 
 function ensureGenericClauseExtractionInstalled() {
-  if (typeof discoverGenericClauseProductionCandidates === 'function') return true;
-  if (typeof BLBGenericClauseExtraction?.install !== 'function') return false;
-  BLBGenericClauseExtraction.install();
-  return typeof discoverGenericClauseProductionCandidates === 'function';
+  if (typeof globalThis.discoverGenericClauseProductionCandidates === 'function') return true;
+  // Keep the generic discovery module off the service-worker startup path.
+  // Load it only after the reference destination phase has completed and a
+  // residual Criteria query actually needs generic clause candidates.
+  if (!globalThis.BLBGenericClauseExtraction && typeof importScripts === 'function') {
+    importScripts('generic-clause-extraction.js');
+  }
+  const installer = globalThis.BLBGenericClauseExtraction?.install;
+  if (typeof installer !== 'function') return false;
+  installer();
+  return typeof globalThis.discoverGenericClauseProductionCandidates === 'function';
 }
 
 function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}) {
@@ -6594,13 +6600,6 @@ async function classifySelectionForBlb(selectionText) {
   // citations go to MultiVerse and the KJV wording goes to Criteria Search.
   const extractedRefs = extractBibleRefsFromSelectedTextUncached(source);
 
-  // Reference classification is a separate, latency-sensitive phase. Return
-  // the resolved references immediately; residual clause discovery is run by
-  // the destination path only after its reference tab(s) have been opened.
-  if (extractedRefs.length) {
-    return {valid:true, type:'REFERENCE', text:source, refs:extractedRefs};
-  }
-
   // When there are explicit references, do not let the contiguous KJV-range
   // resolver collapse the entire mixed selection into a single verse. The
   // explicit citations are authoritative, and the remaining selected wording
@@ -6693,7 +6692,7 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
+      passageQuery = extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
     } else {
       passageQuery = extractKjvPassageSearchQueryWithGenericClauses(remainingText, excludedVerseTexts, {});
     }
