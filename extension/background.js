@@ -6538,7 +6538,10 @@ function ensureGenericClauseExtractionInstalled() {
 }
 
 function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedVerseTexts = [], options = {}, genericClauseSource = selectionText, allowShortGenericClauses = false, extractionDetails = null) {
+  const extractionStartedAt = Date.now();
+  const existingQueryStartedAt = Date.now();
   const existingQuery = extractKjvPassageSearchQuery(selectionText, excludedVerseTexts, options);
+  if (extractionDetails) extractionDetails.existingQueryMs = Date.now() - existingQueryStartedAt;
   // Preserve established short-phrase routing. Generic clause discovery is
   // for clauses found inside a larger selection; short standalone selections
   // continue through the existing unique-verse/Criteria decision path.
@@ -6548,7 +6551,12 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
   let discovery;
   try {
     if (!ensureGenericClauseExtractionInstalled()) return existingQuery;
+    const discoveryStartedAt = Date.now();
     discovery = discoverGenericClauseProductionCandidates(genericClauseSource);
+    if (extractionDetails) {
+      extractionDetails.genericDiscoveryMs = Date.now() - discoveryStartedAt;
+      extractionDetails.genericCandidateCount = discovery?.candidates?.length || 0;
+    }
   } catch (error) {
     // The optional clause extractor must never break established selection
     // routing. Fall back to the existing Criteria extractor if it fails.
@@ -6613,6 +6621,9 @@ function extractKjvPassageSearchQueryWithGenericClauses(selectionText, excludedV
     }
     extractionDetails.allTermsResolved = allTermsResolved;
     extractionDetails.matchingVerses = [...versesById.values()];
+    extractionDetails.matchingVerseCount = versesById.size;
+    extractionDetails.queryTermCount = quotedTerms.length;
+    extractionDetails.totalExtractionMs = Date.now() - extractionStartedAt;
   }
 
   return quotedTerms.length ? quotedTerms.join(' OR ') : existingQuery;
@@ -6994,7 +7005,22 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
 }
 
 async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onPrimaryActionComplete = null) {
+  const pipelineStartedAt = Date.now();
+  const logSelectionPipeline = (stage, details = {}) => {
+    console.info('[BLB selection pipeline]', {
+      stage,
+      elapsedMs:Date.now() - pipelineStartedAt,
+      ...details
+    });
+  };
+  const rawSelection = String(selectionText || '');
   const text = normalizeSelectedScriptureText(selectionText);
+  logSelectionPipeline('started', {
+    rawCharacters:rawSelection.length,
+    normalizedCharacters:text.length,
+    lineCount:(rawSelection.match(/\\r?\\n/g) || []).length + 1,
+    wordCount:normalizeKjvPassageWords(text).length
+  });
 
   // FAST MULTI-REFERENCE PATH:
   // The explicit-reference parser is already the authoritative source for
@@ -7007,6 +7033,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const aIndex = text.toLowerCase().indexOf(String(a.text || '').toLowerCase());
     const bIndex = text.toLowerCase().indexOf(String(b.text || '').toLowerCase());
     return (aIndex < 0 ? Number.MAX_SAFE_INTEGER : aIndex) - (bIndex < 0 ? Number.MAX_SAFE_INTEGER : bIndex);
+  });
+  logSelectionPipeline('references-parsed', {
+    selectedReferenceCount:selectedRefs.length,
+    wholeBookReferenceCount:wholeBookRefs.length,
+    combinedReferenceCount:combinedRefs.length
   });
 
   // Double-Click has a separate handoff route. Prefer the DOM-resolved
@@ -7091,6 +7122,12 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // Finish creating/resolving the destination tabs before optional analysis.
     const referenceOpen = await referenceOpenPromise;
     await studyCapture;
+    logSelectionPipeline('reference-tabs-opened', {
+      referenceCount:combinedRefs.length,
+      tabIds:referenceOpen?.tabIds || [],
+      tabCount:Array.isArray(referenceOpen?.tabIds) ? referenceOpen.tabIds.length : 0,
+      referenceOpenOk:referenceOpen?.ok === true
+    });
     // The reference navigation is the primary Show on BLB action. Respond to
     // the originating content-script message now; the optional residual Criteria
     // analysis below can be expensive for very large selections and must not keep
@@ -7108,17 +7145,29 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // A zero-delay yield can resume before the new extension pages have loaded
     // and sent their queue requests. Wait for each still-active handoff tab to
     // reserve its FIFO POST slot before running synchronous residual analysis.
+    const queueWaitStartedAt = Date.now();
     const queueAdmissionsReady = await waitForMultiVerseQueueAdmissions(
       referenceOpen?.tabIds || [],
       10000
     );
+    logSelectionPipeline('queue-admission-check-complete', {
+      ready:queueAdmissionsReady,
+      waitMs:Date.now() - queueWaitStartedAt,
+      tabIds:referenceOpen?.tabIds || []
+    });
     if (!queueAdmissionsReady) {
       console.warn('KJV Scripture Tools Multi-Verse handoff queue admission timed out before residual Criteria analysis:', {
         tabIds:referenceOpen?.tabIds || [],
         referenceOpenOk:referenceOpen?.ok === true
       });
     }
+    const corpusLoadStartedAt = Date.now();
     await ensureKjvVerseCorpusLoaded();
+    logSelectionPipeline('kjv-corpus-ready', {
+      loadMs:Date.now() - corpusLoadStartedAt,
+      corpusVerseCount:Array.isArray(KJV_CORPUS_VERSES) ? KJV_CORPUS_VERSES.length : 0,
+      wordVerseIndexReady:!!KJV_CORPUS_WORD_VERSE_INDEX
+    });
 
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
@@ -7142,9 +7191,21 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // Otherwise use the same complete residual-prose Criteria extractor as
     // classifySelectionForBlb. This happens only after MultiVerse opens.
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+    logSelectionPipeline('residual-prepared', {
+      excludedVerseTextCount:excludedVerseTexts.length,
+      genericSourceCharacters:genericClauseSource.length,
+      residualCharacters:residualText.length,
+      residualWordCount:normalizeKjvPassageWords(residualText).length
+    });
+    const uniqueMatchStartedAt = Date.now();
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
+    logSelectionPipeline('unique-residual-check-complete', {
+      durationMs:Date.now() - uniqueMatchStartedAt,
+      hadResidualPhrase:!!residualPhrase,
+      foundUniqueMatch:!!uniqueResidualMatch
+    });
     if (uniqueResidualMatch) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
       if (book) {
@@ -7155,17 +7216,47 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const criteriaQuery = extractKjvPassageSearchQueryWithGenericClauses(
-        residualText,
-        excludedVerseTexts,
-        {allowResidualProseTerms:true},
-        genericClauseSource,
-        normalizeKjvPassageWords(text).length >= 5
-      );
+      const extractionDetails = {};
+      const extractionStartedAt = Date.now();
+      let criteriaQuery = null;
+      try {
+        criteriaQuery = extractKjvPassageSearchQueryWithGenericClauses(
+          residualText,
+          excludedVerseTexts,
+          {allowResidualProseTerms:true},
+          genericClauseSource,
+          normalizeKjvPassageWords(text).length >= 5,
+          extractionDetails
+        );
+      } catch (error) {
+        logSelectionPipeline('criteria-extraction-threw', {
+          durationMs:Date.now() - extractionStartedAt,
+          errorName:error?.name || '',
+          errorMessage:error?.message || String(error)
+        });
+        throw error;
+      }
+      logSelectionPipeline('criteria-extraction-complete', {
+        durationMs:Date.now() - extractionStartedAt,
+        queryPresent:!!criteriaQuery,
+        queryCharacters:String(criteriaQuery || '').length,
+        queryTermCount:extractionDetails.queryTermCount ?? (String(criteriaQuery || '').match(/"(?:\\\\.|[^"\\\\])*"/g) || []).length,
+        genericCandidateCount:extractionDetails.genericCandidateCount ?? null,
+        genericDiscoveryMs:extractionDetails.genericDiscoveryMs ?? null,
+        existingQueryMs:extractionDetails.existingQueryMs ?? null,
+        matchingVerseCount:extractionDetails.matchingVerseCount ?? null
+      });
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
           activeIfNew:false,
           activateExisting:false
+        });
+        logSelectionPipeline('criteria-search-opened', {
+          queryCharacters:criteriaQuery.length
+        });
+      } else {
+        logSelectionPipeline('criteria-search-not-opened', {
+          reason:'no-residual-criteria-query'
         });
       }
     }
@@ -7176,6 +7267,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // inside an async IIFE, which can stall unrelated handlers after tabs open.
     // Do not run optional full-classifier reconciliation for multi-reference
     // PDF selections; keep the reference-opening path responsive.
+    logSelectionPipeline('multi-reference-pipeline-complete', {
+      referenceCount:combinedRefs.length
+    });
     return;
   }
 
