@@ -6599,7 +6599,7 @@ async function classifySelectionForBlb(selectionText) {
     remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
   }
 
-  const genericClauseSource = remainingText;
+  const genericClauseSource = String(selectionText || '');
   // Quoted material is editorially supplied text, not independent paragraph
   // prose. Exclude every quoted segment before Criteria extraction so a quoted
   // Scripture phrase cannot become a Criteria term merely because it is valid
