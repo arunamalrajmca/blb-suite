@@ -1356,3 +1356,33 @@ test('zero retained clauses distinguish complete MultiVerse coverage from no KJV
   expect(result.diagnostics.discoveredClauseCount).toBe(0);
   expect(result.diagnostics.retainedClauseCount).toBe(0);
 });
+
+
+test('residual Criteria extraction reports source counts without logging selected text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalInfo = console.info;
+    const summaries = [];
+    console.info = (...args) => {
+      if (args[0] === '[KJV-ST] Residual Criteria extraction summary.') summaries.push(args[1]);
+    };
+    try {
+      const query = await buildResidualCriteriaSearchQuery(
+        '"in christ jesus"',
+        'The just shall live by faith.',
+        []
+      );
+      return {query, summaries};
+    } finally {
+      console.info = originalInfo;
+    }
+  });
+  expect(result.query).toContain('"the just shall live by faith"');
+  expect(result.summaries).toHaveLength(1);
+  expect(result.summaries[0].legacyCandidateCount).toBe(1);
+  expect(result.summaries[0].legacyQualifiedCount).toBe(1);
+  expect(result.summaries[0].genericCandidateCount).toBeGreaterThan(0);
+  expect(result.summaries[0].genericQualifiedCount).toBeGreaterThan(0);
+  expect(result.summaries[0].finalTermCount).toBeGreaterThan(0);
+  expect(JSON.stringify(result.summaries)).not.toContain('The just shall live by faith');
+});
