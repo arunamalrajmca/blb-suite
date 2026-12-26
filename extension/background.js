@@ -7537,7 +7537,29 @@ async function openSharedSelectionAction({
   expectedStudySessionId = undefined,
   onPrimaryActionComplete = null
 }) {
-  if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
+  const dispatchStartedAt = Date.now();
+  const dispatchText = String(text || '');
+  const dispatchHost = normalizeSiteHostname(hostnameFromTabUrl(tabUrl));
+  const dispatchRefs = extractBibleRefsFromSelectedTextUncached(normalizeSelectedScriptureText(dispatchText));
+  const dispatchLog = (stage, details = {}) => console.info('[BLB selection dispatch]', {
+    stage,
+    elapsedMs:Date.now() - dispatchStartedAt,
+    tabId:Number.isInteger(tabId) ? tabId : null,
+    host:dispatchHost,
+    selectionCharacters:dispatchText.length,
+    selectionWords:normalizeKjvPassageWords(dispatchText).length,
+    parsedReferenceCount:dispatchRefs.length,
+    contextualReferenceCount:Array.isArray(contextualReference?.refs) ? contextualReference.refs.length : 0,
+    hasContextualUrl:!!contextualReference?.url,
+    ...details
+  });
+  dispatchLog('received', {
+    contextualReferenceResolved:contextualReferenceResolved === true,
+    hasDirectUrl:!!String(directUrl || '').trim(),
+    hasPrimaryCompletionCallback:typeof onPrimaryActionComplete === 'function'
+  });
+  if (dispatchHost === BLB_HOSTNAME) {
+    dispatchLog('route-to-blb-page-selection');
     const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
     return {...result, sourceSite:BLB_HOSTNAME};
   }
@@ -7607,6 +7629,10 @@ async function openSharedSelectionAction({
   }
 
   if (Array.isArray(contextualReference?.refs) && contextualReference.refs.length > 1) {
+    dispatchLog('multi-context-reference-shortcut', {
+      contextualReferenceCount:contextualReference.refs.length,
+      residualCriteriaSkipped:true
+    });
     const studyCapture = recordStudyRefs(
       contextualReference.refs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
       expectedStudySessionId
@@ -7634,6 +7660,9 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
+  dispatchLog('delegating-to-selection-pipeline', {
+    selectedReferenceCount:dispatchRefs.length
+  });
   await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onPrimaryActionComplete);
   return {ok:true};
 }
