@@ -6630,7 +6630,7 @@ async function classifySelectionForBlb(selectionText) {
     }
   }
 
-  if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS || normalizeKjvPassageWords(genericClauseSource).length >= 5) {
+  if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS) {
     // Explicit-reference residual prose uses the complete corpus scanner, but
     // does not need the generated phrase candidate index. Keep that asset
     // deferred for this path; ordinary multi-word KJV phrase searches below
