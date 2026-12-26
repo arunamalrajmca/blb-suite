@@ -171,14 +171,19 @@ function installGenericClauseExtractionProduction() {
     // or a second clause after a semicolon). Evaluate contiguous punctuation
     // spans independently, then validate their grammar and KJV relevance.
     const pieces=sentence.split(/[,;:—–]/).map(value=>value.trim()).filter(Boolean);
-    for(let start=0;start<pieces.length;start++) {
-      for(let end=start;end<pieces.length;end++) {
-        if(start===0 && end===pieces.length-1) continue;
-        const text=pieces.slice(start,end+1).join(' ').trim();
-        if(!text || found.some(item=>item.text===text)) continue;
-        const includesCoordinator=/\b(?:and|but|or|nor|yet|for)\b/i.test(pieces.slice(start+1,end+1).join(' '));
-        found.push({text,kind:includesCoordinator?'coordinated-clause':'punctuation-delimited-clause'});
-      }
+    // Punctuation-delimited clauses are normally contained in one segment;
+    // allow an adjacent pair for constructions whose clause boundary includes
+    // one internal comma. Avoid enumerating every possible span: that made a
+    // long copied paragraph with many commas produce quadratic candidate work
+    // before the Criteria destination could be opened.
+    const punctuationCandidates = new Set(pieces);
+    for(let index=0;index<pieces.length-1;index++) {
+      punctuationCandidates.add(pieces[index]+' '+pieces[index+1]);
+    }
+    for(const text of punctuationCandidates) {
+      if(!text || found.some(item=>item.text===text)) continue;
+      const includesCoordinator=/\\b(?:and|but|or|nor|yet|for)\\b/i.test(text);
+      found.push({text,kind:includesCoordinator?'coordinated-clause':'punctuation-delimited-clause'});
     }
     return found;
   }
