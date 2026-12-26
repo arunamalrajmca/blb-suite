@@ -6314,7 +6314,7 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   return query || null;
 }
 
-async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = []) {
+async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = [], excludedVerseRefs = []) {
   const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
   const legacyTerms = [];
   const termPattern = /"([^"]+)"/g;
@@ -6332,7 +6332,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   let result;
   try {
-    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining established Criteria query.', error);
     return legacyFallback;
@@ -6354,14 +6354,26 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   const terms = new Map();
   for (const term of legacyTerms) {
-    terms.set(term, {term, matchingVerseCount:Number.MAX_SAFE_INTEGER, sourceRank:0});
+    const qualifiedCandidate = qualifiedTerms.get(term);
+    if (qualifiedCandidate) terms.set(term, {term, matchingVerseCount:qualifiedCandidate.matchingVerses.length, sourceRank:0});
   }
   for (const [term, candidate] of candidateByTerm) {
-    const existing = terms.get(term);
-    if (!existing || candidate.matchingVerseCount < existing.matchingVerseCount) terms.set(term, candidate);
+    const qualifiedCandidate = qualifiedTerms.get(term);
+    if (qualifiedCandidate) terms.set(term, {...candidate, matchingVerseCount:qualifiedCandidate.matchingVerses.length});
   }
 
-  if (!candidateByTerm.size) return legacyFallback;
+  const qualifyTerms = globalThis.BLBGenericClauseDiscovery?.qualifyCriteriaTerms;
+  if (typeof qualifyTerms !== 'function') return legacyFallback;
+  const allTerms = [...new Set([...legacyTerms, ...candidateByTerm.keys()])];
+  let qualified;
+  try {
+    qualified = await qualifyTerms(allTerms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+  } catch (error) {
+    console.warn('Residual Criteria verse-coverage qualification failed; retaining established Criteria query.', error);
+    return legacyFallback;
+  }
+  const qualifiedTerms = new Map(qualified.map(item => [item.term, item]));
+  if (!qualifiedTerms.size) return null;
 
   // Keep the established extractor as the baseline candidate source, but let
   // context-validated generic clauses compete for the same bounded Criteria
@@ -6385,7 +6397,7 @@ async function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = 
   // extraction mode. It does not participate in reference parsing, destination
   // selection, tab creation, navigation, or verse loading.
   if (!options?.allowResidualProseTerms) return legacyQuery;
-  return await buildResidualCriteriaSearchQuery(legacyQuery, selectionText, excludedVerseTexts);
+  return await buildResidualCriteriaSearchQuery(legacyQuery, selectionText, excludedVerseTexts, options?.excludedVerseRefs || []);
 }
 
 
@@ -7000,7 +7012,18 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const criteriaQuery = await extractKjvPassageSearchQuery(
         residualText,
         excludedVerseTexts,
-        {allowResidualProseTerms:true}
+        {
+          allowResidualProseTerms:true,
+          excludedVerseRefs:combinedRefs.map(ref => {
+            const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
+            return {
+              bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+              chapter:Number(ref.chapter),
+              from:ref.from,
+              to:ref.to
+            };
+          })
+        }
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
