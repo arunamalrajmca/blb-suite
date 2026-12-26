@@ -1159,3 +1159,31 @@ test('production generic clause discovery does not invoke reference extraction o
   expect(result.removalCalls).toBe(0);
   expect(result.candidateCount).toBeGreaterThan(0);
 });
+
+
+test('generic clauses compete with the established Criteria terms instead of being crowded out', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const legacyQuery = [
+      '"created all things"',
+      '"his eternal power"',
+      '"is the power"',
+      '"joy in god"',
+      '"love of god"',
+      '"spirit the word"',
+      '"to our works"',
+      '"god gave"'
+    ].join(' OR ');
+    return buildResidualCriteriaSearchQuery(
+      legacyQuery,
+      'The just shall live by faith.',
+      []
+    );
+  });
+  expect(result).toContain('"the just shall live by faith"');
+  const terms = [...result.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  expect(terms.length).toBeLessThanOrEqual(8);
+  expect(terms).toContain('created all things');
+  expect(terms.every(term => term.length > 0)).toBe(true);
+});
+
