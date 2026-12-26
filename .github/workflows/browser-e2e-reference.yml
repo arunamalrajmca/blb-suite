@@ -766,16 +766,22 @@ jobs:
             set -euo pipefail
             IFS=',' read -r -a selected_specs <<< "$FOCUSED_SPECS"
             specs=()
+            delegated=0
             for selected_spec in "${selected_specs[@]}"; do
               if [[ "$selected_spec" == "tests/browser/native-prerender-activation.spec.js" ]]; then
                 echo "Delegated to the single-owner native X11 workflow: $selected_spec"
+                delegated=$((delegated + 1))
               else
                 specs+=("$selected_spec")
               fi
             done
             total="${#specs[@]}"
             if (( total == 0 )); then
-              echo "::error::No focused behavior specs remain after native-test delegation."
+              if (( delegated > 0 )); then
+                echo "::notice::All focused specs are delegated to their owning workflow; no local focused behavior tests are required."
+                exit 0
+              fi
+              echo "::error::No focused behavior specs were selected."
               exit 1
             fi
             for index in "${!specs[@]}"; do
