@@ -93,6 +93,115 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
+test('production clause extraction adds an embedded KJV clause to Criteria without changing routing', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    return classifySelectionForBlb(
+      'The article discusses the meaning of faith. The just shall live by faith. Readers should consider the passage carefully.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('KJV_PASSAGE');
+  expect(result.kjvPassageQuery).toContain('"the just shall live by faith"');
+});
+
+test('production clause extraction remains responsive for punctuation-heavy selections', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    BLBGenericClauseExtraction.install();
+    const source = Array.from({ length: 200 }, (_, index) => 'topic ' + index).join(', ') +
+      ', but the just shall live by faith.';
+    return discoverGenericClauseProductionCandidates(source).candidates
+      .some(candidate => candidate.criteriaQuery === '"the just shall live by faith"');
+  });
+
+  expect(result).toBe(true);
+});
+
+test('production clause discovery consumes residual prose without invoking reference extraction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    BLBGenericClauseExtraction.install();
+    const originalReferenceExtractor = extractBibleRefsFromSelectedTextUncached;
+    try {
+      extractBibleRefsFromSelectedTextUncached = () => {
+        throw new Error('Clause discovery must not re-extract references');
+      };
+      const residual = 'The article explains a doctrine in ordinary prose.\nThe just shall live by faith.';
+      return discoverGenericClauseProductionCandidates(residual).candidates
+        .some(candidate => candidate.criteriaQuery === '"the just shall live by faith"');
+    } finally {
+      extractBibleRefsFromSelectedTextUncached = originalReferenceExtractor;
+    }
+  });
+
+  expect(result).toBe(true);
+});
+
+test('production generic clause query preserves legacy terms and bounds non-redundant additions', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => {
+    BLBGenericClauseExtraction.install();
+    const originalExtractor = extractKjvPassageSearchQuery;
+    const originalDiscovery = globalThis.discoverGenericClauseProductionCandidates;
+    try {
+      extractKjvPassageSearchQuery = () =>
+        '"legacy one" OR "legacy two" OR "legacy three" OR "legacy four" OR "legacy five" OR "legacy six" OR "legacy seven" OR "legacy eight"';
+      globalThis.discoverGenericClauseProductionCandidates = () => ({
+        candidates: [
+          { criteriaQuery: '"the complete statement of faith"', matchingVerses: [{ id: '43:2:8' }] },
+          { criteriaQuery: '"complete statement of faith"', matchingVerses: [{ id: '43:2:8' }] },
+          { criteriaQuery: '"the power of his resurrection"' },
+          { criteriaQuery: '"the fellowship of his sufferings"' },
+          { criteriaQuery: '"the hope of righteousness by faith"' },
+          { criteriaQuery: '"the children of promise"' },
+          { criteriaQuery: '"walk worthy of the lord"' },
+          { criteriaQuery: '"grounded in love"' },
+          { criteriaQuery: '"which passeth knowledge"' },
+          { criteriaQuery: '"we cry abba father"' },
+          { criteriaQuery: '"faith unfeigned"' },
+          { criteriaQuery: '"longsuffering with joyfulness"' },
+          { criteriaQuery: '"press toward the mark"' },
+          { criteriaQuery: '"the prize of the high calling"' },
+          { criteriaQuery: '"godliness faith"' },
+          { criteriaQuery: '"love patience"' },
+          { criteriaQuery: '"created all things"' }
+        ]
+      });
+      const source = 'A sufficiently long selection containing many discovered clauses for Criteria Search.';
+      const query = extractKjvPassageSearchQueryWithGenericClauses(source, [], {});
+      return [...query.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+    } finally {
+      extractKjvPassageSearchQuery = originalExtractor;
+      globalThis.discoverGenericClauseProductionCandidates = originalDiscovery;
+    }
+  });
+
+  expect(result.slice(0, 8)).toEqual([
+    'legacy one', 'legacy two', 'legacy three', 'legacy four',
+    'legacy five', 'legacy six', 'legacy seven', 'legacy eight'
+  ]);
+  expect(result.length).toBeLessThanOrEqual(16);
+  expect(result).not.toContain('complete statement of faith');
+  expect(result).toContain('the complete statement of faith');
+  expect(result).not.toContain('godliness faith');
+  expect(result).not.toContain('love patience');
+});
+
+test('production clause validation retains every verse for repeated KJV wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    BLBGenericClauseExtraction.install();
+    return findGenericClauseCriteriaMatchingVerses('the just shall live by faith')
+      .map(verse => verse.id)
+      .sort();
+  });
+
+  expect(result).toEqual(['45:1:17', '48:3:11', '58:10:38'].sort());
+});
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
