@@ -5864,6 +5864,69 @@ function normalizeMixedReferenceResidualText(text) {
     .trim();
 }
 
+
+function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = []) {
+  const legacyTerms = [];
+  const termPattern = /"([^"]+)"/g;
+  let termMatch;
+  while ((termMatch = termPattern.exec(String(legacyQuery || '')))) {
+    const term = normalizeKjvPassageWords(termMatch[1]).join(' ');
+    if (term && !legacyTerms.includes(term)) legacyTerms.push(term);
+  }
+
+  const discovery = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
+  if (typeof discovery !== 'function' || !String(residualText || '').trim()) {
+    return legacyQuery || null;
+  }
+
+  let result;
+  try {
+    result = discovery(String(residualText), KJV_CORPUS_VERSES);
+  } catch (error) {
+    console.warn('Generic clause discovery failed; retaining established Criteria query.', error);
+    return legacyQuery || null;
+  }
+  if (!result?.diagnostics?.ready || !Array.isArray(result.candidates)) {
+    return legacyQuery || null;
+  }
+
+  const candidateByTerm = new Map();
+  for (const candidate of result.candidates) {
+    const term = normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$/g, '')).join(' ');
+    if (!term) continue;
+    candidateByTerm.set(term, {
+      term,
+      matchingVerseCount: Array.isArray(candidate.matchingVerses) ? candidate.matchingVerses.length : Number.MAX_SAFE_INTEGER,
+      sourceRank:1
+    });
+  }
+
+  const terms = new Map();
+  for (const term of legacyTerms) {
+    terms.set(term, {term, matchingVerseCount:Number.MAX_SAFE_INTEGER, sourceRank:0});
+  }
+  for (const [term, candidate] of candidateByTerm) {
+    const existing = terms.get(term);
+    if (!existing || candidate.matchingVerseCount < existing.matchingVerseCount) terms.set(term, candidate);
+  }
+
+  if (!candidateByTerm.size) return legacyQuery || null;
+
+  // Keep the established extractor as the baseline candidate source, but let
+  // context-validated generic clauses compete for the same bounded Criteria
+  // budget. Prefer more specific, longer exact phrases; use actual verse
+  // coverage as the tie-breaker. This prevents eight legacy fragments from
+  // automatically excluding every better contextual clause.
+  const ranked = [...terms.values()].sort((a, b) =>
+    normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
+    a.matchingVerseCount - b.matchingVerseCount ||
+    b.sourceRank - a.sourceRank ||
+    a.term.localeCompare(b.term)
+  );
+  const selected = ranked.slice(0, KJV_PASSAGE_MAX_TERMS).map(item => item.term);
+  return makeQuotedCriteriaOrQuery(selected) || legacyQuery || null;
+}
+
 function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // When explicit Bible references were already extracted, wording belonging
@@ -6928,10 +6991,15 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const criteriaQuery = extractKjvPassageSearchQuery(
+      const legacyCriteriaQuery = extractKjvPassageSearchQuery(
         residualText,
         excludedVerseTexts,
         {allowResidualProseTerms:true}
+      );
+      const criteriaQuery = buildResidualCriteriaSearchQuery(
+        legacyCriteriaQuery,
+        residualText,
+        excludedVerseTexts
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
@@ -6984,7 +7052,12 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       // first-tab milestone.
       contextualDecision = await classifySelectionForBlb(text);
       const authoritativeQuery = contextualDecision?.kjvPassageQuery || '';
-      const criteriaQuery = authoritativeQuery || fastCriteriaQuery;
+      const legacyCriteriaQuery = authoritativeQuery || fastCriteriaQuery;
+      const criteriaQuery = buildResidualCriteriaSearchQuery(
+        legacyCriteriaQuery,
+        contextualDecision?.remainingText || residualText,
+        excludedVerseTexts
+      );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
           activeIfNew:false,
@@ -7040,14 +7113,22 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
     } else if (parsedRefs.length === 1) {
       const studyCapture = recordStudyRefs(parsedRefs, expectedStudySessionId);
-      const referenceOpen = openBlbDestination(decision.refs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting);
-      const criteriaOpen = decision.kjvPassageQuery
-        ? openKjvCriteriaQueryDestination(decision.kjvPassageQuery, {
-            activeIfNew:false,
-            activateExisting:false
-          })
-        : Promise.resolve(null);
-      await Promise.all([referenceOpen, criteriaOpen, studyCapture]);
+      await Promise.all([
+        openBlbDestination(decision.refs[0].url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting),
+        studyCapture
+      ]);
+      const legacyCriteriaQuery = decision.kjvPassageQuery || null;
+      const criteriaQuery = buildResidualCriteriaSearchQuery(
+        legacyCriteriaQuery,
+        decision.remainingText || '',
+        []
+      );
+      if (criteriaQuery) {
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
+      }
     }
     return;
   }
