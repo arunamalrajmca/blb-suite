@@ -1187,3 +1187,55 @@ test('generic clauses compete with the established Criteria terms instead of bei
   expect(terms.every(term => term.length > 0)).toBe(true);
 });
 
+
+
+test('residual Criteria Search opens without waiting for the MultiVerse POST handoff', async ({ extensionWorker }) => {
+  const criteriaOpenedBeforeHandoff = await extensionWorker.evaluate(async () => {
+    const names = [
+      'openBlbMultiVerseRefs',
+      'recordStudyRefs',
+      'ensureKjvVerseCorpusLoaded',
+      'getKjvVerseTextForSelectionRef',
+      'removeKjvVerseTextFromSelection',
+      'findSingleKjvCriteriaQueryMatch',
+      'extractKjvPassageSearchQuery',
+      'buildResidualCriteriaSearchQuery',
+      'openKjvCriteriaQueryDestination'
+    ];
+    const originals = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+    let releaseReference;
+    let markCriteriaOpened;
+    const referenceOpen = new Promise(resolve => { releaseReference = resolve; });
+    const criteriaOpened = new Promise(resolve => { markCriteriaOpened = resolve; });
+    globalThis.openBlbMultiVerseRefs = () => referenceOpen;
+    globalThis.recordStudyRefs = () => Promise.resolve();
+    globalThis.ensureKjvVerseCorpusLoaded = () => Promise.resolve();
+    globalThis.getKjvVerseTextForSelectionRef = () => '';
+    globalThis.removeKjvVerseTextFromSelection = () => 'The just shall live by faith.';
+    globalThis.findSingleKjvCriteriaQueryMatch = async () => null;
+    globalThis.extractKjvPassageSearchQuery = () => '"the just shall live by faith"';
+    globalThis.buildResidualCriteriaSearchQuery = () => '"the just shall live by faith"';
+    globalThis.openKjvCriteriaQueryDestination = async () => { markCriteriaOpened(); };
+
+    let operation;
+    try {
+      operation = openSelectedPdfBibleRefs(
+        'Romans 3:10 and John 3:16. The just shall live by faith.',
+        {activeIfNew:true, activateExisting:true}
+      );
+      const openedBeforeHandoff = await Promise.race([
+        criteriaOpened.then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 500))
+      ]);
+      releaseReference({ok:true});
+      await operation;
+      return openedBeforeHandoff;
+    } finally {
+      releaseReference({ok:true});
+      if (operation) await operation.catch(() => {});
+      for (const name of names) globalThis[name] = originals[name];
+    }
+  });
+
+  expect(criteriaOpenedBeforeHandoff).toBe(true);
+});
