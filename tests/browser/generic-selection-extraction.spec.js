@@ -117,7 +117,7 @@ test('production clause validation retains every verse for repeated KJV wording'
       .sort();
   });
 
-  expect(result).toEqual(['45:3:11', '52:10:38', '45:1:17'].sort());
+  expect(result).toEqual(['45:1:17', '48:3:11', '58:10:38'].sort());
 });
 
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
