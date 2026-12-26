@@ -726,7 +726,7 @@ test("isolated generic clause extraction selects only its References coverage, n
     assert.match(output, /study_sessions_required=false/);
     assert.match(output, /group_a_required=false/);
     assert.match(output, /group_b_required=false/);
-    assert.match(output, /changed_specs=tests\\/browser\\/generic-selection-extraction\\.spec\\.js/);
+    assert.ok(output.includes("changed_specs=tests/browser/generic-selection-extraction.spec.js"), "only the generic clause regression is selected");
     assert.doesNotMatch(output, /study-session-concurrency|study-backup-restore|study_sessions_required=true/);
   });
 });
