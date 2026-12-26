@@ -3,17 +3,6 @@
 // clauses are returned to the Criteria query builder.
 (function (global) {
 function installGenericClauseExtractionProduction() {
-  function removeReferenceLabels(source, refs) {
-    let remaining = String(source || '');
-    const referenceTexts = [...new Set((Array.isArray(refs) ? refs : [])
-      .map(ref => String(ref?.text || '').trim()).filter(Boolean))]
-      .sort((a, b) => b.length - a.length);
-    for (const referenceText of referenceTexts) {
-      const escaped = referenceText.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\function installGenericClauseExtractionProduction() {');
-      remaining = remaining.replace(new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig'), ' ');
-    }
-    return remaining;
-  }
   const stop = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
   const contentWordCount = tokens => tokens.filter(word=>!stop.has(word)).length;
