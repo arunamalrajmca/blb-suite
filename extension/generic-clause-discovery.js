@@ -369,6 +369,7 @@
     let evaluatedClauseCount = 0;
     let grammaticalClauseCount = 0;
     let kjvRelevantClauseCount = 0;
+    let singleVerseMatchCount = 0;
     let multiVerseClauseCount = 0;
     let rejectedByMultiVerseCoverageCount = 0;
     for (let index = 0; index < units.length; index++) {
@@ -381,6 +382,7 @@
         if (grammar.accepted) grammaticalClauseCount++;
         const relevance = grammar.accepted ? await validateKjvRelevance(clause, kjvVerses, indexedContext) : null;
         if (relevance) kjvRelevantClauseCount++;
+        if (relevance?.verses?.length === 1) singleVerseMatchCount++;
         if (relevance?.verses?.length > 1) {
           multiVerseClauseCount++;
           if (relevance.verses.every(verse => excludedVerseIds.has(verse.id))) {
@@ -448,6 +450,7 @@
       evaluatedClauseCount,
       grammaticalClauseCount,
       kjvRelevantClauseCount,
+      singleVerseMatchCount,
       multiVerseClauseCount,
       rejectedByMultiVerseCoverageCount,
       discoveredClauseCount:candidates.length,
