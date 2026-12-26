@@ -14,8 +14,6 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "reference-core.js",
   "source-page-collector-sites.js",
   "pdf-background-helpers.js",
-  // Load the lightweight discovery definitions at worker startup; installation
-  // and all clause discovery remain deferred until residual Criteria handling.
   "generic-clause-extraction.js"
 ];
 
