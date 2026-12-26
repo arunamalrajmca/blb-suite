@@ -6336,7 +6336,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   let result;
   try {
-    result = await discovery(String(residualText), KJV_CORPUS_VERSES);
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining established Criteria query.', error);
     return legacyQuery || null;
