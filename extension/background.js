@@ -7006,7 +7006,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
 
 async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onPrimaryActionComplete = null) {
   const pipelineStartedAt = Date.now();
-  const pipelineRunId = String(pipelineStartedAt) + '-' + Math.random().toString(36).slice(2, 7);
+  const pipelineRunId = String(pipelineStartedAt) + '-' + rawSelection.length;
   const logSelectionPipeline = (stage, details = {}) => {
     console.info('[BLB selection pipeline]', {
       runId:pipelineRunId,
@@ -7020,7 +7020,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   logSelectionPipeline('started', {
     rawCharacters:rawSelection.length,
     normalizedCharacters:text.length,
-    lineCount:(rawSelection.match(/\\r?\\n/g) || []).length + 1,
+    lineCount:(rawSelection.match(/\r?\n/g) || []).length + 1,
     wordCount:normalizeKjvPassageWords(text).length
   });
 
@@ -7242,7 +7242,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         durationMs:Date.now() - extractionStartedAt,
         queryPresent:!!criteriaQuery,
         queryCharacters:String(criteriaQuery || '').length,
-        queryTermCount:extractionDetails.queryTermCount ?? (String(criteriaQuery || '').match(/"(?:\\\\.|[^"\\\\])*"/g) || []).length,
+        queryTermCount:extractionDetails.queryTermCount ?? (((String(criteriaQuery || '').match(/"/g) || []).length) / 2),
         genericCandidateCount:extractionDetails.genericCandidateCount ?? null,
         genericDiscoveryMs:extractionDetails.genericDiscoveryMs ?? null,
         existingQueryMs:extractionDetails.existingQueryMs ?? null,
