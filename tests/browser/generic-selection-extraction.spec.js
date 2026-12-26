@@ -1191,21 +1191,29 @@ test('generic clauses compete with the established Criteria terms instead of bei
 test('generic clause discovery is invoked only by the residual-prose extraction phase', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const originalLegacy = globalThis.extractKjvPassageSearchQueryLegacy;
-    const originalDiscoveryApi = globalThis.BLBGenericClauseDiscovery;
+    const originalDiscoveryDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'BLBGenericClauseDiscovery'
+    );
     let discoveryCalls = 0;
     globalThis.extractKjvPassageSearchQueryLegacy = () => '"legacy phrase"';
-    globalThis.BLBGenericClauseDiscovery = {
-      discoverGenericClauseCandidates: () => {
-        discoveryCalls++;
-        return {
-          diagnostics:{ready:true},
-          candidates:[{
-            criteriaQuery:'"new contextual clause"',
-            matchingVerses:[{id:'1:1:1'}]
-          }]
-        };
+    Object.defineProperty(globalThis, 'BLBGenericClauseDiscovery', {
+      configurable:true,
+      enumerable:true,
+      writable:true,
+      value:{
+        discoverGenericClauseCandidates: () => {
+          discoveryCalls++;
+          return {
+            diagnostics:{ready:true},
+            candidates:[{
+              criteriaQuery:'"new contextual clause"',
+              matchingVerses:[{id:'1:1:1'}]
+            }]
+          };
+        }
       }
-    };
+    });
     try {
       const ordinary = extractKjvPassageSearchQuery('some selected text');
       const residual = extractKjvPassageSearchQuery(
@@ -1216,7 +1224,11 @@ test('generic clause discovery is invoked only by the residual-prose extraction 
       return {ordinary, residual, discoveryCalls};
     } finally {
       globalThis.extractKjvPassageSearchQueryLegacy = originalLegacy;
-      globalThis.BLBGenericClauseDiscovery = originalDiscoveryApi;
+      if (originalDiscoveryDescriptor) {
+        Object.defineProperty(globalThis, 'BLBGenericClauseDiscovery', originalDiscoveryDescriptor);
+      } else {
+        delete globalThis.BLBGenericClauseDiscovery;
+      }
     }
   });
   expect(result.ordinary).toBe('"legacy phrase"');
