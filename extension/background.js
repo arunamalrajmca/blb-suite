@@ -5890,10 +5890,26 @@ function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVer
     return legacyQuery || null;
   }
 
+  const excluded = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
+    .map(text => normalizeKjvPassageWords(text))
+    .filter(words => words.length);
   const candidateByTerm = new Map();
   for (const candidate of result.candidates) {
     const term = normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$/g, '')).join(' ');
+    const termWords = normalizeKjvPassageWords(term);
     if (!term) continue;
+    const belongsToCitedVerse = termWords.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS &&
+      excluded.some(verseWords => {
+        if (termWords.length > verseWords.length) return false;
+        outer: for (let i = 0; i <= verseWords.length - termWords.length; i++) {
+          for (let j = 0; j < termWords.length; j++) {
+            if (termWords[j] !== verseWords[i + j]) continue outer;
+          }
+          return true;
+        }
+        return false;
+      });
+    if (belongsToCitedVerse) continue;
     candidateByTerm.set(term, {
       term,
       matchingVerseCount: Array.isArray(candidate.matchingVerses) ? candidate.matchingVerses.length : Number.MAX_SAFE_INTEGER,
