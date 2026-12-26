@@ -130,8 +130,8 @@ test('production generic clause query preserves legacy terms and bounds non-redu
         '"legacy one" OR "legacy two" OR "legacy three" OR "legacy four" OR "legacy five" OR "legacy six" OR "legacy seven" OR "legacy eight"';
       globalThis.discoverGenericClauseProductionCandidates = () => ({
         candidates: [
-          { criteriaQuery: '"the complete statement of faith"' },
-          { criteriaQuery: '"complete statement of faith"' },
+          { criteriaQuery: '"the complete statement of faith"', matchingVerses: [{ id: '43:2:8' }] },
+          { criteriaQuery: '"complete statement of faith"', matchingVerses: [{ id: '43:2:8' }] },
           { criteriaQuery: '"the power of his resurrection"' },
           { criteriaQuery: '"the fellowship of his sufferings"' },
           { criteriaQuery: '"the hope of righteousness by faith"' },
