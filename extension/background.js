@@ -6353,12 +6353,13 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     return legacyFallback;
   }
 
-  const candidateTerms = [];
-  for (const candidate of result.candidates) {
-    const term = normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$/g, '')).join(' ');
-    if (term && !isExcludedVerseWording(term) && !candidateTerms.includes(term)) candidateTerms.push(term);
-  }
-  const qualifiedGeneric = await qualify(candidateTerms);
+  const qualifiedGeneric = result.candidates
+    .filter(candidate => Array.isArray(candidate.matchingVerses) && candidate.matchingVerses.length > 1)
+    .map(candidate => ({
+      term:normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$\/g, '')).join(' '),
+      matchingVerses:candidate.matchingVerses
+    }))
+    .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term));
   const terms = new Map();
   for (const item of qualifiedLegacy) terms.set(item.term, {
     term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:0
