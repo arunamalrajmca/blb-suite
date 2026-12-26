@@ -1177,6 +1177,21 @@ test('production generic clause discovery does not invoke reference extraction o
 });
 
 
+test('cited verse wording is excluded from both legacy and generic residual Criteria terms', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return await buildResidualCriteriaSearchQuery(
+      '"the just shall live by faith" OR "created all things"',
+      'The just shall live by faith.',
+      ['The just shall live by faith.']
+    );
+  });
+  const terms = [...String(result || '').matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  expect(terms).toEqual(['created all things']);
+  expect(result).not.toContain('the just shall live by faith');
+});
+
+
 test('generic clauses compete with the established Criteria terms instead of being crowded out', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
