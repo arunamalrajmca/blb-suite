@@ -345,11 +345,10 @@
       const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);
       if (!relevance || words(relevance.text).join(' ') !== term) continue;
       const matchingVerseIds = relevance.verses.map(verse => verse.id);
-      // Residual Criteria is useful only when the exact phrase finds multiple
-      // KJV verses and none of those results is already represented in
-      // MultiVerse. A partially overlapping result set cannot be expressed
-      // as an exclusion in BLB's OR query, so reject that term altogether.
-      if (matchingVerseIds.length <= 1 || matchingVerseIds.every(id => excludedIds.has(id))) continue;
+      // Reject only when every exact KJV match is already represented in
+      // MultiVerse. A single uncovered match is still useful Criteria material;
+      // partially overlapping multi-hit results also remain eligible.
+      if (!matchingVerseIds.length || matchingVerseIds.every(id => excludedIds.has(id))) continue;
       qualified.push({term, matchingVerses:relevance.verses});
     }
     return qualified;
@@ -397,7 +396,7 @@
             ? {searchable:true, matchedText:relevance.text, matchingVerseCount:relevance.verses.length}
             : {searchable:false, reason:grammar.accepted ? 'no-sufficient-KJV-match' : 'not-a-recognized-grammatical-form'}
         });
-        if (!grammar.accepted || !relevance || relevance.verses.length <= 1 ||
+        if (!grammar.accepted || !relevance || !relevance.verses.length ||
             relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
         candidates.push({
           phrase:clause,
