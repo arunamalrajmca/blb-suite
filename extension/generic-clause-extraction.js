@@ -17,21 +17,6 @@ function installGenericClauseExtractionProduction() {
     .split(/(?:\r?\n)+|\.\s+/)
     .map(x=>x.trim().replace(/[.!;:]+$/,'').trim())
     .filter(Boolean);
-  function removeReferenceLabels(source, refs) {
-    let remaining = String(source || '');
-    const referenceTexts = [...new Set((Array.isArray(refs) ? refs : [])
-      .map(ref => String(ref?.text || '').trim())
-      .filter(Boolean))]
-      .sort((a, b) => b.length - a.length);
-    for (const referenceText of referenceTexts) {
-      const escaped = referenceText.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
-      remaining = remaining.replace(
-        new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig'),
-        ' '
-      );
-    }
-    return remaining;
-  }
   // Assess grammatical form, not semantic sense or sentence completeness.
   // Clauses and well-formed phrases may be useful candidates even when they
   // do not express a complete or sensible thought. This is a lightweight
