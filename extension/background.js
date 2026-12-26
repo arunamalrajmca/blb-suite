@@ -6976,61 +6976,60 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     );
     const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
 
-    // Give the destination-tab path its first asynchronous turn before
-    // running residual-text / Criteria work. Keep that work after the
-    // reference tab is opened, since it is optional to the primary action.
-    await referenceOpen;
-    await studyCapture;
-    await ensureKjvVerseCorpusLoaded();
+    // Run residual Criteria discovery independently from the MultiVerse
+    // handoff. The handoff promise may remain pending while its POST page
+    // reserves a slot and navigates to BLB; waiting for that entire sequence
+    // here used to suppress Criteria Search for the duration of the delay.
+    // The reference path has already been started above and remains unchanged.
+    const criteriaOpen = (async () => {
+      await ensureKjvVerseCorpusLoaded();
 
-    const excludedVerseTexts = combinedRefs
-      .map(ref => getKjvVerseTextForSelectionRef(ref))
-      .filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
-    residualText = removeQuotedTextFromSelection(residualText);
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    // Preserve the established direct-navigation rule: if the complete
-    // residual phrase uniquely identifies one KJV verse, open that verse.
-    // Otherwise use the same complete residual-prose Criteria extractor as
-    // classifySelectionForBlb. This happens only after MultiVerse opens.
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    const uniqueResidualMatch = residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null;
-    if (uniqueResidualMatch) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      if (book) {
-        await openBlbDestination(
-          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
-          false,
-          false
+      const excludedVerseTexts = combinedRefs
+        .map(ref => getKjvVerseTextForSelectionRef(ref))
+        .filter(Boolean);
+      let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+      residualText = removeQuotedTextFromSelection(residualText);
+      residualText = normalizeMixedReferenceResidualText(residualText);
+
+      // Preserve the established direct-navigation rule: if the complete
+      // residual phrase uniquely identifies one KJV verse, open that verse.
+      // Otherwise use the complete residual-prose Criteria extractor.
+      const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+      const uniqueResidualMatch = residualPhrase
+        ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
+        : null;
+      if (uniqueResidualMatch) {
+        const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
+        if (book) {
+          await openBlbDestination(
+            `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
+            false,
+            false
+          );
+        }
+      } else {
+        const legacyCriteriaQuery = extractKjvPassageSearchQuery(
+          residualText,
+          excludedVerseTexts,
+          {allowResidualProseTerms:true}
         );
+        const criteriaQuery = buildResidualCriteriaSearchQuery(
+          legacyCriteriaQuery,
+          residualText,
+          excludedVerseTexts
+        );
+        if (criteriaQuery) {
+          await openKjvCriteriaQueryDestination(criteriaQuery, {
+            activeIfNew:false,
+            activateExisting:false
+          });
+        }
       }
-    } else {
-      const legacyCriteriaQuery = extractKjvPassageSearchQuery(
-        residualText,
-        excludedVerseTexts,
-        {allowResidualProseTerms:true}
-      );
-      const criteriaQuery = buildResidualCriteriaSearchQuery(
-        legacyCriteriaQuery,
-        residualText,
-        excludedVerseTexts
-      );
-      if (criteriaQuery) {
-        await openKjvCriteriaQueryDestination(criteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
-    }
+    })();
 
-    // The fast residual-prose query above is intentionally the only Criteria
-    // work in this multi-reference path. Running classifySelectionForBlb here
-    // performs synchronous corpus matching on the service worker thread even
-    // inside an async IIFE, which can stall unrelated handlers after tabs open.
-    // Do not run optional full-classifier reconciliation for multi-reference
-    // PDF selections; keep the reference-opening path responsive.
+    // Await completion for reliable message/error reporting, but never make
+    // Criteria Search wait for the MultiVerse POST handoff (or vice versa).
+    await Promise.all([referenceOpen, studyCapture, criteriaOpen]);
     return;
   }
 
