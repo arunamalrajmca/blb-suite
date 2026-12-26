@@ -349,7 +349,7 @@
       // KJV verses and none of those results is already represented in
       // MultiVerse. A partially overlapping result set cannot be expressed
       // as an exclusion in BLB's OR query, so reject that term altogether.
-      if (matchingVerseIds.length <= 1 || matchingVerseIds.some(id => excludedIds.has(id))) continue;
+      if (matchingVerseIds.length <= 1 || matchingVerseIds.every(id => excludedIds.has(id))) continue;
       qualified.push({term, matchingVerses:relevance.verses});
     }
     return qualified;
@@ -382,7 +382,7 @@
             : {searchable:false, reason:grammar.accepted ? 'no-sufficient-KJV-match' : 'not-a-recognized-grammatical-form'}
         });
         if (!grammar.accepted || !relevance || relevance.verses.length <= 1 ||
-            relevance.verses.some(verse => excludedVerseIds.has(verse.id))) continue;
+            relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
         candidates.push({
           phrase:clause,
           sourceUnit:sentence,
