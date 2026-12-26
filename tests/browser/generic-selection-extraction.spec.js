@@ -1188,7 +1188,7 @@ test('generic clauses compete with the established Criteria terms instead of bei
 });
 
 
-test('generic clause discovery is invoked only by the residual-prose extraction phase', async ({ extensionWorker }) => {
+test('generic clause discovery is skipped for ordinary extraction and merged into residual Criteria', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => {
     const originalLegacy = globalThis.extractKjvPassageSearchQueryLegacy;
     const originalDiscoveryDescriptor = Object.getOwnPropertyDescriptor(
