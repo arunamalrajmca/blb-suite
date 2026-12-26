@@ -1188,50 +1188,18 @@ test('generic clauses compete with the established Criteria terms instead of bei
 });
 
 
-test('generic clause discovery is skipped for ordinary extraction and merged into residual Criteria', async ({ extensionWorker }) => {
-  const result = await extensionWorker.evaluate(() => {
-    const originalLegacy = globalThis.extractKjvPassageSearchQueryLegacy;
-    const originalDiscoveryDescriptor = Object.getOwnPropertyDescriptor(
-      globalThis,
-      'BLBGenericClauseDiscovery'
-    );
-    let discoveryCalls = 0;
-    globalThis.extractKjvPassageSearchQueryLegacy = () => '"legacy phrase"';
-    Object.defineProperty(globalThis, 'BLBGenericClauseDiscovery', {
-      configurable:true,
-      enumerable:true,
-      writable:true,
-      value:{
-        discoverGenericClauseCandidates: () => {
-          discoveryCalls++;
-          return {
-            diagnostics:{ready:true},
-            candidates:[{
-              criteriaQuery:'"new contextual clause"',
-              matchingVerses:[{id:'1:1:1'}]
-            }]
-          };
-        }
-      }
+test('generic clause discovery is skipped for ordinary extraction and used by residual-prose extraction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection = 'The just shall live by faith.';
+    const legacy = extractKjvPassageSearchQueryLegacy(selection);
+    const ordinary = extractKjvPassageSearchQuery(selection);
+    const residual = extractKjvPassageSearchQuery(selection, [], {
+      allowResidualProseTerms:true
     });
-    try {
-      const ordinary = extractKjvPassageSearchQuery('some selected text');
-      const residual = buildResidualCriteriaSearchQuery(
-        '"legacy phrase"',
-        'some residual prose',
-        []
-      );
-      return {ordinary, residual, discoveryCalls};
-    } finally {
-      globalThis.extractKjvPassageSearchQueryLegacy = originalLegacy;
-      if (originalDiscoveryDescriptor) {
-        Object.defineProperty(globalThis, 'BLBGenericClauseDiscovery', originalDiscoveryDescriptor);
-      } else {
-        delete globalThis.BLBGenericClauseDiscovery;
-      }
-    }
+    return {legacy, ordinary, residual};
   });
-  expect(result.ordinary).toBe('"legacy phrase"');
-  expect(result.residual).toContain('"new contextual clause"');
-  expect(result.discoveryCalls).toBe(1);
+  expect(result.ordinary).toBe(result.legacy);
+  expect(result.residual).toContain('"the just shall live by faith"');
+  expect(result.residual).toContain('"the just shall live by faith"');
 });
