@@ -6696,9 +6696,9 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
+      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
     } else {
-      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts);
+      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts);
     }
     if (passageQuery) {
       if (extractedRefs.length) {
@@ -6730,7 +6730,7 @@ async function classifySelectionForBlb(selectionText) {
       // having every individual word in the KJV vocabulary is not sufficient:
       // ordinary search terms such as "saved how" would otherwise be treated
       // as Scripture wording and sent to BLB Criteria Search.
-      const corpusPhrase = await extractKjvPassageSearchQuery(source);
+      const corpusPhrase = extractKjvPassageSearchQueryLegacy(source);
       if (corpusPhrase) {
         return {valid:true, type:'KJV_PHRASE', text:corpusPhrase, kjvPassageQuery:corpusPhrase};
       }
