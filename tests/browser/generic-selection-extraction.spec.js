@@ -1227,7 +1227,7 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
     const legacy = extractKjvPassageSearchQueryLegacy(selection);
     const ordinary = await extractKjvPassageSearchQuery(selection);
     const residual = await buildResidualCriteriaSearchQuery(
-      '"created all things"',
+      '"in christ jesus"',
       selection,
       []
     );
