@@ -94,6 +94,44 @@ test('explicit-reference classification returns before generic clause discovery'
   expect(result).not.toHaveProperty('remainingText');
 });
 
+test('single explicit reference opens before residual clause extraction starts', async ({ extensionWorker }) => {
+  const events = await extensionWorker.evaluate(async () => {
+    const events = [];
+    const originals = {
+      openBlbDestination,
+      recordStudyRefs,
+      extractKjvPassageSearchQueryWithGenericClauses,
+      openKjvCriteriaQueryDestination
+    };
+    try {
+      openBlbDestination = async url => {
+        events.push(String(url).includes('/kjv/jhn/3/16/') ? 'reference-open' : 'other-open');
+        return { id: 123 };
+      };
+      recordStudyRefs = async () => { events.push('study-capture'); };
+      extractKjvPassageSearchQueryWithGenericClauses = () => {
+        events.push('clause-extraction');
+        return '"the just shall live by faith"';
+      };
+      openKjvCriteriaQueryDestination = async () => { events.push('criteria-open'); };
+      await openSelectedPdfBibleRefs(
+        'John 3:16. The just shall live by faith.',
+        { activeIfNew: true, activateExisting: true }
+      );
+      return events;
+    } finally {
+      openBlbDestination = originals.openBlbDestination;
+      recordStudyRefs = originals.recordStudyRefs;
+      extractKjvPassageSearchQueryWithGenericClauses = originals.extractKjvPassageSearchQueryWithGenericClauses;
+      openKjvCriteriaQueryDestination = originals.openKjvCriteriaQueryDestination;
+    }
+  });
+
+  expect(events.indexOf('reference-open')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('clause-extraction')).toBeGreaterThan(events.indexOf('reference-open'));
+  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('clause-extraction'));
+});
+
 test('production clause extraction adds an embedded KJV clause to Criteria without changing routing', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
