@@ -6336,9 +6336,21 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   };
   const qualifiedLegacy = await qualify(legacyTerms);
   const legacyFallback = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || null;
+  const logExtractionSummary = (genericDiagnostics = null, genericCandidateCount = 0, genericQualifiedCount = 0, finalTermCount = qualifiedLegacy.length) => {
+    // Counts only: never log selected text or extracted phrase contents.
+    console.info('[KJV-ST] Residual Criteria extraction summary.', {
+      legacyCandidateCount:legacyTerms.length,
+      legacyQualifiedCount:qualifiedLegacy.length,
+      genericCandidateCount,
+      genericQualifiedCount,
+      finalTermCount,
+      genericDiagnostics
+    });
+  };
 
   const discovery = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
   if (typeof discovery !== 'function' || !String(residualText || '').trim()) {
+    logExtractionSummary();
     return legacyFallback;
   }
 
@@ -6347,9 +6359,11 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining only qualified Criteria terms.', error);
+    logExtractionSummary();
     return legacyFallback;
   }
   if (!result?.diagnostics?.ready || !Array.isArray(result.candidates)) {
+    logExtractionSummary(result?.diagnostics || null);
     return legacyFallback;
   }
 
@@ -6369,7 +6383,10 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
       terms.set(item.term, {term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:1});
     }
   }
-  if (!terms.size) return null;
+  if (!terms.size) {
+    logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, 0);
+    return null;
+  }
 
   // The final Criteria set contains only exact KJV phrases with multiple
   // matches, none of which are already represented by the extracted
@@ -6380,7 +6397,9 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     b.sourceRank - a.sourceRank ||
     a.term.localeCompare(b.term)
   );
-  return makeQuotedCriteriaOrQuery(ranked.slice(0, KJV_PASSAGE_MAX_TERMS).map(item => item.term)) || null;
+  const finalTerms = ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
+  logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, finalTerms.length);
+  return makeQuotedCriteriaOrQuery(finalTerms.map(item => item.term)) || null;
 }
 
 async function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
