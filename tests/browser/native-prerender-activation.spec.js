@@ -48,7 +48,7 @@ async function runNativePrerenderActivation({ extensionPath, targetHint }) {
       response.end(`<!doctype html>
 <html><head><title>BLB prerender source</title>
 <script type="speculationrules">${JSON.stringify(rules)}</script>
-<style>body{font:24px Arial}#activate{position:fixed;left:24px;top:24px;padding:24px;background:#ffe88a;color:#111;border:3px solid #333}</style>
+<style>html,body{width:100%;height:100%;margin:0;font:24px Arial}#activate{position:fixed;inset:0;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:#ffe88a;color:#111;border:0;text-align:center}</style>
 </head><body><a id="activate" target="${targetHint}" href="${destination}">Activate prerendered destination</a></body></html>`);
       return;
     }
@@ -291,9 +291,11 @@ chrome.webNavigation.onTabReplaced.addListener(details => {
     // visible link directly first, preserving the browser's native user input
     // path; if window-manager focus races the click, retry through keyboard
     // focus without sending Escape.
-    // X11 window-relative coordinates include Chromium's browser chrome; place the
-    // pointer below the toolbar so the click lands inside the page's visible link.
-    execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'80','160']);
+    // Make the activation link fill the page viewport so a click at the
+    // center of the fixed-size browser window cannot miss a small target.
+    // Window-relative coordinates include browser chrome; the center remains
+    // safely inside the full-viewport link across toolbar-height variations.
+    execFileSync('xdotool', ['mousemove','--sync','--window',windowId,'640','450']);
     execFileSync('xdotool', ['click','--clearmodifiers','1']);
     await delay(1000);
     if (!events.some(event => event.type === 'destination-tab' || event.type === 'tab-replaced')) {
