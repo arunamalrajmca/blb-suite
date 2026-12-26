@@ -299,7 +299,7 @@ function installGenericClauseExtractionProduction() {
 
   function discoverGenericClauseProductionCandidates(selectionText) {
     const source=String(selectionText||'').trim();
-    if(!source || typeof extractBibleRefsFromSelectedTextUncached!=='function') return {candidates:[]};
+    if(!source) return {candidates:[]};
     // Phase 2 receives residual prose from the established reference phase.
     // It must not parse references, remove cited verses, or alter reference loading.
     const residualText=source;
