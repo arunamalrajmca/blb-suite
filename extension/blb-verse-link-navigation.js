@@ -186,7 +186,7 @@
         return;
       }
 
-      if (!isSuiteEnabledNow()) return;
+      if (!isSuiteEnabledNow() || isModifiedLinkActivation(event)) return;
       const link = event.target.closest?.("a.nowrap");
       if (!link) return;
       // Criteria Search owns ordinary KJV verse links on its results page.
