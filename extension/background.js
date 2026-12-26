@@ -13,7 +13,10 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "book-aliases.js",
   "reference-core.js",
   "source-page-collector-sites.js",
-  "pdf-background-helpers.js"
+  "pdf-background-helpers.js",
+  // Load the lightweight discovery definitions at worker startup; installation
+  // and all clause discovery remain deferred until residual Criteria handling.
+  "generic-clause-extraction.js"
 ];
 
 // Import dependencies individually so a failed resource is identified by filename
@@ -6458,12 +6461,10 @@ function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseText
 
 function ensureGenericClauseExtractionInstalled() {
   if (typeof globalThis.discoverGenericClauseProductionCandidates === 'function') return true;
-  // Keep the generic discovery module off the service-worker startup path.
-  // Load it only after the reference destination phase has completed and a
-  // residual Criteria query actually needs generic clause candidates.
-  if (!globalThis.BLBGenericClauseExtraction && typeof importScripts === 'function') {
-    importScripts('generic-clause-extraction.js');
-  }
+  // The helper definitions are imported during worker startup because Chrome's
+  // service worker can reject a deferred importScripts() after startup. Do not
+  // install or run discovery here until reference destinations have completed
+  // and residual Criteria handling actually needs generic clause candidates.
   const installer = globalThis.BLBGenericClauseExtraction?.install;
   if (typeof installer !== 'function') return false;
   installer();
