@@ -175,9 +175,10 @@ test('production clause extraction adds an embedded KJV clause to Criteria witho
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     await ensureKjvPhraseIndexLoaded();
-    return classifySelectionForBlb(
-      'The article discusses the meaning of faith. The just shall live by faith. Readers should consider the passage carefully.'
-    );
+    const selection = 'The article discusses the meaning of faith. The just shall live by faith. Readers should consider the passage carefully.';
+    const discovery = discoverGenericClauseProductionCandidates('The just shall live by faith.');
+    const result = await classifySelectionForBlb(selection);
+    return { ...result, discoveredQueries: discovery.candidates.map(candidate => candidate.criteriaQuery) };
   });
 
   expect(result.valid).toBe(true);
