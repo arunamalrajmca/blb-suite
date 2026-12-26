@@ -6356,7 +6356,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   const qualifiedGeneric = result.candidates
     .filter(candidate => Array.isArray(candidate.matchingVerses) && candidate.matchingVerses.length > 1)
     .map(candidate => ({
-      term:normalizeKjvPassageWords(candidate.criteriaQuery?.replace(/^"|"$\/g, '')).join(' '),
+      term:normalizeKjvPassageWords(candidate.criteriaQuery?.slice(1, -1)).join(' '),
       matchingVerses:candidate.matchingVerses
     }))
     .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term));
