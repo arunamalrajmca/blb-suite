@@ -480,21 +480,29 @@ async function openBlbMultiVerseRefs(refs, active = true, options = {}) {
 // lookup/creation steps; locking and activation policy stay centralized.
 const pendingBlbDestinationOperations = new Map();
 
-async function activateTabWithTransientRetry(tabId, updateTab = (id, properties) => chrome.tabs.update(id, properties)) {
+async function updateTabWithTransientRetry(
+  tabId,
+  properties,
+  updateTab = (id, nextProperties) => chrome.tabs.update(id, nextProperties)
+) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await updateTab(tabId, {active:true});
+      return await updateTab(tabId, properties);
     } catch (error) {
       const message = String(error?.message || error || '');
       const isTabDragRace = /tabs cannot be edited right now.*(?:dragging a tab|being dragged)/i.test(message);
       if (!isTabDragRace || attempt >= 3) throw error;
       // Chrome temporarily rejects tab edits while the user drags a tab.
-      // Retry only this documented transient condition; never mask a real
-      // permissions, tab-closed, or API failure.
+      // Retry only this transient condition; never mask a real permissions,
+      // tab-closed, or API failure. Confirm the tab still exists before retrying.
       if (!(await getLiveTabById(tabId))) throw error;
       await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
     }
   }
+}
+
+async function activateTabWithTransientRetry(tabId, updateTab) {
+  return updateTabWithTransientRetry(tabId, {active:true}, updateTab);
 }
 
 async function activateOrRecoverBlbDestination(result, create) {
@@ -627,7 +635,7 @@ async function openBlbMultiVerseRefsSingleBatch(refs, active = true, allowSingle
           tab = await chrome.tabs.create({url:handoffUrl, active:!!active});
         } else {
           try {
-            await chrome.tabs.update(tab.id, {url:handoffUrl, active:!!active});
+            await updateTabWithTransientRetry(tab.id, {url:handoffUrl, active:!!active});
           } catch (error) {
             navigationError = error;
             await clearTrackedMultiVerseTab(tab.id).catch(()=>{});
@@ -4180,15 +4188,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       sendResponse(result);
     } catch (error) {
+      const errorDetails = {
+        name:String(error?.name || 'Error'),
+        message:String(error?.message || error || ''),
+        stack:String(error?.stack || '')
+      };
       console.error('KJV Scripture Tools shared selection action:', {
         tabId:sender?.tab?.id ?? null,
         tabUrl:sender?.tab?.url || '',
         selectedText:String(message.text || ''),
         requestId:String(message.requestId || ''),
-        error:String(error),
-        stack:error?.stack || ''
+        error:errorDetails
       });
-      sendResponse({ok:false, reason:'selection-open-failed', error:String(error)});
+      sendResponse({
+        ok:false,
+        reason:'selection-open-failed',
+        error:errorDetails.message,
+        errorDetails
+      });
     }
     return true;
   }
