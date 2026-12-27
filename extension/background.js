@@ -6699,7 +6699,20 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
+      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {
+        allowResidualProseTerms:true,
+        excludedVerseRefs:extractedRefs.map(ref => {
+          const book = bookData.find(item =>
+            String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase()
+          );
+          return {
+            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+            chapter:Number(ref.chapter),
+            from:ref.from,
+            to:ref.to
+          };
+        })
+      });
     } else {
       passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts);
     }
