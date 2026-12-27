@@ -1440,7 +1440,7 @@ test('generic clause discovery treats source line breaks as independent units', 
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'The just shall live by faith\\nThe love of God is shed abroad in our hearts.',
+      'The just shall live by faith\nThe love of God is shed abroad in our hearts.',
       KJV_CORPUS_VERSES,
       self.KJV_CORPUS_WORD_VERSE_INDEX
     );
