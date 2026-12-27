@@ -15,6 +15,30 @@ const FINAL_CSV = path.join(OUT_DIR, 'results.csv');
 const CONCURRENCY = Math.max(1, Math.min(4, Number(process.env.BLB_SEARCH_CONCURRENCY || 2)));
 const NAV_TIMEOUT = Math.max(15000, Number(process.env.BLB_SEARCH_TIMEOUT_MS || 45000));
 const HEARTBEAT_MS = 30000;
+
+// Research-only expansions of the four shared phrases. These are quoted KJV
+// clauses adjacent to the matching words in the live BLB verse snippets.
+// They are deliberately kept outside both production extractor term sets.
+const CONTEXT_RESEARCH = [
+  { phrase:'created all things by Jesus Christ', family:'created all things', source:'Ephesians 3:9' },
+  { phrase:'thou hast created all things', family:'created all things', source:'Revelation 4:11' },
+  { phrase:'for thy pleasure they are and were created', family:'created all things', source:'Revelation 4:11' },
+  { phrase:'the love of God is shed abroad in our hearts', family:'love of God', source:'Romans 5:5' },
+  { phrase:'shed abroad in our hearts', family:'love of God', source:'Romans 5:5' },
+  { phrase:'direct your hearts into the love of God', family:'love of God', source:'2 Thessalonians 3:5' },
+  { phrase:'the Lord direct your hearts', family:'love of God', source:'2 Thessalonians 3:5' },
+  { phrase:'separate us from the love of God', family:'love of God', source:'Romans 8:39' },
+  { phrase:'which is in Christ Jesus our Lord', family:'love of God', source:'Romans 8:39' },
+  { phrase:'God hath not given us the spirit of fear', family:'spirit the word', source:'2 Timothy 1:7' },
+  { phrase:'of power and of love and of a sound mind', family:'spirit the word', source:'2 Timothy 1:7' },
+  { phrase:'the word of wisdom', family:'spirit the word', source:'1 Corinthians 12:8' },
+  { phrase:'the word of knowledge by the same Spirit', family:'spirit the word', source:'1 Corinthians 12:8' },
+  { phrase:'God gave them up', family:'god gave', source:'Romans 1:26' },
+  { phrase:'gave them up unto vile affections', family:'god gave', source:'Romans 1:26' },
+  { phrase:'God gave them over', family:'god gave', source:'Romans 1:28' },
+  { phrase:'gave them over to a reprobate mind', family:'god gave', source:'Romans 1:28' },
+  { phrase:'did not like to retain God in their knowledge', family:'god gave', source:'Romans 1:28' }
+];
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const startedAt = Date.now();
 let stopping = false;
@@ -118,9 +142,9 @@ function saveReports(rows, metadata) {
   };
   atomicWrite(CHECKPOINT, JSON.stringify({ metadata: { productionTerms: metadata.productionTerms, experimentalTerms: metadata.experimentalTerms, preflight: metadata.preflight }, summary }, null, 2));
   atomicWrite(FINAL_JSON, JSON.stringify(summary, null, 2));
-  const columns = ['phrase','baseline','experimental','quality_status','source_point','source_match_type','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
+  const columns = ['phrase','baseline','experimental','quality_status','source_point','source_match_type','research_family','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
   const csv = [columns.map(csvCell).join(','), ...complete.map(x => [
-    x.phrase,x.baseline,x.experimental,x.qualityStatus,x.sourcePoint,x.sourceMatchType,x.httpStatus,x.occurrenceCount,
+    x.phrase,x.baseline,x.experimental,x.qualityStatus,x.sourcePoint,x.sourceMatchType,x.researchFamily || '',x.httpStatus,x.occurrenceCount,
     x.verseCount,x.uniqueKjvVerseLinkCount,x.exactPhraseVerseCount,x.noResults,x.url,
     x.verses.map(v => v.reference + ' ' + v.href).join(' | '),x.sourceContext,x.navigationError
   ].map(csvCell).join(','))].join('\n');
@@ -182,17 +206,23 @@ async function main() {
   const experimentalSet = new Set(comparison.experimentalTerms);
   const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
   if (!allTerms.length) throw new Error('The baseline/enhanced union contains no unique phrases.');
-  const allRows = allTerms.map(phrase => {
+  const researchByPhrase = new Map(CONTEXT_RESEARCH.map(item => [item.phrase, item]));
+  const searchTerms = [...new Set([...allTerms, ...CONTEXT_RESEARCH.map(item => item.phrase)])];
+  const allRows = searchTerms.map(phrase => {
     const url = new URL(comparison.searchBaseUrl);
     url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     const baseline = productionSet.has(phrase);
     const experimental = experimentalSet.has(phrase);
+    const research = researchByPhrase.get(phrase);
     const source = findSourceContexts(phrase, selection);
     return { phrase, baseline, experimental,
-      qualityStatus: baseline && experimental ? 'shared' : (experimental ? 'enhanced-only' : 'baseline-only'),
-      sourcePoint:source.points.join('; '), sourceMatchType:source.matchType,
-      sourceContext:source.contexts.join(' || '), url:url.toString() };
+      qualityStatus: research ? 'context-research' : (baseline && experimental ? 'shared' : (experimental ? 'enhanced-only' : 'baseline-only')),
+      sourcePoint:research ? research.source : source.points.join('; '),
+      sourceMatchType:research ? 'adjacent-kjv-clause' : source.matchType,
+      sourceContext:research ? 'Research expansion of "' + research.family + '" using adjacent KJV wording (' + research.source + ').' : source.contexts.join(' || '),
+      researchFamily:research?.family || '',
+      url:url.toString() };
   });
   const metadata = { productionTerms: comparison.productionTerms, experimentalTerms: comparison.experimentalTerms, experimentalSet, allRows, preflight:comparison };
   let results = new Array(allRows.length);
