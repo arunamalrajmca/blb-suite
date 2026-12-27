@@ -308,7 +308,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
   let pdfPage;
   let cdp;
   let multiVersePost = null;
-  let criteriaRequest = null;
+  let criteriaTab = null;
   let failureStage = 'initial setup';
 
   try {
@@ -370,24 +370,6 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
           contentType: 'text/html; charset=utf-8',
           body: '<!doctype html><html><head><title>Automated MultiVerse POST accepted</title></head>' +
             '<body><main id="posted-mv-text">' + postedText + '</main></body></html>'
-        });
-        return;
-      }
-      if (request.method() === 'GET' && /\/search\/search\.cfm$/i.test(url.pathname) &&
-          url.searchParams.has('Criteria')) {
-        criteriaRequest = {
-          at: Date.now(),
-          url: request.url(),
-          query: url.searchParams.get('Criteria') || ''
-        };
-        const criteriaText = criteriaRequest.query.replace(/[&<>"]/g, c => ({
-          '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'
-        }[c]));
-        await route.fulfill({
-          status: 200,
-          contentType: 'text/html; charset=utf-8',
-          body: '<!doctype html><html><head><title>Automated Criteria Search</title></head>' +
-            '<body><main id="criteria-query">' + criteriaText + '</main></body></html>'
         });
         return;
       }
@@ -541,22 +523,25 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     await expect.poll(() => !!multiVersePost, {
       timeout:45000, intervals:[100,250,500,1000]
     }).toBe(true);
-    await expect.poll(() => !!criteriaRequest, {
-      timeout:45000, intervals:[100,250,500,1000]
-    }).toBe(true);
-
-    expect(multiVersePost.fields).toMatchObject({refFormat:'4', refDelim:'3', t:'KJV'});
-    expect(multiVersePost.fields.mvText).toMatch(/John\s+3:16/i);
-    expect(multiVersePost.fields.mvText).toMatch(/Romans\s+1:17/i);
-    expect(criteriaRequest.query).toMatch(/sons\s+of\s+God/i);
-    expect(criteriaRequest.query).not.toMatch(/God\s+so\s+loved/i);
-    expect(criteriaRequest.query).not.toMatch(/faith\s+to\s+faith/i);
+    await expect.poll(() => extensionWorker.evaluate(() =>
+      (globalThis.__blbPdfMixedSelectionEvents || []).some(event => event.kind === 'criteria-tab-created')
+    ), {timeout:45000, intervals:[100,250,500,1000]}).toBe(true);
 
     const eventLog = await extensionWorker.evaluate(() =>
       globalThis.__blbPdfMixedSelectionEvents || []
     );
+    criteriaTab = eventLog.find(event => event.kind === 'criteria-tab-created');
+    const criteriaQuery = new URL(criteriaTab.url).searchParams.get('Criteria') || '';
+
+    expect(multiVersePost.fields).toMatchObject({refFormat:'4', refDelim:'3', t:'KJV'});
+    expect(multiVersePost.fields.mvText).toMatch(/John\s+3:16/i);
+    expect(multiVersePost.fields.mvText).toMatch(/Romans\s+1:17/i);
+    expect(criteriaQuery).toMatch(/sons\s+of\s+God/i);
+    expect(criteriaQuery).not.toMatch(/God\s+so\s+loved/i);
+    expect(criteriaQuery).not.toMatch(/faith\s+to\s+faith/i);
+
     const reservationEvent = eventLog.find(event => event.kind === 'post-slot-reservation-ledger-updated');
-    const criteriaEvent = eventLog.find(event => event.kind === 'criteria-tab-created');
+    const criteriaEvent = criteriaTab;
     expect(reservationEvent, 'MultiVerse FIFO POST-slot reservation must be recorded').toBeTruthy();
     expect(criteriaEvent, 'Residual Criteria Search tab must be created').toBeTruthy();
     expect(reservationEvent.at, 'Criteria Search must not open before the MultiVerse handoff has its POST-slot reservation')
@@ -565,7 +550,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     console.log('Native mixed-reference PDF smoke-test evidence: ' + JSON.stringify({
       selectedText: selectionText,
       multiVersePost: {at:multiVersePost.at, mvText:multiVersePost.fields.mvText},
-      criteriaRequest: {at:criteriaRequest.at, query:criteriaRequest.query},
+      criteriaTab: {at:criteriaTab.at, query:criteriaQuery, url:criteriaTab.url},
       eventLog
     }));
 
@@ -577,7 +562,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     expect(tabs.some(tab => /\/search\/search\.cfm\?.*Criteria=/i.test(tab.url) ||
       /Automated Criteria Search/.test(tab.title))).toBe(true);
   } catch (error) {
-    const diagnostics = {stage:failureStage, multiVersePost, criteriaRequest};
+    const diagnostics = {stage:failureStage, multiVersePost, criteriaTab};
     try {
       diagnostics.tabs = await extensionWorker.evaluate(async () =>
         (await chrome.tabs.query({})).map(tab => ({
