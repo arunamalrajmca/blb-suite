@@ -863,6 +863,7 @@ test('asynchronous content-script handlers keep sendResponse open until delayed 
         func:() => {
           void chrome.runtime.sendMessage({
             type:'blbSuiteCaptureStudyRefs',
+            sessionId:'async-response-session',
             refs:[{book:'John',chapter:3,from:16,to:16}]
           }).then(response => {
             document.documentElement.dataset.blbAsyncResponseResult = JSON.stringify(response);
