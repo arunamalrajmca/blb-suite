@@ -466,8 +466,12 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     });
 
     failureStage = 'selecting the mixed-reference PDF line with native X11 pointer input';
-    await pdfPage.bringToFront();
-    await pdfPage.waitForTimeout(1000);
+    // Keep the actual Chromium PDF-viewer tab active. pdfPage is the original
+    // Playwright page and may still represent the HTML source tab when Chromium
+    // hosts the PDF viewer in its own internal tab; bringing it forward here
+    // would silently switch away from the document before the X11 drag.
+    await extensionWorker.evaluate(async tabId => chrome.tabs.update(tabId, {active:true}), nativePdfTab.id);
+    await page.waitForTimeout(1000);
     const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
     const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
