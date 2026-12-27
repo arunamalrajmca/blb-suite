@@ -530,7 +530,22 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       execFileSync('sleep', ['0.04']);
     }
     execFileSync('xdotool', ['mouseup','1']);
-    await pdfPage.waitForTimeout(500);
+    await page.waitForTimeout(500);
+
+    // Preserve the actual desktop state after the drag. The Playwright page
+    // object is not the native PDF viewer surface, so its screenshot can show
+    // the source HTML instead of the PDF tab.
+    const afterSelectionShot = path.join(process.cwd(), 'test-results', 'mixed-reference-pdf-after-selection.png');
+    fs.mkdirSync(path.dirname(afterSelectionShot), {recursive:true});
+    execFileSync('import', ['-window', focusedWindow, afterSelectionShot]);
+    await test.info().attach('mixed-reference-pdf-after-selection', {
+      body: fs.readFileSync(afterSelectionShot),
+      contentType: 'image/png'
+    });
+    console.log('Mixed-reference PDF selection state: ' + JSON.stringify({
+      focusedWindow, windowSize, sidebarOpen, cropGeometry, trimmedBounds,
+      selectionStartX, selectionEndX, centerY
+    }));
 
     failureStage = 'synchronizing the native PDF selection context menu';
     const menuSync = await extensionWorker.evaluate(async () => {
@@ -543,7 +558,14 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     expect(menuSync).toEqual({eligible:true,synced:true});
     execFileSync('xdotool', ['mousemove','--sync',String(Math.round((selectionStartX + selectionEndX) / 2)),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
-    await pdfPage.waitForTimeout(250);
+    await page.waitForTimeout(500);
+    const contextMenuShot = path.join(process.cwd(), 'test-results', 'mixed-reference-pdf-context-menu.png');
+    execFileSync('import', ['-window','root',contextMenuShot]);
+    await test.info().attach('mixed-reference-pdf-context-menu', {
+      body: fs.readFileSync(contextMenuShot),
+      contentType: 'image/png'
+    });
+    console.log('Captured native PDF context menu after right-click.');
 
     failureStage = 'activating the real Show on BLB context-menu item';
     execFileSync('xdotool', ['key','--clearmodifiers','End']);
