@@ -5,7 +5,7 @@
   // The caller supplies residual prose after its existing reference and cited-verse
   // handling. This module never parses, removes, or loads Bible references.
   // Each remaining period advances to the next sentence; processing never stops at the first one.
-  const sentenceUnits = value => String(value || '').trim().split(/\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
+  const sentenceUnits = value => String(value || '').trim().split(/(?:\r?\n)+|\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
 
   // Assess grammatical form, not semantic sense or sentence completeness.
   // Clauses and well-formed phrases may be useful candidates even when they
@@ -30,7 +30,15 @@
     // predicate (e.g. “God love is” or “Love God is”). This is a narrow word-order
     // guard, not a semantic judgement or a general-purpose grammar parser.
     const laterAuxiliaryIndex=tokens.findIndex((word,index)=>index>0 && auxiliaries.has(word));
-    const earlierLexicalVerbIndex=tokens.findIndex((word,index)=>index>0 && knownLexicalVerbs.has(word));
+    // Common KJV verb forms also function as nouns (notably "love" and
+    // "work"). A lexical-looking word immediately governed by a determiner
+    // or preposition is nominal in constructions such as "the love of God
+    // is shed abroad" and must not be treated as a misplaced predicate.
+    const isLikelyNominalUse=index=>index>0 &&
+      (determiners.has(tokens[index-1]) || prepositions.has(tokens[index-1]));
+    const earlierLexicalVerbIndex=tokens.findIndex((word,index)=>
+      index>0 && knownLexicalVerbs.has(word) && !isLikelyNominalUse(index)
+    );
     const relativeMarkerBeforeAuxiliary=tokens.slice(1,laterAuxiliaryIndex).some(word=>['who','whom','whose','which','that'].includes(word));
     if(laterAuxiliaryIndex>0 && earlierLexicalVerbIndex>=0 && earlierLexicalVerbIndex<laterAuxiliaryIndex && !relativeMarkerBeforeAuxiliary) {
       return {accepted:false,reason:'malformed-predicate-order'};

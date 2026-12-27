@@ -1417,3 +1417,42 @@ test('residual Criteria extraction reports source counts without logging selecte
   expect(result.summaries[0].finalTermCount).toBeGreaterThan(0);
   expect(JSON.stringify(result.summaries)).not.toContain('The just shall live by faith');
 });
+
+
+test('generic clause grammar accepts lexical-looking nouns before a later auxiliary', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The love of God is shed abroad in our hearts.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX
+    );
+    return {
+      units:discovery.units,
+      candidates:discovery.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.units).toEqual(['The love of God is shed abroad in our hearts']);
+  expect(result.candidates).toContain('"the love of god is shed abroad in our hearts"');
+});
+
+test('generic clause discovery treats source line breaks as independent units', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith\\nThe love of God is shed abroad in our hearts.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX
+    );
+    return {
+      units:discovery.units,
+      candidates:discovery.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.units).toEqual([
+    'The just shall live by faith',
+    'The love of God is shed abroad in our hearts'
+  ]);
+  expect(result.candidates).toContain('"the just shall live by faith"');
+  expect(result.candidates).toContain('"the love of god is shed abroad in our hearts"');
+});
