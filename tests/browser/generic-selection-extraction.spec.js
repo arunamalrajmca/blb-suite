@@ -1664,7 +1664,7 @@ test('one-verse MultiVerse result opens the verse directly', async ({ extensionW
         return {id:903};
       };
       const outcome = await openBlbMultiVerseRefs([{
-        bookNumber:49,
+        book:'Ephesians',
         chapter:1,
         from:19,
         to:19,
