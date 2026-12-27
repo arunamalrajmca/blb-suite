@@ -134,9 +134,9 @@ function saveReports(rows, metadata) {
     baselineMethod: 'extractKjvPassageSearchQueryLegacy + qualifyCriteriaTerms using the same excluded references',
     enhancedMethod: 'extractKjvPassageSearchQuery with allowResidualProseTerms and excludedVerseRefs',
     preflight: metadata.preflight,
-    baselinePhraseCount: metadata.productionTerms.length,
-    enhancedPhraseCount: metadata.experimentalTerms.length,
-    sharedPhraseCount: metadata.productionTerms.filter(x => metadata.experimentalSet.has(x)).length,
+    baselinePhraseCount: metadata.baselineTerms.length,
+    enhancedPhraseCount: metadata.enhancedTerms.length,
+    sharedPhraseCount: metadata.baselineTerms.filter(x => metadata.enhancedSet.has(x)).length,
     uniquePhraseCount: metadata.allRows.length,
     attemptedSearches: complete.length,
     completedSearches: complete.filter(x => x.httpStatus === 200 && x.hostname === 'www.blueletterbible.org' && !x.navigationError).length,
@@ -145,7 +145,7 @@ function saveReports(rows, metadata) {
     updatedAt: new Date().toISOString(),
     results: complete
   };
-  atomicWrite(CHECKPOINT, JSON.stringify({ metadata: { productionTerms: metadata.productionTerms, experimentalTerms: metadata.experimentalTerms, preflight: metadata.preflight }, summary }, null, 2));
+  atomicWrite(CHECKPOINT, JSON.stringify({ metadata: { baselineTerms: metadata.baselineTerms, enhancedTerms: metadata.enhancedTerms, preflight: metadata.preflight }, summary }, null, 2));
   atomicWrite(FINAL_JSON, JSON.stringify(summary, null, 2));
   const columns = ['phrase','baseline','experimental','quality_status','source_point','source_match_type','research_family','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
   const csv = [columns.map(csvCell).join(','), ...complete.map(x => [
@@ -226,8 +226,8 @@ async function main() {
       excludedVerseTexts,
       { allowResidualProseTerms:true, excludedVerseRefs }
     );
-    const productionTerms = [...new Set(parseTerms(baselineQuery))];
-    const experimentalTerms = [...new Set(parseTerms(enhancedQuery))];
+    const baselineTerms = [...new Set(parseTerms(baselineQuery))];
+    const enhancedTerms = [...new Set(parseTerms(enhancedQuery))];
     const allResearchMatches = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
       researchPhrases, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
     );
@@ -252,12 +252,12 @@ async function main() {
         }))
       }))
     };
-    if (!productionTerms.length && !experimentalTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
-    return { productionTerms, experimentalTerms, contextResearchQualification, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
+    if (!baselineTerms.length && !enhancedTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
+    return { baselineTerms, enhancedTerms, contextResearchQualification, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, legacyRawQuery, baselineQuery, enhancedQuery };
   }, {rawSelection:selection, researchPhrases:CONTEXT_RESEARCH.map(item => item.phrase)});
-  const productionSet = new Set(comparison.productionTerms);
-  const experimentalSet = new Set(comparison.experimentalTerms);
-  const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
+  const productionSet = new Set(comparison.baselineTerms);
+  const enhancedSet = new Set(comparison.enhancedTerms);
+  const allTerms = [...new Set([...comparison.baselineTerms, ...comparison.enhancedTerms])];
   if (!allTerms.length) throw new Error('The baseline/enhanced union contains no unique phrases.');
   const researchByPhrase = new Map(CONTEXT_RESEARCH.map(item => [item.phrase, item]));
   const searchTerms = [...new Set([...allTerms, ...CONTEXT_RESEARCH.map(item => item.phrase)])];
@@ -266,7 +266,7 @@ async function main() {
     url.searchParams.set('Criteria', '"' + phrase + '"');
     url.searchParams.set('t', 'KJV');
     const baseline = productionSet.has(phrase);
-    const experimental = experimentalSet.has(phrase);
+    const experimental = enhancedSet.has(phrase);
     const research = researchByPhrase.get(phrase);
     const source = findSourceContexts(phrase, selection);
     return { phrase, baseline, experimental,
@@ -277,7 +277,7 @@ async function main() {
       researchFamily:research?.family || '',
       url:url.toString() };
   });
-  const metadata = { productionTerms: comparison.productionTerms, experimentalTerms: comparison.experimentalTerms, experimentalSet, allRows, preflight:comparison };
+  const metadata = { baselineTerms: comparison.baselineTerms, enhancedTerms: comparison.enhancedTerms, enhancedSet, allRows, preflight:comparison };
   let results = new Array(allRows.length);
   if (fs.existsSync(CHECKPOINT)) {
     try {
@@ -296,7 +296,7 @@ async function main() {
   let nextIndex = 0;
   const active = new Map();
   saveReports(results, metadata);
-  console.log('[PREFLIGHT] baseline=' + comparison.productionTerms.length + ' enhanced=' + comparison.experimentalTerms.length + ' shared=' + comparison.productionTerms.filter(x => experimentalSet.has(x)).length + ' unique=' + allRows.length + ' residualWords=' + comparison.residualWordCount + ' excludedRefs=' + comparison.excludedReferenceCount + '.');
+  console.log('[PREFLIGHT] baseline=' + comparison.baselineTerms.length + ' enhanced=' + comparison.enhancedTerms.length + ' shared=' + comparison.baselineTerms.filter(x => enhancedSet.has(x)).length + ' unique=' + allRows.length + ' residualWords=' + comparison.residualWordCount + ' excludedRefs=' + comparison.excludedReferenceCount + '.');
   console.log('[START] ' + allRows.length + ' unique real BLB searches; concurrency=' + CONCURRENCY + '; heartbeat=30s.');
   console.log('[OUTPUT] ' + OUT_DIR);
   const heartbeat = setInterval(() => {
