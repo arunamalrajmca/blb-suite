@@ -1076,7 +1076,7 @@ test('global redirect-only registration still activates on ordinary paths and ex
 
   await extensionStorage.set({
     masterEnabled: true,
-    redirectEnabled: true,
+    redirectEnabled: false,
     pageSelectionButtonSites: {},
     doubleClickBlbSites: {}
   });
@@ -1098,9 +1098,11 @@ test('global redirect-only registration still activates on ordinary paths and ex
     return result?.result === true;
   }, url);
 
-  // Storage-change reconciliation registers the redirect-only bundle asynchronously.
-  // Wait for the persistent registration before navigating; otherwise the first
-  // document can win the race and never receive a document_start script.
+  // Start with an ordinary tab already open. Enabling redirects must then
+  // register the origin asynchronously; reload only after that registration
+  // settles so the next document receives the document_start script.
+  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await extensionStorage.set({ redirectEnabled: true });
   await expect.poll(() => extensionWorker.evaluate(async () => {
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     return registrations.some(item =>
@@ -1109,7 +1111,7 @@ test('global redirect-only registration still activates on ordinary paths and ex
     );
   }), { timeout: 15000 }).toBe(true);
 
-  await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => redirectScriptLoaded(ordinaryUrl), { timeout: 15000 }).toBe(true);
 
   const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
