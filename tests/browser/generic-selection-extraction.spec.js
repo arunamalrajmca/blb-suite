@@ -1546,3 +1546,47 @@ test('the exact unique-phrase density exception does not admit common incidental
   });
   expect(result).not.toContain('"at the end of the year"');
 });
+
+test('production residual Criteria extraction preserves every matching verse across partial MultiVerse coverage', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const originalQualify = discovery.qualifyCriteriaTerms;
+    const observedMatches = [];
+    discovery.qualifyCriteriaTerms = async (...args) => {
+      const qualified = await originalQualify(...args);
+      const match = qualified.find(item => item.term === 'the just shall live by faith');
+      if (match) observedMatches.push(match.matchingVerses.map(verse => verse.id));
+      return qualified;
+    };
+    try {
+      const residual = 'The just shall live by faith.';
+      const partiallyCoveredQuery = await buildResidualCriteriaSearchQuery(
+        null,
+        residual,
+        [],
+        [
+          {bookNumber:45,chapter:1,from:17,to:17},
+          {bookNumber:48,chapter:3,from:11,to:11}
+        ]
+      );
+      const fullyCoveredQuery = await buildResidualCriteriaSearchQuery(
+        null,
+        residual,
+        [],
+        [
+          {bookNumber:45,chapter:1,from:17,to:17},
+          {bookNumber:48,chapter:3,from:11,to:11},
+          {bookNumber:58,chapter:10,from:38,to:38}
+        ]
+      );
+      return {partiallyCoveredQuery,fullyCoveredQuery,observedMatches};
+    } finally {
+      discovery.qualifyCriteriaTerms = originalQualify;
+    }
+  });
+
+  expect(result.partiallyCoveredQuery).toContain('"the just shall live by faith"');
+  expect(result.fullyCoveredQuery).toBeNull();
+  expect(result.observedMatches).toContainEqual(['45:1:17','48:3:11','58:10:38']);
+});
