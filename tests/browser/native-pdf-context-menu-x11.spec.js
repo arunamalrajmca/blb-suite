@@ -475,11 +475,39 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
-    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
-    const pageCenterX = centerX + 156;
-    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.79);
-    const selectionStartX = pageCenterX - 250;
-    const selectionEndX = pageCenterX + 250;
+    // PDF viewer zoom and thumbnail-sidebar state persist across tabs, so
+    // fixed screen coordinates are not reliable. Locate the actual selectable
+    // glyph bounds from a desktop screenshot, then drag across those glyphs.
+    execFileSync('xdotool', ['mousemove','--sync','20','20']);
+    const desktopShot = path.join(tempRoot, 'mixed-reference-pdf-before-selection.png');
+    execFileSync('import', ['-window',focusedWindow,desktopShot]);
+    const sidebarPixel = execFileSync('convert', [
+      desktopShot, '-format', '%[fx:p{200,400}.r]', 'info:'
+    ], {encoding:'utf8'}).trim();
+    const sidebarOpen = Number(sidebarPixel) < 0.5;
+    const cropX = sidebarOpen ? 375 : 0;
+    const cropWidth = sidebarOpen ? 815 : Math.max(1, windowSize.WIDTH - cropX - 10);
+    const cropY = 145;
+    const cropHeight = Math.max(1, windowSize.HEIGHT - cropY - 10);
+    const cropGeometry = cropWidth + 'x' + cropHeight + '+' + cropX + '+' + cropY;
+    const trimmedBounds = execFileSync('convert', [
+      desktopShot, '-crop', cropGeometry, '+repage', '-colorspace', 'Gray',
+      '-threshold', '50%', '-trim', '-format', '%wx%h%+X%+Y', 'info:'
+    ], {encoding:'utf8'}).trim();
+    const boundsMatch = trimmedBounds.match(/^(\\d+)x(\\d+)\\+(-?\\d+)\\+(-?\\d+)$/);
+    expect(boundsMatch, 'native PDF text must be visible inside the page crop').toBeTruthy();
+    const [, glyphWidthText, glyphHeightText, glyphOffsetXText, glyphOffsetYText] = boundsMatch;
+    const glyphWidth = Number(glyphWidthText);
+    const glyphHeight = Number(glyphHeightText);
+    const selectionStartX = cropX + Number(glyphOffsetXText) + 2;
+    const selectionEndX = cropX + Number(glyphOffsetXText) + glyphWidth - 2;
+    const centerY = cropY + Number(glyphOffsetYText) + Math.floor(glyphHeight / 2);
+    expect(glyphWidth).toBeGreaterThan(100);
+    expect(glyphHeight).toBeGreaterThan(5);
+    console.log('Native PDF mixed-selection glyph bounds: ' + JSON.stringify({
+      sidebarOpen, sidebarPixel, cropGeometry, trimmedBounds,
+      selectionStartX, selectionEndX, centerY
+    }));
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('sleep', ['0.1']);
