@@ -355,7 +355,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     await context.route('https://www.blueletterbible.org/**', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (request.method() === 'POST' && /\\/tools\\/MultiVerse\\.cfm$/i.test(url.pathname)) {
+      if (request.method() === 'POST' && /\/tools\/MultiVerse\.cfm$/i.test(url.pathname)) {
         const fields = new URLSearchParams(request.postData() || '');
         multiVersePost = {
           at: Date.now(),
@@ -373,7 +373,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
         });
         return;
       }
-      if (request.method() === 'GET' && /\\/search\\/search\\.cfm$/i.test(url.pathname) &&
+      if (request.method() === 'GET' && /\/search\/search\.cfm$/i.test(url.pathname) &&
           url.searchParams.has('Criteria')) {
         criteriaRequest = {
           at: Date.now(),
@@ -404,7 +404,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       globalThis.__blbPdfMixedSelectionEvents = [];
       chrome.tabs.onCreated.addListener(tab => {
         const url = String(tab.url || tab.pendingUrl || '');
-        if (/\\/search\\/search\\.cfm\\?.*Criteria=/i.test(url)) {
+        if (/\/search\/search\.cfm\?.*Criteria=/i.test(url)) {
           globalThis.__blbPdfMixedSelectionEvents.push({
             kind: 'criteria-tab-created', at: Date.now(), tabId: tab.id, url
           });
@@ -412,7 +412,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       });
       chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         const url = String(changeInfo.url || tab.url || tab.pendingUrl || '');
-        if (/\\/search\\/search\\.cfm\\?.*Criteria=/i.test(url) &&
+        if (/\/search\/search\.cfm\?.*Criteria=/i.test(url) &&
             !globalThis.__blbPdfMixedSelectionEvents.some(event =>
               event.kind === 'criteria-tab-created' && event.tabId === tabId)) {
           globalThis.__blbPdfMixedSelectionEvents.push({
@@ -470,8 +470,8 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     await pdfPage.waitForTimeout(1000);
     const focusedWindow = execFileSync('xdotool', ['getwindowfocus'], {encoding:'utf8'}).trim();
     const geometry = execFileSync('xdotool', ['getwindowgeometry','--shell',focusedWindow], {encoding:'utf8'});
-    const windowSize = Object.fromEntries(geometry.split(/\\r?\\n/)
-      .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\\d+)$/))
+    const windowSize = Object.fromEntries(geometry.split(/\r?\n/)
+      .map(line => line.match(/^(X|Y|WIDTH|HEIGHT)=(\d+)$/))
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
@@ -480,7 +480,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.79);
     const selectionStartX = pageCenterX - 250;
     const selectionEndX = pageCenterX + 250;
-    execFileSync('windowfocus', ['--sync',focusedWindow]);
+    execFileSync('xdotool', ['windowfocus', ['--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('sleep', ['0.1']);
     execFileSync('xdotool', ['mousedown','1']);
@@ -519,11 +519,11 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     }).toBe(true);
 
     expect(multiVersePost.fields).toMatchObject({refFormat:'4', refDelim:'3', t:'KJV'});
-    expect(multiVersePost.fields.mvText).toMatch(/John\\s+3:16/i);
-    expect(multiVersePost.fields.mvText).toMatch(/Romans\\s+1:17/i);
-    expect(criteriaRequest.query).toMatch(/sons\\s+of\\s+God/i);
-    expect(criteriaRequest.query).not.toMatch(/God\\s+so\\s+loved/i);
-    expect(criteriaRequest.query).not.toMatch(/faith\\s+to\\s+faith/i);
+    expect(multiVersePost.fields.mvText).toMatch(/John\s+3:16/i);
+    expect(multiVersePost.fields.mvText).toMatch(/Romans\s+1:17/i);
+    expect(criteriaRequest.query).toMatch(/sons\s+of\s+God/i);
+    expect(criteriaRequest.query).not.toMatch(/God\s+so\s+loved/i);
+    expect(criteriaRequest.query).not.toMatch(/faith\s+to\s+faith/i);
 
     const eventLog = await extensionWorker.evaluate(() =>
       globalThis.__blbPdfMixedSelectionEvents || []
@@ -545,9 +545,9 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     const tabs = await extensionWorker.evaluate(async () =>
       (await chrome.tabs.query({})).map(tab => ({url:tab.url || tab.pendingUrl || '', title:tab.title || ''}))
     );
-    expect(tabs.some(tab => /\\/tools\\/MultiVerse\\.cfm/i.test(tab.url) ||
+    expect(tabs.some(tab => /\/tools\/MultiVerse\.cfm/i.test(tab.url) ||
       /Automated MultiVerse POST accepted/.test(tab.title))).toBe(true);
-    expect(tabs.some(tab => /\\/search\\/search\\.cfm\\?.*Criteria=/i.test(tab.url) ||
+    expect(tabs.some(tab => /\/search\/search\.cfm\?.*Criteria=/i.test(tab.url) ||
       /Automated Criteria Search/.test(tab.title))).toBe(true);
   } catch (error) {
     const diagnostics = {stage:failureStage, multiVersePost, criteriaRequest};
@@ -563,7 +563,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     } catch (diagnosticError) {
       diagnostics.diagnosticError = String(diagnosticError);
     }
-    throw new Error(error.message + '\\nMixed-reference PDF smoke-test diagnostics: ' + JSON.stringify(diagnostics));
+    throw new Error(error.message + '\nMixed-reference PDF smoke-test diagnostics: ' + JSON.stringify(diagnostics));
   } finally {
     if (cdp) await cdp.detach().catch(() => {});
     if (pdfPage) await pdfPage.close().catch(() => {});
@@ -654,7 +654,7 @@ test('native Chromium optional-host permission prompt accepts a real grant under
     visit(document);
     window.scrollTo(0, document.body.scrollHeight);
     return {
-      text: textParts.join('\\n').replace(/\\s+/g,' ').trim(),
+      text: textParts.join('\n').replace(/\s+/g,' ').trim(),
       scrollables,
       matchingElements
     };
