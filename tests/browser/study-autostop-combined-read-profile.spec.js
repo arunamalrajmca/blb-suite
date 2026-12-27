@@ -66,8 +66,8 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyState();\n  if (!globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.combinedAutoStopLoaded) await refreshStudyAutoStop();\n  globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();"",
-      "  if (!globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.combinedAutoStopLoaded) await refreshStudyAutoStop();\n  globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
+      "  await refreshStudyState();\n  if (!globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.combinedAutoStopLoaded) await refreshStudyAutoStop();\n  globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     fs.writeFileSync(popupPath, popup);
