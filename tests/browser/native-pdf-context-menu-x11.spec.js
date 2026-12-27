@@ -212,7 +212,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       };
     });
     expect(nativeMenuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync',String(Math.round((selectionStartX + selectionEndX) / 2)),String(centerY)]);
+    execFileSync('xdotool', ['mousemove','--sync',String(pageCenterX),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
@@ -529,7 +529,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       };
     });
     expect(menuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync',String(pageCenterX),String(centerY)]);
+    execFileSync('xdotool', ['mousemove','--sync',String(Math.round((selectionStartX + selectionEndX) / 2)),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
 
