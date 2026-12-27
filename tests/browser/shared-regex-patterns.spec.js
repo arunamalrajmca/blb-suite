@@ -1098,6 +1098,17 @@ test('global redirect-only registration still activates on ordinary paths and ex
     return result?.result === true;
   }, url);
 
+  // Storage-change reconciliation registers the redirect-only bundle asynchronously.
+  // Wait for the persistent registration before navigating; otherwise the first
+  // document can win the race and never receive a document_start script.
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    return registrations.some(item =>
+      (item.matches || []).includes('https://example.com/*') &&
+      item.js?.includes('redirect-scripttagger.js')
+    );
+  }), { timeout: 15000 }).toBe(true);
+
   await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => redirectScriptLoaded(ordinaryUrl), { timeout: 15000 }).toBe(true);
 
