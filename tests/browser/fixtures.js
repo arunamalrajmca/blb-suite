@@ -331,17 +331,25 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
   }, { scope: 'worker' }],
   context: async ({ extensionPath }, use) => {
     const launchStartedAt = process.hrtime.bigint();
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      headless: !headfulExtensionTests,
+    const browserExecutablePath = process.env.BLB_BROWSER_EXECUTABLE_PATH
+      ? path.resolve(process.env.BLB_BROWSER_EXECUTABLE_PATH)
+      : '';
+    const browserHeadless = process.env.BLB_BROWSER_HEADLESS === '0'
+      ? false
+      : !headfulExtensionTests;
+    const launchOptions = {
+      headless: browserHeadless,
       args: [
-        ...(headfulExtensionTests ? [] : ['--headless=new']),
+        ...(browserHeadless ? ['--headless=new'] : []),
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
         '--no-first-run',
         '--no-default-browser-check'
       ]
-    });
+    };
+    if (browserExecutablePath) launchOptions.executablePath = browserExecutablePath;
+    else launchOptions.channel = 'chromium';
+    const context = await chromium.launchPersistentContext('', launchOptions);
     profileFixture('persistent-context-launch', launchStartedAt);
     await use(context);
     const closeStartedAt = process.hrtime.bigint();
