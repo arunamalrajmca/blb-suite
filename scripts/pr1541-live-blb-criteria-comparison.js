@@ -183,7 +183,7 @@ async function main() {
   let worker = context.serviceWorkers()[0];
   if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 30000 });
   console.log('[SETUP] Extension service worker ready; deriving baseline and enhanced phrase sets from the actual PR #1541 production functions.');
-  const comparison = await worker.evaluate(async rawSelection => {
+  const comparison = await worker.evaluate(async (rawSelection, researchPhrases) => {
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
     if (!decision?.valid) throw new Error('The source fixture did not produce a valid selection classification.');
@@ -202,9 +202,18 @@ async function main() {
     const enhancedQuery = await extractKjvPassageSearchQuery(decision.remainingText, excludedVerseTexts, { allowResidualProseTerms:true, excludedVerseRefs });
     const productionTerms = [...new Set(parseTerms(baselineQuery))];
     const experimentalTerms = [...new Set(parseTerms(enhancedQuery))];
+    const qualifiedResearch = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      researchPhrases, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs
+    );
+    const qualifiedResearchSet = new Set(qualifiedResearch.map(item => item.term));
+    const contextResearchQualification = {
+      inputCount:researchPhrases.length,
+      retainedPhrases:researchPhrases.filter(phrase => qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' '))),
+      notRetainedPhrases:researchPhrases.filter(phrase => !qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' ')))
+    };
     if (!productionTerms.length && !experimentalTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
-    return { productionTerms, experimentalTerms, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
-  }, selection);
+    return { productionTerms, experimentalTerms, contextResearchQualification, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
+  }, selection, CONTEXT_RESEARCH.map(item => item.phrase));
   const productionSet = new Set(comparison.productionTerms);
   const experimentalSet = new Set(comparison.experimentalTerms);
   const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
