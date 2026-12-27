@@ -7066,6 +7066,71 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     return;
   }
 
+  if (combinedRefs.length === 1) {
+    // Keep the single explicit-reference handoff responsive just like the
+    // multi-reference path: open the reference tab before corpus discovery or
+    // residual Criteria work begins.
+    const ref = combinedRefs[0];
+    const referenceOpen = openBlbDestination(
+      ref.url,
+      !!tabBehavior.activeIfNew,
+      !!tabBehavior.activateExisting
+    );
+    const studyCapture = recordStudyRefs(
+      [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
+      expectedStudySessionId
+    );
+    await referenceOpen;
+    await studyCapture;
+    await ensureKjvVerseCorpusLoaded();
+
+    const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
+    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    residualText = removeQuotedTextFromSelection(residualText);
+    residualText = normalizeMixedReferenceResidualText(residualText);
+
+    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+    const uniqueResidualMatch = residualPhrase
+      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
+      : null;
+    if (uniqueResidualMatch) {
+      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
+      if (book) {
+        await openBlbDestination(
+          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
+          false,
+          false
+        );
+      }
+    } else {
+      const criteriaQuery = await extractKjvPassageSearchQuery(
+        residualText,
+        excludedVerseTexts,
+        {
+          allowResidualProseTerms:true,
+          excludedVerseRefs:combinedRefs.map(item => {
+            const book = bookData.find(entry =>
+              String(entry.name || '').toLowerCase() === String(item.book || '').toLowerCase()
+            );
+            return {
+              bookNumber:Number(item.bookNumber ?? book?.bookNumber),
+              chapter:Number(item.chapter),
+              from:item.from,
+              to:item.to
+            };
+          })
+        }
+      );
+      if (criteriaQuery) {
+        await openKjvCriteriaQueryDestination(criteriaQuery, {
+          activeIfNew:false,
+          activateExisting:false
+        });
+      }
+    }
+    return;
+  }
+
   // A validated adjacent citation is authoritative for the reference tab.
   // Open it immediately. Full KJV classification is only needed afterward for
   // an optional Criteria Search destination, so it must never delay the user's
