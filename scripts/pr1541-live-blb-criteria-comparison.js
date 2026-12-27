@@ -28,6 +28,22 @@ function atomicWrite(file, data) {
   fs.renameSync(temp, file);
 }
 function csvCell(value) { return '"' + String(value ?? '').replace(/"/g, '""') + '"'; }
+async function readKjvVerseRows(page) {
+  return page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
+    const seen = new Set(), rows = [];
+    for (const a of anchors) {
+      let pathname = '';
+      try { pathname = new URL(a.href).pathname; } catch { continue; }
+      if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) continue;
+      if (seen.has(a.href)) continue;
+      seen.add(a.href);
+      const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
+      rows.push({ reference: (a.innerText || a.textContent || '').trim(), href: a.href,
+        snippet: (container?.innerText || '').trim().replace(/\s+/g,' ').slice(0,700) });
+    }
+    return rows;
+  });
+}
 function saveReports(rows, metadata) {
   const complete = rows.filter(Boolean);
   const summary = {
@@ -188,21 +204,35 @@ async function main() {
           const summary = bodyText.match(/(?:occurs?\s+)?([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+verses?\s+in\s+the\s+KJV/i) ||
             bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+(?:occurrences?|times?)/i);
           if (summary) { occurrenceCount = Number(summary[1].replace(/,/g,'')); verseCount = Number(summary[2].replace(/,/g,'')); }
-          verseRows = await page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
-            const seen = new Set(), rows = [];
-            for (const a of anchors) {
-              let pathname = '';
-              try { pathname = new URL(a.href).pathname; } catch { continue; }
-              // Keep Bible verse routes only; /lexicon/.../kjv/ are Strong's entries, not verses.
-              if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) continue;
-              if (seen.has(a.href)) continue;
-              seen.add(a.href);
-              const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
-              rows.push({ reference: (a.innerText || a.textContent || '').trim(), href: a.href,
-                snippet: (container?.innerText || '').trim().replace(/\s+/g,' ').slice(0,700) });
-            }
-            return rows;
-          });
+          verseRows = await readKjvVerseRows(page);
+          // A successful HTTP response can precede BLB's asynchronous Criteria results.
+          // Retry only when neither verse links nor an explicit no-results state was rendered.
+          let retryDiagnostics = null;
+          if (response?.status() === 200 && verseRows.length === 0 && !/no results|no verses found/i.test(bodyText)) {
+            retryDiagnostics = { firstTitle:title, firstUrl:finalUrl, firstBodyExcerpt:bodyText.slice(0,900) };
+            console.log('[RETRY] No recognizable BLB result state for "' + row.phrase + '"; reloading once and waiting for rendered Criteria results.');
+            await page.reload({ waitUntil:'domcontentloaded', timeout:NAV_TIMEOUT });
+            await page.waitForFunction(() => {
+              const body = document.body?.innerText || '';
+              return /PRIMARY RESULTS|occurs?\\s+[\\d,]+\\s+(?:times?|occurrences?)\\s+in\\s+[\\d,]+\\s+verses?\\s+in\\s+the\\s+KJV/i.test(body) ||
+                /no results|no verses found/i.test(body);
+            }, { timeout:25000 }).catch(() => {});
+            const retryPrimary = page.getByText(/^Primary(?:\\s*[\\d,]+)?$/).first();
+            if (await retryPrimary.count().catch(() => 0)) await retryPrimary.click({ timeout:5000 }).catch(() => {});
+            await page.waitForTimeout(1500);
+            finalUrl = page.url();
+            title = await page.title().catch(() => '');
+            bodyText = await page.locator('body').innerText().catch(() => '');
+            verseRows = await readKjvVerseRows(page);
+            retryDiagnostics = { ...retryDiagnostics, retryTitle:title, retryUrl:finalUrl,
+              retryBodyExcerpt:bodyText.slice(0,1200), retryVerseLinkCount:verseRows.length,
+              retryNoResults:/no results|no verses found/i.test(bodyText) };
+            const retrySummary = bodyText.match(/(?:occurs?\\s+)?([\\d,]+)\\s+(?:occurrences?|times?)\\s+in\\s+([\\d,]+)\\s+verses?\\s+in\\s+the\\s+KJV/i) ||
+              bodyText.match(/([\\d,]+)\\s+KJV\\s+verses?\\s*[,;:]?\\s*([\\d,]+)\\s+(?:occurrences?|times?)/i);
+            if (retrySummary) { occurrenceCount = Number(retrySummary[1].replace(/,/g,'')); verseCount = Number(retrySummary[2].replace(/,/g,'')); }
+            console.log('[RETRY-DONE] "' + row.phrase + '" | title="' + title + '" | verseLinks=' + verseRows.length +
+              ' | noResults=' + /no results|no verses found/i.test(bodyText));
+          }
         } catch (error) {
           navigationError = String(error?.message || error);
           try { finalUrl = page.url(); } catch {}
@@ -217,7 +247,7 @@ async function main() {
           title, occurrenceCount, verseCount, uniqueKjvVerseLinkCount: verseRows.length,
           exactPhraseVerseCount, verses: verseRows.slice(0,30),
           noResults: /no results|no verses found/i.test(bodyText), bodyExcerpt: bodyText.slice(0,1800),
-          pageErrors, navigationError };
+          pageErrors, navigationError, retryDiagnostics: typeof retryDiagnostics === 'undefined' ? null : retryDiagnostics };
         active.delete(workerId);
         const saved = saveReports(results, metadata);
         const ok = results[index].httpStatus === 200 && results[index].hostname === 'www.blueletterbible.org' && !results[index].navigationError && (results[index].noResults || results[index].uniqueKjvVerseLinkCount > 0);
