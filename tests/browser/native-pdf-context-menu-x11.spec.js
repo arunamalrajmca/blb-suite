@@ -480,7 +480,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.79);
     const selectionStartX = pageCenterX - 250;
     const selectionEndX = pageCenterX + 250;
-    execFileSync('xdotool', ['windowfocus', ['--sync',focusedWindow]);
+    execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
     execFileSync('sleep', ['0.1']);
     execFileSync('xdotool', ['mousedown','1']);
