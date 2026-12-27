@@ -93,6 +93,27 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
+test('single explicit reference uses generic discovery for independent residual KJV wording', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    return classifySelectionForBlb(
+      'The article cites John 3:16. For thy pleasure they are and were created.'
+    );
+  });
+
+  expect(result.valid).toBe(true);
+  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.refs).toHaveLength(1);
+  expect(result.refs[0]).toMatchObject({
+    book:'john',
+    chapter:3,
+    from:16,
+    to:16
+  });
+  expect(result.remainingText).toContain('For thy pleasure they are and were created');
+  expect(result.kjvPassageQuery).toContain('for thy pleasure they are and were created');
+});
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
