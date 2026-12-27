@@ -101,18 +101,25 @@ test('a BLB verse link clicked in the same task as insertion opens a new tab', a
   await page.goto(HOME_URL, { waitUntil: 'domcontentloaded' });
   await waitForBlbRuntimeBundle(extensionWorker, page);
 
-  // Insert and click before the MutationObserver callback or its scheduled
-  // animation frame can assign target="_blank". The capture listener must
-  // establish the target synchronously before the browser's default action.
-  const popupPromise = context.waitForEvent('page');
+  // Use a trusted user click, but create and click the verse link inside that
+  // same event task. A bare HTMLElement.click() from page.evaluate() has no
+  // transient user activation, so Chromium may correctly block its new tab.
   await page.evaluate(url => {
-    const link = document.createElement('a');
-    link.id = 'same-task-bverse-link';
-    link.href = url;
-    link.textContent = "Immediate Strong's link";
-    document.querySelector('#bVerse_1').appendChild(link);
-    link.click();
+    const trigger = document.createElement('button');
+    trigger.id = 'same-task-bverse-trigger';
+    trigger.textContent = 'Insert and open verse link';
+    trigger.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.id = 'same-task-bverse-link';
+      link.href = url;
+      link.textContent = "Immediate Strong's link";
+      document.querySelector('#bVerse_1').appendChild(link);
+      link.click();
+    }, { once: true });
+    document.body.appendChild(trigger);
   }, BVERSE_URL);
+  const popupPromise = context.waitForEvent('page');
+  await page.locator('#same-task-bverse-trigger').click();
   const destination = await popupPromise;
   await expect(destination).toHaveURL(BVERSE_URL);
   await destination.close();
