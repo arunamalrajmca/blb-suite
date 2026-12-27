@@ -212,7 +212,7 @@ test('native Chromium PDF viewer selection invokes the real extension context-me
       };
     });
     expect(nativeMenuSync).toEqual({eligible:true,synced:true});
-    execFileSync('xdotool', ['mousemove','--sync',String(pageCenterX),String(centerY)]);
+    execFileSync('xdotool', ['mousemove','--sync',String(Math.round((selectionStartX + selectionEndX) / 2)),String(centerY)]);
     execFileSync('xdotool', ['click','--clearmodifiers','3']);
     await pdfPage.waitForTimeout(250);
     try {
@@ -494,7 +494,7 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       desktopShot, '-crop', cropGeometry, '+repage', '-colorspace', 'Gray',
       '-threshold', '50%', '-trim', '-format', '%wx%h%+X%+Y', 'info:'
     ], {encoding:'utf8'}).trim();
-    const boundsMatch = trimmedBounds.match(/^(\\d+)x(\\d+)\\+(-?\\d+)\\+(-?\\d+)$/);
+    const boundsMatch = trimmedBounds.match(/^(\d+)x(\d+)\+(-?\d+)\+(-?\d+)$/);
     expect(boundsMatch, 'native PDF text must be visible inside the page crop').toBeTruthy();
     const [, glyphWidthText, glyphHeightText, glyphOffsetXText, glyphOffsetYText] = boundsMatch;
     const glyphWidth = Number(glyphWidthText);
