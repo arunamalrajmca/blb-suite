@@ -1592,3 +1592,96 @@ test('production residual Criteria extraction preserves every matching verse acr
   expect(result.fullyCoveredQuery).toBeNull();
   expect(result.observedMatches).toContainEqual(['45:1:17','48:3:11','58:10:38']);
 });
+
+
+// End-to-end service-worker handoff coverage for the PDF selection path.
+// Destination boundaries are observed so the tests stay deterministic and do
+// not depend on the live BLB site's response time; the production parser,
+// corpus lookup, residual extraction, and handoff ordering remain real.
+test('PDF single-reference handoff opens the reference before residual Criteria Search', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbDestination = async url => { events.push({type:'reference',url}); };
+      recordStudyRefs = async () => {};
+      openKjvCriteriaQueryDestination = async (query, behavior) => {
+        events.push({type:'criteria',query,behavior});
+      };
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16. The just shall live by faith.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  const referenceIndex = result.findIndex(event => event.type === 'reference');
+  const criteriaIndex = result.findIndex(event => event.type === 'criteria');
+  expect(referenceIndex).toBeGreaterThanOrEqual(0);
+  expect(criteriaIndex).toBeGreaterThan(referenceIndex);
+  expect(new URL(result[referenceIndex].url).pathname).toBe('/kjv/jhn/3/16/');
+  expect(result[criteriaIndex].query).toContain('"the just shall live by faith"');
+  expect(result[criteriaIndex].behavior).toMatchObject({
+    activeIfNew:false,
+    activateExisting:false
+  });
+});
+
+test('PDF multiple-reference handoff waits for MultiVerse opening before residual Criteria Search', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        events.push({
+          type:'multiverse',
+          refs:refs.map(ref => ({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))
+        });
+        return {ok:true,count:refs.length};
+      };
+      recordStudyRefs = async () => {};
+      openKjvCriteriaQueryDestination = async (query, behavior) => {
+        events.push({type:'criteria',query,behavior});
+      };
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16 and Romans 1:17. The just shall live by faith.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  const multiVerseIndex = result.findIndex(event => event.type === 'multiverse');
+  const criteriaIndex = result.findIndex(event => event.type === 'criteria');
+  expect(multiVerseIndex).toBeGreaterThanOrEqual(0);
+  expect(criteriaIndex).toBeGreaterThan(multiVerseIndex);
+  expect(result[multiVerseIndex].refs).toEqual(expect.arrayContaining([
+    expect.objectContaining({book:'john',chapter:3,from:16,to:16}),
+    expect.objectContaining({book:'romans',chapter:1,from:17,to:17})
+  ]));
+  expect(result[criteriaIndex].query).toContain('"the just shall live by faith"');
+  expect(result[criteriaIndex].behavior).toMatchObject({
+    activeIfNew:false,
+    activateExisting:false
+  });
+});
