@@ -1594,6 +1594,96 @@ test('production residual Criteria extraction preserves every matching verse acr
 });
 
 
+// Unique-result destination regressions: Criteria and MultiVerse must both
+// bypass search/tool pages when their final KJV result set contains one verse.
+test('unique single-verse Criteria result opens the verse directly', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalOpen = openBlbDestination;
+    try {
+      openBlbDestination = async (url, active, activateExisting) => {
+        events.push({url,active,activateExisting});
+        return {id:901};
+      };
+      const query = '"is the exceeding greatness of his power to us-ward who believe"';
+      const match = await findSingleKjvCriteriaQueryMatch(query);
+      await openKjvCriteriaQueryDestination(query, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {match:match && match.slice(0,3),events};
+    } finally {
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.match).toEqual([49,1,19]);
+  expect(result.events).toEqual([{
+    url:'https://www.blueletterbible.org/kjv/eph/1/19/',
+    active:true,
+    activateExisting:true
+  }]);
+});
+
+test('ambiguous multi-verse Criteria result remains a Criteria Search', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalOpen = openBlbDestination;
+    try {
+      openBlbDestination = async (url, active, activateExisting) => {
+        events.push({url,active,activateExisting});
+        return {id:902};
+      };
+      const query = '"the just shall live by faith"';
+      const match = await findSingleKjvCriteriaQueryMatch(query);
+      await openKjvCriteriaQueryDestination(query, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {match:match && match.slice(0,3),events};
+    } finally {
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.match).toBeNull();
+  expect(result.events).toHaveLength(1);
+  expect(result.events[0].url).toContain('/search/search.cfm?Criteria=');
+  expect(result.events[0].url).toContain('the+just+shall+live+by+faith');
+});
+
+test('one-verse MultiVerse result opens the verse directly', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const events = [];
+    const originalOpen = openBlbDestination;
+    try {
+      openBlbDestination = async (url, active, activateExisting) => {
+        events.push({url,active,activateExisting});
+        return {id:903};
+      };
+      const outcome = await openBlbMultiVerseRefs([{
+        bookNumber:49,
+        chapter:1,
+        from:19,
+        to:19,
+        version:'kjv'
+      }], true);
+      return {outcome,events};
+    } finally {
+      openBlbDestination = originalOpen;
+    }
+  });
+
+  expect(result.outcome).toMatchObject({ok:true,count:1,singleVerse:true});
+  expect(result.events).toEqual([{
+    url:'https://www.blueletterbible.org/kjv/eph/1/19/',
+    active:true,
+    activateExisting:true
+  }]);
+});
+
 // End-to-end service-worker handoff coverage for the PDF selection path.
 // Destination boundaries are observed so the tests stay deterministic and do
 // not depend on the live BLB site's response time; the production parser,
