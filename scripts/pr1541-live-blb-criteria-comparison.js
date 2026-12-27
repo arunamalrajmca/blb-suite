@@ -130,7 +130,9 @@ function saveReports(rows, metadata) {
     method: 'Real Playwright browser navigations to official Blue Letter Bible KJV Criteria Search pages',
     productionRoutingChanged: false,
     sourceFixture: 'tests/fixtures/holy-spirit-250-point-selection.txt',
-    comparisonTarget: 'PR #1541 actual production baseline vs enhanced residual Criteria extraction',
+    comparisonTarget: 'independently invoked legacy residual extractor (with production verse-coverage qualification) vs enhanced residual Criteria extraction',
+    baselineMethod: 'extractKjvPassageSearchQueryLegacy + qualifyCriteriaTerms using the same excluded references',
+    enhancedMethod: 'extractKjvPassageSearchQuery with allowResidualProseTerms and excludedVerseRefs',
     preflight: metadata.preflight,
     baselinePhraseCount: metadata.productionTerms.length,
     enhancedPhraseCount: metadata.experimentalTerms.length,
@@ -196,10 +198,34 @@ async function main() {
     }).filter(ref => Number.isInteger(ref.bookNumber) && Number.isInteger(ref.chapter) && Number.isInteger(ref.from) && Number.isInteger(ref.to));
     if (!String(decision.remainingText || '').trim()) throw new Error('The classifier produced no residual prose after reference and quotation exclusions.');
     const parseTerms = query => [...String(query || '').matchAll(/\"([^\"]+)\"/g)].map(match => normalizeKjvPassageWords(match[1]).join(' ')).filter(Boolean);
-    // The classifier's query is the existing legacy residual Criteria baseline.
-    const baselineQuery = decision.kjvPassageQuery || '';
-    // This is the same enhanced production API used by the mixed-reference residual path.
-    const enhancedQuery = await extractKjvPassageSearchQuery(decision.remainingText, excludedVerseTexts, { allowResidualProseTerms:true, excludedVerseRefs });
+    // Build the baseline independently from the legacy extractor. Do not use
+    // decision.kjvPassageQuery here: classifySelectionForBlb already invokes
+    // the enhanced extractor on this PR, which would compare the enhanced
+    // implementation against itself and produce a false legacy baseline.
+    const legacyRawQuery = extractKjvPassageSearchQueryLegacy(
+      decision.remainingText,
+      excludedVerseTexts,
+      { allowResidualProseTerms:true }
+    ) || '';
+    const legacyTerms = [...new Set(parseTerms(legacyRawQuery))];
+    const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
+    const eligibleLegacyTerms = legacyTerms.filter(term => !isExcludedVerseWording(term));
+    const qualifiedLegacy = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      eligibleLegacyTerms,
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      excludedVerseRefs
+    );
+    // Apply the same verse-coverage qualification used by the production
+    // residual builder before treating legacy terms as the baseline.
+    const baselineQuery = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || '';
+    // This is the actual enhanced production API used by mixed-reference
+    // residual extraction. It independently qualifies legacy and generic terms.
+    const enhancedQuery = await extractKjvPassageSearchQuery(
+      decision.remainingText,
+      excludedVerseTexts,
+      { allowResidualProseTerms:true, excludedVerseRefs }
+    );
     const productionTerms = [...new Set(parseTerms(baselineQuery))];
     const experimentalTerms = [...new Set(parseTerms(enhancedQuery))];
     const allResearchMatches = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
