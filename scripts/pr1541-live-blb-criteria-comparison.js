@@ -178,7 +178,7 @@ async function main() {
         const row = allRows[index];
         active.set(workerId, { index: index + 1, phrase: row.phrase, startedAt: Date.now() });
         console.log('[START ' + (index+1) + '/' + allRows.length + '] ' + row.phrase);
-        let response = null, navigationError = null, finalUrl = '', title = '', bodyText = '', verseRows = [], occurrenceCount = null, verseCount = null;
+        let response = null, navigationError = null, finalUrl = '', title = '', bodyText = '', verseRows = [], occurrenceCount = null, verseCount = null, retryDiagnostics = null;
         const pageErrors = [];
         const onError = error => pageErrors.push(String(error?.message || error));
         page.on('pageerror', onError);
@@ -207,7 +207,6 @@ async function main() {
           verseRows = await readKjvVerseRows(page);
           // A successful HTTP response can precede BLB's asynchronous Criteria results.
           // Retry only when neither verse links nor an explicit no-results state was rendered.
-          let retryDiagnostics = null;
           if (response?.status() === 200 && verseRows.length === 0 && !/no results|no verses found/i.test(bodyText)) {
             retryDiagnostics = { firstTitle:title, firstUrl:finalUrl, firstBodyExcerpt:bodyText.slice(0,900) };
             console.log('[RETRY] No recognizable BLB result state for "' + row.phrase + '"; reloading once and waiting for rendered Criteria results.');
