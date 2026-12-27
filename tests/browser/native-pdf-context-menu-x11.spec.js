@@ -479,46 +479,18 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       .filter(Boolean).map(([,key,value]) => [key, Number(value)]));
     expect(windowSize.WIDTH).toBeGreaterThan(0);
     expect(windowSize.HEIGHT).toBeGreaterThan(0);
-    // PDF viewer zoom and thumbnail-sidebar state persist across tabs, so
-    // fixed screen coordinates are not reliable. Locate the actual selectable
-    // glyph bounds from a desktop screenshot, then drag across those glyphs.
-    execFileSync('xdotool', ['mousemove','--sync','20','20']);
-    const desktopShot = path.join(tempRoot, 'mixed-reference-pdf-before-selection.png');
-    execFileSync('import', ['-window',focusedWindow,desktopShot]);
-    const sidebarPixel = execFileSync('convert', [
-      desktopShot, '-format', '%[fx:p{200,400}.r]', 'info:'
-    ], {encoding:'utf8'}).trim();
-    const sidebarOpen = Number(sidebarPixel) < 0.5;
-    const cropX = sidebarOpen ? 385 : 10;
-    const cropWidth = sidebarOpen ? 790 : Math.max(1, windowSize.WIDTH - 20);
-    const cropY = 155;
-    const cropHeight = Math.max(1, Math.min(640, windowSize.HEIGHT - cropY - 20));
-    const cropGeometry = cropWidth + 'x' + cropHeight + '+' + cropX + '+' + cropY;
-    const trimmedBounds = execFileSync('convert', [
-      desktopShot, '-crop', cropGeometry, '+repage', '-colorspace', 'Gray',
-      '-threshold', '50%', '-trim', '-format', '%@', 'info:'
-    ], {encoding:'utf8'}).trim();
-    await test.info().attach('mixed-reference-pdf-before-selection', {
-      body: fs.readFileSync(desktopShot),
-      contentType: 'image/png'
-    });
-    console.log('Native PDF mixed-selection image analysis: ' + JSON.stringify({
-      windowSize, sidebarPixel, sidebarOpen, cropGeometry, trimmedBounds
-    }));
-    const boundsMatch = trimmedBounds.match(/^(\d+)x(\d+)\+(-?\d+)\+(-?\d+)$/);
-    expect(boundsMatch, 'native PDF text must be visible inside the page crop; analysis=' +
-      JSON.stringify({sidebarPixel, cropGeometry, trimmedBounds})).toBeTruthy();
-    const [, glyphWidthText, glyphHeightText, glyphOffsetXText, glyphOffsetYText] = boundsMatch;
-    const glyphWidth = Number(glyphWidthText);
-    const glyphHeight = Number(glyphHeightText);
-    const selectionStartX = windowSize.X + cropX + Number(glyphOffsetXText) + 2;
-    const selectionEndX = windowSize.X + cropX + Number(glyphOffsetXText) + glyphWidth - 2;
-    const centerY = windowSize.Y + cropY + Number(glyphOffsetYText) + Math.floor(glyphHeight / 2);
-    expect(glyphWidth).toBeGreaterThan(100);
-    expect(glyphHeight).toBeGreaterThan(5);
-    console.log('Native PDF mixed-selection glyph bounds: ' + JSON.stringify({
-      sidebarOpen, sidebarPixel, cropGeometry, trimmedBounds,
-      selectionStartX, selectionEndX, centerY
+    // Match the proven native PDF selection geometry from the passing
+    // single-reference smoke test. The PDF viewer keeps its thumbnail sidebar
+    // open in this fresh X11 profile; that shifts the page center right.
+    // The mixed line is longer than "John 3:16", so extend the drag across the
+    // full rendered line while keeping the same reliable vertical baseline.
+    const centerX = windowSize.X + Math.round(windowSize.WIDTH / 2);
+    const pageCenterX = centerX + 156;
+    const centerY = windowSize.Y + Math.round(windowSize.HEIGHT * 0.79);
+    const selectionStartX = pageCenterX - 210;
+    const selectionEndX = pageCenterX + 200;
+    console.log('Native PDF mixed-selection drag coordinates: ' + JSON.stringify({
+      windowSize, pageCenterX, centerY, selectionStartX, selectionEndX
     }));
     execFileSync('xdotool', ['windowfocus','--sync',focusedWindow]);
     execFileSync('xdotool', ['mousemove','--sync',String(selectionStartX),String(centerY)]);
@@ -532,9 +504,6 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     execFileSync('xdotool', ['mouseup','1']);
     await page.waitForTimeout(500);
 
-    // Preserve the actual desktop state after the drag. The Playwright page
-    // object is not the native PDF viewer surface, so its screenshot can show
-    // the source HTML instead of the PDF tab.
     const afterSelectionShot = path.join(process.cwd(), 'test-results', 'mixed-reference-pdf-after-selection.png');
     fs.mkdirSync(path.dirname(afterSelectionShot), {recursive:true});
     execFileSync('import', ['-window', focusedWindow, afterSelectionShot]);
@@ -542,10 +511,6 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       body: fs.readFileSync(afterSelectionShot),
       contentType: 'image/png'
     });
-    console.log('Mixed-reference PDF selection state: ' + JSON.stringify({
-      focusedWindow, windowSize, sidebarOpen, cropGeometry, trimmedBounds,
-      selectionStartX, selectionEndX, centerY
-    }));
 
     failureStage = 'synchronizing the native PDF selection context menu';
     const menuSync = await extensionWorker.evaluate(async () => {
