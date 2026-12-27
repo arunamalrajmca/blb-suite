@@ -114,6 +114,40 @@ test('single explicit reference uses generic discovery for independent residual 
   expect(result.kjvPassageQuery).toContain('for thy pleasure they are and were created');
 });
 
+test('single-reference handoff opens the reference before generic residual discovery', async ({ extensionWorker }) => {
+  const events = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const originalDiscover = BLBGenericClauseDiscovery.discoverGenericClauseCandidates;
+    try {
+      openBlbDestination = async () => { events.push('reference-open'); };
+      recordStudyRefs = async () => {};
+      openKjvCriteriaQueryDestination = async () => { events.push('criteria-open'); };
+      BLBGenericClauseDiscovery.discoverGenericClauseCandidates = async (...args) => {
+        events.push('generic-discovery');
+        return originalDiscover(...args);
+      };
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16. The Lord direct your hearts into the love of God. For the word of God is quick, and powerful, and sharper than any twoedged sword.',
+        {activeIfNew:true, activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+      BLBGenericClauseDiscovery.discoverGenericClauseCandidates = originalDiscover;
+    }
+  });
+
+  expect(events.indexOf('reference-open')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('generic-discovery')).toBeGreaterThan(events.indexOf('reference-open'));
+  expect(events).toContain('criteria-open');
+});
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
