@@ -11,7 +11,7 @@ test('tab edit retry recovers from a transient tab-drag rejection', async ({ ext
       let attempts = 0;
       const updated = await updateTabWithTransientRetry(
         tab.id,
-        {active:true},
+        {url:chrome.runtime.getURL('multiverse-post.html'), active:true},
         async (id, properties) => {
           attempts += 1;
           if (attempts < 3) {
@@ -20,14 +20,15 @@ test('tab edit retry recovers from a transient tab-drag rejection', async ({ ext
           return {id, ...properties};
         }
       );
-      return {attempts, updated};
+      return {attempts, updated, expectedUrl:chrome.runtime.getURL('multiverse-post.html')};
     } finally {
       await chrome.tabs.remove(tab.id);
     }
   });
 
   expect(result.attempts).toBe(3);
-  expect(result.updated).toMatchObject({active:true});
+  expect(result.updated.url).toBe(result.expectedUrl);
+  expect(result.updated.active).toBe(true);
 });
 
 test('tab edit retry does not retry permanent tab API errors', async ({ extensionWorker }) => {
