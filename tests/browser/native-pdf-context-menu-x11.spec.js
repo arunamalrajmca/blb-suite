@@ -499,9 +499,9 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
     const [, glyphWidthText, glyphHeightText, glyphOffsetXText, glyphOffsetYText] = boundsMatch;
     const glyphWidth = Number(glyphWidthText);
     const glyphHeight = Number(glyphHeightText);
-    const selectionStartX = cropX + Number(glyphOffsetXText) + 2;
-    const selectionEndX = cropX + Number(glyphOffsetXText) + glyphWidth - 2;
-    const centerY = cropY + Number(glyphOffsetYText) + Math.floor(glyphHeight / 2);
+    const selectionStartX = windowSize.X + cropX + Number(glyphOffsetXText) + 2;
+    const selectionEndX = windowSize.X + cropX + Number(glyphOffsetXText) + glyphWidth - 2;
+    const centerY = windowSize.Y + cropY + Number(glyphOffsetYText) + Math.floor(glyphHeight / 2);
     expect(glyphWidth).toBeGreaterThan(100);
     expect(glyphHeight).toBeGreaterThan(5);
     console.log('Native PDF mixed-selection glyph bounds: ' + JSON.stringify({
