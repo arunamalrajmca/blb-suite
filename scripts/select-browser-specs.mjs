@@ -100,6 +100,19 @@ const focusedStudyServiceExtraction = changed.includes("extension/background.js"
     path === "scripts/classify-ast-audit-scope.test.mjs" ||
     path === "tests/selector/browser-selector-decisions.test.mjs"
   );
+const focusedGenericClauseExtraction = changed.includes("extension/background.js")
+  && changed.includes("extension/generic-clause-discovery.js")
+  && changed.includes("tests/browser/generic-selection-extraction.spec.js")
+  && changed.every(path =>
+    path === "extension/background.js" ||
+    path === "extension/generic-clause-discovery.js" ||
+    path === "tests/browser/generic-selection-extraction.spec.js" ||
+    path === "scripts/select-browser-specs.mjs" ||
+    path === "scripts/ci-routing-registry.mjs" ||
+    path === "scripts/test-ci-routing-selector.js" ||
+    path === "scripts/test-suite-inventory.json" ||
+    path === "tests/selector/browser-selector-decisions.test.mjs"
+  );
 const browserE2eControlFiles = new Set([
   "scripts/reference-e2e-matrix.json"
 ]);
@@ -116,7 +129,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
     || path === "package-lock.json"
     || path === "playwright.config.js"
     || path === "playwright.config.ts"
-    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction)
+    || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction && !focusedGenericClauseExtraction)
     || path === "extension/content.js"
     || path === "extension/reference-core.js"
     || path === "extension/regex-patterns.js"
@@ -180,6 +193,10 @@ for (const path of changed) {
   }
   if (ignoredNonRuntime(path)) continue;
   if ((path === "package.json" || path === "extension/manifest.json") && sameExceptVersion(path)) continue;
+  if (path === "extension/background.js" && focusedGenericClauseExtraction) {
+    specs.add("tests/browser/generic-selection-extraction.spec.js");
+    continue;
+  }
   if (path === "extension/background.js" && focusedStudyServiceExtraction) {
     for (const spec of studySessionSpecs) specs.add(spec);
     continue;

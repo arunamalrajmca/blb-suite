@@ -5,6 +5,7 @@ const BLB_BACKGROUND_STARTUP_IMPORTS = [
   "study-session-service.js",
   "site-feature-permission-lifecycle.js",
   "selection-text-helpers.js",
+  "generic-clause-discovery.js",
   "omnibox-search-helpers.js",
   "regex-patterns.js",
   "case-sensitive-search-core.js",
@@ -5863,31 +5864,17 @@ function normalizeMixedReferenceResidualText(text) {
     .trim();
 }
 
-function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
-  const cacheKey = normalizeSelectedScriptureText(selectionText);
-  // When explicit Bible references were already extracted, wording belonging
-  // to those cited verses must never become a second Criteria Search term.
-  // Keep this exclusion scoped to the current call; it must not alter the
-  // normal passage cache behavior for selections without extracted refs.
+function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
   const excluded = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
-    .map(v => normalizeKjvPassageWords(v))
+    .map(text => normalizeKjvPassageWords(text))
     .filter(words => words.length >= KJV_PASSAGE_MIN_WORDS);
-  const isExcludedVerseWording = text => {
+  return text => {
     const candidate = normalizeKjvPassageWords(text);
-    // Only apply the residual cited-verse guard to substantial runs. Short
-    // fragments can legitimately occur in independently authored prose (for
-    // example, "not in vain") and must not be suppressed merely because
-    // the same words also occur in a cited verse.
-    if (!candidate.length || !excluded.length) return false;
-    // Two-word fragments remain fully protected. For 3-4 word fragments, the
-    // physical cited-verse remover is intentionally conservative so that an
-    // independently authored sentence can retain a meaningful phrase such as
-    // "not in vain". Longer runs are substantial enough to remain excluded.
-    if (candidate.length <= 2 || candidate.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) {
-      // continue with the verse containment check
-    } else {
-      return false;
-    }
+    // Preserve the established conservative boundary: two-word fragments and
+    // substantial runs are excluded, while independent 3-4 word prose is not
+    // suppressed solely because it also occurs inside a cited verse.
+    if (!candidate.length || !excluded.length ||
+        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) return false;
     return excluded.some(verseWords => {
       if (candidate.length > verseWords.length) return false;
       outer: for (let i = 0; i <= verseWords.length - candidate.length; i++) {
@@ -5899,8 +5886,16 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
       return false;
     });
   };
+}
+
+function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = [], options = {}) {
+  const cacheKey = normalizeSelectedScriptureText(selectionText);
+  // Apply the same cited-verse exclusion to every Criteria candidate source.
+  // This remains scoped to the current call and does not alter normal cache
+  // behavior for selections without extracted references.
+  const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
   const allowResidualProseTerms = Boolean(options?.allowResidualProseTerms);
-  if (!excluded.length && !allowResidualProseTerms && kjvPassageQueryCache.has(cacheKey)) return kjvPassageQueryCache.get(cacheKey);
+  if ((!Array.isArray(excludedVerseTexts) || !excludedVerseTexts.length) && !allowResidualProseTerms && kjvPassageQueryCache.has(cacheKey)) return kjvPassageQueryCache.get(cacheKey);
 
   const words = normalizeKjvPassageWords(cacheKey);
   if (words.length < KJV_PASSAGE_MIN_WORDS) {
@@ -6319,6 +6314,104 @@ function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], op
   return query || null;
 }
 
+async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = [], excludedVerseRefs = []) {
+  const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
+  const legacyTerms = [];
+  const termPattern = /"([^"]+)"/g;
+  let termMatch;
+  while ((termMatch = termPattern.exec(String(legacyQuery || '')))) {
+    const term = normalizeKjvPassageWords(termMatch[1]).join(' ');
+    if (term && !isExcludedVerseWording(term) && !legacyTerms.includes(term)) legacyTerms.push(term);
+  }
+
+  const qualifyTerms = globalThis.BLBGenericClauseDiscovery?.qualifyCriteriaTerms;
+  if (typeof qualifyTerms !== 'function') return null;
+  const qualify = async terms => {
+    try {
+      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+    } catch (error) {
+      console.warn('Residual Criteria verse-coverage qualification failed.', error);
+      return [];
+    }
+  };
+  const qualifiedLegacy = await qualify(legacyTerms);
+  const legacyFallback = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || null;
+  const logExtractionSummary = (genericDiagnostics = null, genericCandidateCount = 0, genericQualifiedCount = 0, finalTermCount = qualifiedLegacy.length) => {
+    // Counts only: never log selected text or extracted phrase contents.
+    console.info('[KJV-ST] Residual Criteria extraction summary.', {
+      legacyCandidateCount:legacyTerms.length,
+      legacyQualifiedCount:qualifiedLegacy.length,
+      genericCandidateCount,
+      genericQualifiedCount,
+      finalTermCount,
+      genericDiagnostics
+    });
+  };
+
+  const discovery = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
+  if (typeof discovery !== 'function' || !String(residualText || '').trim()) {
+    logExtractionSummary();
+    return legacyFallback;
+  }
+
+  let result;
+  try {
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+  } catch (error) {
+    console.warn('Generic clause discovery failed; retaining only qualified Criteria terms.', error);
+    logExtractionSummary();
+    return legacyFallback;
+  }
+  if (!result?.diagnostics?.ready || !Array.isArray(result.candidates)) {
+    logExtractionSummary(result?.diagnostics || null);
+    return legacyFallback;
+  }
+
+  const qualifiedGeneric = result.candidates
+    .map(candidate => ({
+      term:normalizeKjvPassageWords(candidate.criteriaQuery?.slice(1, -1)).join(' '),
+      matchingVerses:candidate.matchingVerses
+    }))
+    .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term));
+  const terms = new Map();
+  for (const item of qualifiedLegacy) terms.set(item.term, {
+    term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:0
+  });
+  for (const item of qualifiedGeneric) {
+    const existing = terms.get(item.term);
+    if (!existing || item.matchingVerses.length < existing.matchingVerseCount) {
+      terms.set(item.term, {term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:1});
+    }
+  }
+  if (!terms.size) {
+    logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, 0);
+    return null;
+  }
+
+  // The final Criteria set contains only exact KJV phrases with multiple
+  // matches, none of which are already represented by the extracted
+  // MultiVerse references. Prefer specific phrases within the existing cap.
+  const ranked = [...terms.values()].sort((a, b) =>
+    normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
+    a.matchingVerseCount - b.matchingVerseCount ||
+    b.sourceRank - a.sourceRank ||
+    a.term.localeCompare(b.term)
+  );
+  const finalTerms = ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
+  logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, finalTerms.length);
+  return makeQuotedCriteriaOrQuery(finalTerms.map(item => item.term)) || null;
+}
+
+async function extractKjvPassageSearchQuery(selectionText, excludedVerseTexts = [], options = {}) {
+  const legacyQuery = extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts, options);
+  // Generic clause discovery belongs exclusively to the existing residual-prose
+  // extraction mode. It does not participate in reference parsing, destination
+  // selection, tab creation, navigation, or verse loading.
+  if (!options?.allowResidualProseTerms) return legacyQuery;
+  return await buildResidualCriteriaSearchQuery(legacyQuery, selectionText, excludedVerseTexts, options?.excludedVerseRefs || []);
+}
+
+
 // Resolve a KJV verse directly from the canonical corpus position instead
 // of lazily building a 31,102-entry Map on the first paragraph selection.
 // BOOKS already contains every chapter's verse count, so chapter offsets can
@@ -6606,9 +6699,9 @@ async function classifySelectionForBlb(selectionText) {
       // Use the complete residual-prose Criteria scanner. Its candidate checks
       // are corpus-index-gated, preserving established behavior while avoiding
       // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
+      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts, {allowResidualProseTerms:true});
     } else {
-      passageQuery = extractKjvPassageSearchQuery(remainingText, excludedVerseTexts);
+      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts);
     }
     if (passageQuery) {
       if (extractedRefs.length) {
@@ -6640,7 +6733,7 @@ async function classifySelectionForBlb(selectionText) {
       // having every individual word in the KJV vocabulary is not sufficient:
       // ordinary search terms such as "saved how" would otherwise be treated
       // as Scripture wording and sent to BLB Criteria Search.
-      const corpusPhrase = extractKjvPassageSearchQuery(source);
+      const corpusPhrase = extractKjvPassageSearchQueryLegacy(source);
       if (corpusPhrase) {
         return {valid:true, type:'KJV_PHRASE', text:corpusPhrase, kjvPassageQuery:corpusPhrase};
       }
@@ -6927,10 +7020,21 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         );
       }
     } else {
-      const criteriaQuery = extractKjvPassageSearchQuery(
+      const criteriaQuery = await extractKjvPassageSearchQuery(
         residualText,
         excludedVerseTexts,
-        {allowResidualProseTerms:true}
+        {
+          allowResidualProseTerms:true,
+          excludedVerseRefs:combinedRefs.map(ref => {
+            const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
+            return {
+              bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+              chapter:Number(ref.chapter),
+              from:ref.from,
+              to:ref.to
+            };
+          })
+        }
       );
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
