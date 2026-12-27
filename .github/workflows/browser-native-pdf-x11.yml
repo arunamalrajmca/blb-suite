@@ -102,7 +102,7 @@ jobs:
             xvfb-run -a --server-args='-screen 0 1280x900x24'
             npx playwright test
             tests/browser/native-pdf-context-menu-x11.spec.js
-            --grep "native Chromium PDF viewer selection invokes the real extension context-menu item under X11"
+            --grep "native Chromium PDF"
             --retries=2
       - name: Upload native PDF diagnostics
         if: ${{ !cancelled() }}
