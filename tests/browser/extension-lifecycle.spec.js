@@ -2399,16 +2399,16 @@ test('queued double-click callbacks stop after feature OFF and content bundle re
   }, tabId);
   expect(secondCallbackCaptured).toBe(true);
 
-  const scripts = await extensionWorker.evaluate(async () => {
-    // Production now uses persistent runtime registrations for the full bundle;
-    // the static manifest intentionally contains only the passive MultiVerse entry.
+  // Re-enabling the site preference schedules registration reconciliation and
+  // tab activation asynchronously. Wait for the persistent bundle registration
+  // rather than racing the storage-change listener.
+  const scripts = await expect.poll(() => extensionWorker.evaluate(async () => {
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     return registrations.find(item =>
       (item.matches || []).includes('https://example.com/*') &&
       item.js?.includes('content.js')
     )?.js || [];
-  });
-  expect(scripts).toContain('content.js');
+  }), {timeout:10000}).toContain('content.js');
   await extensionWorker.evaluate(async ({id, files}) => {
     await chrome.scripting.executeScript({target:{tabId:id},files});
   }, {id:tabId,files:scripts});
