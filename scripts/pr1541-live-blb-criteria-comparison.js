@@ -213,10 +213,10 @@ async function main() {
             await page.reload({ waitUntil:'domcontentloaded', timeout:NAV_TIMEOUT });
             await page.waitForFunction(() => {
               const body = document.body?.innerText || '';
-              return /PRIMARY RESULTS|occurs?\\s+[\\d,]+\\s+(?:times?|occurrences?)\\s+in\\s+[\\d,]+\\s+verses?\\s+in\\s+the\\s+KJV/i.test(body) ||
+              return /PRIMARY RESULTS|occurs?\s+[\d,]+\s+(?:times?|occurrences?)\s+in\s+[\d,]+\s+verses?\s+in\s+the\s+KJV/i.test(body) ||
                 /no results|no verses found/i.test(body);
             }, { timeout:25000 }).catch(() => {});
-            const retryPrimary = page.getByText(/^Primary(?:\\s*[\\d,]+)?$/).first();
+            const retryPrimary = page.getByText(/^Primary(?:\s*[\d,]+)?$/).first();
             if (await retryPrimary.count().catch(() => 0)) await retryPrimary.click({ timeout:5000 }).catch(() => {});
             await page.waitForTimeout(1500);
             finalUrl = page.url();
@@ -226,8 +226,8 @@ async function main() {
             retryDiagnostics = { ...retryDiagnostics, retryTitle:title, retryUrl:finalUrl,
               retryBodyExcerpt:bodyText.slice(0,1200), retryVerseLinkCount:verseRows.length,
               retryNoResults:/no results|no verses found/i.test(bodyText) };
-            const retrySummary = bodyText.match(/(?:occurs?\\s+)?([\\d,]+)\\s+(?:occurrences?|times?)\\s+in\\s+([\\d,]+)\\s+verses?\\s+in\\s+the\\s+KJV/i) ||
-              bodyText.match(/([\\d,]+)\\s+KJV\\s+verses?\\s*[,;:]?\\s*([\\d,]+)\\s+(?:occurrences?|times?)/i);
+            const retrySummary = bodyText.match(/(?:occurs?\s+)?([\d,]+)\s+(?:occurrences?|times?)\s+in\s+([\d,]+)\s+verses?\s+in\s+the\s+KJV/i) ||
+              bodyText.match(/([\d,]+)\s+KJV\s+verses?\s*[,;:]?\s*([\d,]+)\s+(?:occurrences?|times?)/i);
             if (retrySummary) { occurrenceCount = Number(retrySummary[1].replace(/,/g,'')); verseCount = Number(retrySummary[2].replace(/,/g,'')); }
             console.log('[RETRY-DONE] "' + row.phrase + '" | title="' + title + '" | verseLinks=' + verseRows.length +
               ' | noResults=' + /no results|no verses found/i.test(bodyText));
