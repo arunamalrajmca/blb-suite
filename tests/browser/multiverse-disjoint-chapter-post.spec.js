@@ -203,10 +203,11 @@ test('250-point source selection preserves conjunctions for experimental residua
   expect(trace.referenceCount).toBeGreaterThan(20);
   expect(trace.rawExcerpt.toLowerCase()).toContain('spirit and the word');
   expect(trace.afterResidualNormalizationExcerpt.toLowerCase()).toContain('spirit and the word');
-  expect(trace.criteriaQuery).toContain('created all things');
-  expect(trace.criteriaQuery).toContain('his eternal power');
-  expect(trace.criteriaQuery).toContain('love of god');
-  expect(trace.criteriaQuery).toContain('joy in god');
+  // Final Criteria terms are qualified against exact KJV matches and the
+  // references already extracted into MultiVerse. Do not require every source
+  // expression to survive: single-hit or fully represented wording is omitted.
+  // The remaining query must still preserve conjunctions inside quoted phrases.
+  expect(trace.criteriaQuery).toMatch(/"[^"]+\\band\\b[^"]+"/i);
   // This diagnostic records the unchanged source extractor output. The stricter
   // weak-fragment rule is intentionally applied only in the experimental union.
   expect(trace.criteriaQuery).not.toMatch(/\+\+\+|\(\s*\)/);
