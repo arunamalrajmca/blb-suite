@@ -320,7 +320,15 @@
     const matchedContentWords=contentWordCount(words(best.text));
     const exactSingleContentPhrase=matchedContentWords===1 && best.length>=4 &&
       best.length===statementWords.length && best.verses.length===1;
-    if(matchedContentWords/best.length<0.4 && !exactSingleContentPhrase) return null;
+    // A complete, exact KJV phrase with at least two content words and one
+    // matching verse is independently searchable even when KJV syntax makes
+    // its stop-word proportion unusually high (e.g. "for thy pleasure they
+    // are and were created"). This exception does not admit partial matches,
+    // multi-verse common fragments, or phrases with only one content word.
+    const exactUniqueContentPhrase=matchedContentWords>=2 && best.length>=6 &&
+      best.length===statementWords.length && best.verses.length===1;
+    if(matchedContentWords/best.length<0.4 &&
+       !exactSingleContentPhrase && !exactUniqueContentPhrase) return null;
     return best;
   }
 
