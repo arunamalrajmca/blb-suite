@@ -6,21 +6,24 @@ const { installGenericClauseExtractionResearch } = require('../fixtures/generic-
 
 test('tab edit retry recovers from a transient tab-drag rejection', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({active:true, currentWindow:true});
-    const tabId = tabs[0]?.id;
-    let attempts = 0;
-    const updated = await updateTabWithTransientRetry(
-      tabId,
-      {active:true},
-      async (id, properties) => {
-        attempts += 1;
-        if (attempts < 3) {
-          throw new Error('Tabs cannot be edited right now (user may be dragging a tab).');
+    const tab = await chrome.tabs.create({url:'about:blank', active:false});
+    try {
+      let attempts = 0;
+      const updated = await updateTabWithTransientRetry(
+        tab.id,
+        {active:true},
+        async (id, properties) => {
+          attempts += 1;
+          if (attempts < 3) {
+            throw new Error('Tabs cannot be edited right now (user may be dragging a tab).');
+          }
+          return {id, ...properties};
         }
-        return {id, ...properties};
-      }
-    );
-    return {attempts, updated};
+      );
+      return {attempts, updated};
+    } finally {
+      await chrome.tabs.remove(tab.id);
+    }
   });
 
   expect(result.attempts).toBe(3);
@@ -29,19 +32,22 @@ test('tab edit retry recovers from a transient tab-drag rejection', async ({ ext
 
 test('tab edit retry does not retry permanent tab API errors', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
-    const tabs = await chrome.tabs.query({active:true, currentWindow:true});
-    const tabId = tabs[0]?.id;
-    let attempts = 0;
-    let message = '';
+    const tab = await chrome.tabs.create({url:'about:blank', active:false});
     try {
-      await updateTabWithTransientRetry(tabId, {active:true}, async () => {
-        attempts += 1;
-        throw new Error('The tab is unavailable.');
-      });
-    } catch (error) {
-      message = error.message;
+      let attempts = 0;
+      let message = '';
+      try {
+        await updateTabWithTransientRetry(tab.id, {active:true}, async () => {
+          attempts += 1;
+          throw new Error('The tab is unavailable.');
+        });
+      } catch (error) {
+        message = error.message;
+      }
+      return {attempts, message};
+    } finally {
+      await chrome.tabs.remove(tab.id);
     }
-    return {attempts, message};
   });
 
   expect(result.attempts).toBe(1);
