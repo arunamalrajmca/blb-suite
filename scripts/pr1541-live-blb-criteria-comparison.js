@@ -74,6 +74,7 @@ async function main() {
   console.log('[SETUP] Your normal Brave/Chrome profile and installed extension will not be modified.');
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kjv-scripture-tools-blb-profile-'));
   context = await chromium.launchPersistentContext(profileDir, {
+    channel: 'chromium',
     headless: false,
     args: ['--disable-extensions-except=' + extensionPath, '--load-extension=' + extensionPath]
   });
@@ -106,7 +107,7 @@ async function main() {
     const productionTerms = [...new Set(parseTerms(baselineQuery))];
     const experimentalTerms = [...new Set(parseTerms(enhancedQuery))];
     if (!productionTerms.length && !experimentalTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
-    return { productionTerms, experimentalTerms, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:(String(decision.remainingText).match(/\\S+/g) || []).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
+    return { productionTerms, experimentalTerms, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
   }, selection);
   const productionSet = new Set(comparison.productionTerms);
   const experimentalSet = new Set(comparison.experimentalTerms);
