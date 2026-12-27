@@ -1551,13 +1551,15 @@ test('production residual Criteria extraction preserves every matching verse acr
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = globalThis.BLBGenericClauseDiscovery;
-    const originalQualify = discovery.qualifyCriteriaTerms;
+    const originalDiscover = discovery.discoverGenericClauseCandidates;
     const observedMatches = [];
-    discovery.qualifyCriteriaTerms = async (...args) => {
-      const qualified = await originalQualify(...args);
-      const match = qualified.find(item => item.term === 'the just shall live by faith');
+    discovery.discoverGenericClauseCandidates = async (...args) => {
+      const result = await originalDiscover(...args);
+      const match = result.candidates.find(item =>
+        item.criteriaQuery === '"the just shall live by faith"'
+      );
       if (match) observedMatches.push(match.matchingVerses.map(verse => verse.id));
-      return qualified;
+      return result;
     };
     try {
       const residual = 'The just shall live by faith.';
@@ -1582,7 +1584,7 @@ test('production residual Criteria extraction preserves every matching verse acr
       );
       return {partiallyCoveredQuery,fullyCoveredQuery,observedMatches};
     } finally {
-      discovery.qualifyCriteriaTerms = originalQualify;
+      discovery.discoverGenericClauseCandidates = originalDiscover;
     }
   });
 
