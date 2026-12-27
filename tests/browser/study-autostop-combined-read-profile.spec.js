@@ -27,7 +27,7 @@ const test = base.extend({
       'Study UI state builder'
     );
     replaceService(
-      "    ok:true,\n    pausedTopic:",
+      "    ok:true,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),\n    pausedTopic:",
       "    ok:true,\n    autoStopMinutes:data.autoStopMinutes,\n    pausedTopic:",
       'Study UI state response'
     );
