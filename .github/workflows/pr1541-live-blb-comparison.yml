@@ -1,0 +1,58 @@
+name: PR 1541 Live BLB Criteria Comparison
+
+on:
+  pull_request:
+    types: [synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr1541-live-blb-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live-blb-comparison:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.number == 1541)
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      BLB_SEARCH_CONCURRENCY: 2
+      BLB_SEARCH_TIMEOUT_MS: 60000
+    steps:
+      - name: Check out the PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install project dependencies
+        run: npm install --no-save --package-lock=false --ignore-scripts
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate runner syntax and required inputs
+        run: |
+          node --check scripts/pr1541-live-blb-criteria-comparison.js
+          test -s tests/fixtures/holy-spirit-250-point-selection.txt
+          test -s extension/manifest.json
+          echo "PR head: $GITHUB_SHA"
+          echo "Fixture bytes: $(wc -c < tests/fixtures/holy-spirit-250-point-selection.txt)"
+
+      - name: Run real BLB Criteria searches
+        run: xvfb-run -a node scripts/pr1541-live-blb-criteria-comparison.js
+
+      - name: Upload comparison results and resumable checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr1541-live-blb-comparison-${{ github.run_id }}
+          path: artifacts/pr1541-live-blb-criteria-comparison/
+          if-no-files-found: warn
+          retention-days: 30
