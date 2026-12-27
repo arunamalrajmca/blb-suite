@@ -494,8 +494,16 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       desktopShot, '-crop', cropGeometry, '+repage', '-colorspace', 'Gray',
       '-threshold', '50%', '-trim', '-format', '%wx%h%+X%+Y', 'info:'
     ], {encoding:'utf8'}).trim();
+    await test.info().attach('mixed-reference-pdf-before-selection', {
+      body: fs.readFileSync(desktopShot),
+      contentType: 'image/png'
+    });
+    console.log('Native PDF mixed-selection image analysis: ' + JSON.stringify({
+      windowSize, sidebarPixel, sidebarOpen, cropGeometry, trimmedBounds
+    }));
     const boundsMatch = trimmedBounds.match(/^(\d+)x(\d+)\+(-?\d+)\+(-?\d+)$/);
-    expect(boundsMatch, 'native PDF text must be visible inside the page crop').toBeTruthy();
+    expect(boundsMatch, 'native PDF text must be visible inside the page crop; analysis=' +
+      JSON.stringify({sidebarPixel, cropGeometry, trimmedBounds})).toBeTruthy();
     const [, glyphWidthText, glyphHeightText, glyphOffsetXText, glyphOffsetYText] = boundsMatch;
     const glyphWidth = Number(glyphWidthText);
     const glyphHeight = Number(glyphHeightText);
