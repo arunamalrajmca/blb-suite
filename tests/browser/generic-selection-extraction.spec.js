@@ -3,6 +3,51 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { installGenericClauseExtractionResearch } = require('../fixtures/generic-clause-extraction-research');
 
+
+test('tab edit retry recovers from a transient tab-drag rejection', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({active:true, currentWindow:true});
+    const tabId = tabs[0]?.id;
+    let attempts = 0;
+    const updated = await updateTabWithTransientRetry(
+      tabId,
+      {active:true},
+      async (id, properties) => {
+        attempts += 1;
+        if (attempts < 3) {
+          throw new Error('Tabs cannot be edited right now (user may be dragging a tab).');
+        }
+        return {id, ...properties};
+      }
+    );
+    return {attempts, updated};
+  });
+
+  expect(result.attempts).toBe(3);
+  expect(result.updated).toMatchObject({active:true});
+});
+
+test('tab edit retry does not retry permanent tab API errors', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({active:true, currentWindow:true});
+    const tabId = tabs[0]?.id;
+    let attempts = 0;
+    let message = '';
+    try {
+      await updateTabWithTransientRetry(tabId, {active:true}, async () => {
+        attempts += 1;
+        throw new Error('The tab is unavailable.');
+      });
+    } catch (error) {
+      message = error.message;
+    }
+    return {attempts, message};
+  });
+
+  expect(result.attempts).toBe(1);
+  expect(result.message).toBe('The tab is unavailable.');
+});
+
 // Embed the test-only installer into the serialized worker callback. The
 // installer itself is never loaded by the shipped extension or evaluated via
 // dynamic code execution inside the extension service worker.
