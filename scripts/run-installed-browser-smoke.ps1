@@ -38,7 +38,7 @@ function Find-BrowserExecutable {
     }
   }
 
-  $programRoots = @($env:ProgramFiles, \${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) |
+  $programRoots = @($env:ProgramFiles, [Environment]::GetEnvironmentVariable('ProgramFiles(x86)'), $env:LOCALAPPDATA) |
     Where-Object { $_ } | Select-Object -Unique
   foreach ($root in $programRoots) {
     if ($Name -eq 'Chrome') {
