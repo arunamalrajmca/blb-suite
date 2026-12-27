@@ -2399,9 +2399,14 @@ test('queued double-click callbacks stop after feature OFF and content bundle re
   }, tabId);
   expect(secondCallbackCaptured).toBe(true);
 
-  const scripts = await extensionWorker.evaluate(() => {
-    const manifest = chrome.runtime.getManifest();
-    return manifest.content_scripts.find(item => item.js?.includes('content.js'))?.js || [];
+  const scripts = await extensionWorker.evaluate(async () => {
+    // Production now uses persistent runtime registrations for the full bundle;
+    // the static manifest intentionally contains only the passive MultiVerse entry.
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    return registrations.find(item =>
+      (item.matches || []).includes('https://example.com/*') &&
+      item.js?.includes('content.js')
+    )?.js || [];
   });
   expect(scripts).toContain('content.js');
   await extensionWorker.evaluate(async ({id, files}) => {

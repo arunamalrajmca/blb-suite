@@ -22,6 +22,8 @@ jobs:
         include:
           - name: registration-failure-lifecycle
             scenario: registration
+          - name: pr1542-test-maintenance
+            scenario: pr1542-test-maintenance
           - name: selection-performance
             scenario: performance
           - name: context-menu-activation-isolated
@@ -80,6 +82,21 @@ jobs:
           run: >-
             npx playwright test tests/browser/service-worker-lifecycle.spec.js
             --grep "persistent registration failure keeps current and subsequent same-tab documents independently activatable"
+            --workers=1 --reporter=line
+      - name: Run PR #1542 test-maintenance assertions
+        if: ${{ matrix.scenario == 'pr1542-test-maintenance' }}
+        uses: ./.github/actions/ci-section-checkpoint
+        with:
+          section: focused-pr1542-maintenance
+          cache_prefix: blb-ci-v1-reference-focused-pr1542-maintenance-${{ github.sha }}-${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          fingerprint: ${{ hashFiles('extension/**', 'tests/**', 'scripts/**', 'package.json', 'package-lock.json', 'playwright.config.js', '.github/workflows/browser-e2e-reference.yml', '.github/workflows/browser-e2e-groups.yml', '.github/workflows/browser-e2e-focused-regressions.yml', '.github/actions/ci-section-checkpoint/action.yml') }}
+          run: >-
+            npx playwright test
+            tests/browser/extension-lifecycle.spec.js
+            tests/browser/multiverse-disjoint-chapter-post.spec.js
+            tests/browser/shared-regex-patterns.spec.js
+            tests/browser/study-autostop-combined-read-profile.spec.js
+            --grep "queued double-click callbacks stop after feature OFF and content bundle retirement|250-point source selection preserves conjunctions for experimental residual extraction|experimental residual analysis leaves the 250-point MultiVerse reference destinations unchanged|global redirect-only registration still activates on ordinary paths and excludes sensitive paths|compare separate versus combined Study auto-stop startup read"
             --workers=1 --reporter=line
       - name: Rerun context-menu activation synchronization test in isolation
         if: ${{ matrix.scenario == 'context-menu' }}

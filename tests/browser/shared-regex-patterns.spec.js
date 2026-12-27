@@ -1076,7 +1076,7 @@ test('global redirect-only registration still activates on ordinary paths and ex
 
   await extensionStorage.set({
     masterEnabled: true,
-    redirectEnabled: true,
+    redirectEnabled: false,
     pageSelectionButtonSites: {},
     doubleClickBlbSites: {}
   });
@@ -1093,12 +1093,25 @@ test('global redirect-only registration still activates on ordinary paths and ex
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       world: 'ISOLATED',
-      func: () => globalThis.__blbSuiteScriptTaggerRedirectReady === true
+      func: () => globalThis.__blbSuiteScriptTaggerRedirectLoaded === true
     });
     return result?.result === true;
   }, url);
 
+  // Start with an ordinary tab already open. Enabling redirects must then
+  // register the origin asynchronously; reload only after that registration
+  // settles so the next document receives the document_start script.
   await page.goto(ordinaryUrl, { waitUntil: 'domcontentloaded' });
+  await extensionStorage.set({ redirectEnabled: true });
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    return registrations.some(item =>
+      (item.matches || []).includes('https://example.com/*') &&
+      item.js?.includes('redirect-scripttagger.js')
+    );
+  }), { timeout: 15000 }).toBe(true);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => redirectScriptLoaded(ordinaryUrl), { timeout: 15000 }).toBe(true);
 
   const registrations = await extensionWorker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
