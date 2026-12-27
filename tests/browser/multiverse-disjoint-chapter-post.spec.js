@@ -207,7 +207,7 @@ test('250-point source selection preserves conjunctions for experimental residua
   // references already extracted into MultiVerse. Do not require every source
   // expression to survive: single-hit or fully represented wording is omitted.
   // The remaining query must still preserve conjunctions inside quoted phrases.
-  expect(trace.criteriaQuery).toMatch(/"[^"]+\\band\\b[^"]+"/i);
+  expect(trace.criteriaQuery).toMatch(/"[^"]+\band\b[^"]+"/i);
   // This diagnostic records the unchanged source extractor output. The stricter
   // weak-fragment rule is intentionally applied only in the experimental union.
   expect(trace.criteriaQuery).not.toMatch(/\+\+\+|\(\s*\)/);
@@ -510,8 +510,8 @@ test('250-point selection experimental union preserves both extraction approache
     // this helper inside the callback rather than relying on the Node test scope.
     function normalizeExperimentalResidualBoundaryConnectors(text) {
       return String(text || '')
-        .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\\b\\s*)+/i, '')
-        .replace(/(?:\\s*\\b(?:and|or)\\b\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
+        .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\b\\s*)+/i, '')
+        .replace(/(?:\\s*\b(?:and|or)\b\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
         .trim();
     }
 
