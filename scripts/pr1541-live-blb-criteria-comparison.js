@@ -183,7 +183,7 @@ async function main() {
   let worker = context.serviceWorkers()[0];
   if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 30000 });
   console.log('[SETUP] Extension service worker ready; deriving baseline and enhanced phrase sets from the actual PR #1541 production functions.');
-  const comparison = await worker.evaluate(async (rawSelection, researchPhrases) => {
+  const comparison = await worker.evaluate(async ({rawSelection, researchPhrases}) => {
     await ensureKjvVerseCorpusLoaded();
     const decision = await classifySelectionForBlb(rawSelection);
     if (!decision?.valid) throw new Error('The source fixture did not produce a valid selection classification.');
@@ -213,7 +213,7 @@ async function main() {
     };
     if (!productionTerms.length && !experimentalTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
     return { productionTerms, experimentalTerms, contextResearchQualification, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
-  }, selection, CONTEXT_RESEARCH.map(item => item.phrase));
+  }, {rawSelection:selection, researchPhrases:CONTEXT_RESEARCH.map(item => item.phrase)});
   const productionSet = new Set(comparison.productionTerms);
   const experimentalSet = new Set(comparison.experimentalTerms);
   const allTerms = [...new Set([...comparison.productionTerms, ...comparison.experimentalTerms])];
