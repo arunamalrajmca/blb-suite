@@ -209,7 +209,13 @@ async function main() {
     const contextResearchQualification = {
       inputCount:researchPhrases.length,
       retainedPhrases:researchPhrases.filter(phrase => qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' '))),
-      notRetainedPhrases:researchPhrases.filter(phrase => !qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' ')))
+      notRetainedPhrases:researchPhrases.filter(phrase => !qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' '))),
+      qualifiedTerms:qualifiedResearch.map(item => ({
+        term:item.term,
+        matchingVerses:item.matchingVerses.map(verse => ({
+          id:verse.id, book:verse.book, chapter:verse.chapter, verse:verse.verse
+        }))
+      }))
     };
     if (!productionTerms.length && !experimentalTerms.length) throw new Error('Both production extractors returned no searchable Criteria phrases.');
     return { productionTerms, experimentalTerms, contextResearchQualification, searchBaseUrl:BLBShared.urls.blbSearch, residualWordCount:String(decision.remainingText).trim().split(/\s+/).filter(Boolean).length, excludedReferenceCount:refs.length, excludedVerseTextCount:excludedVerseTexts.length, excludedVerseRefCount:excludedVerseRefs.length, baselineQuery, enhancedQuery };
