@@ -202,6 +202,9 @@ async function main() {
     const enhancedQuery = await extractKjvPassageSearchQuery(decision.remainingText, excludedVerseTexts, { allowResidualProseTerms:true, excludedVerseRefs });
     const productionTerms = [...new Set(parseTerms(baselineQuery))];
     const experimentalTerms = [...new Set(parseTerms(enhancedQuery))];
+    const allResearchMatches = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      researchPhrases, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
     const qualifiedResearch = await globalThis.BLBGenericClauseDiscovery.qualifyCriteriaTerms(
       researchPhrases, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs
     );
@@ -210,6 +213,12 @@ async function main() {
       inputCount:researchPhrases.length,
       retainedPhrases:researchPhrases.filter(phrase => qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' '))),
       notRetainedPhrases:researchPhrases.filter(phrase => !qualifiedResearchSet.has(normalizeKjvPassageWords(phrase).join(' '))),
+      exactKjvMatches:allResearchMatches.map(item => ({
+        term:item.term,
+        matchingVerses:item.matchingVerses.map(verse => ({
+          id:verse.id, book:verse.book, chapter:verse.chapter, verse:verse.verse
+        }))
+      })),
       qualifiedTerms:qualifiedResearch.map(item => ({
         term:item.term,
         matchingVerses:item.matchingVerses.map(verse => ({
