@@ -601,8 +601,11 @@ async function openBlbMultiVerseRefsSingleBatch(refs, active = true, allowSingle
         // still reserve their own background tabs. Only use this preference
         // when no existing matching batch tab was found above.
         const mvText = canonical.refs.map(ref => ref.book + ' ' + ref.chapter + ':' + ref.from + (ref.to != null && ref.to !== ref.from ? '-' + ref.to : '')).join('; ');
-        const handoffParams = new URLSearchParams({mvText});
-        // Keep the handoff URL limited to the requested reference text.
+        const requestId = globalThis.crypto?.randomUUID?.() ||
+          (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+        const handoffParams = new URLSearchParams({mvText, requestId});
+        // Carry a stable idempotency key into the handoff page so the opener
+        // can reserve its FIFO POST slot before residual Criteria work begins.
         const handoffUrl = chrome.runtime.getURL('multiverse-post.html') + '?' + handoffParams.toString();
 
         const tabCreateStartedAt = Date.now();
@@ -633,6 +636,27 @@ async function openBlbMultiVerseRefsSingleBatch(refs, active = true, allowSingle
         }
         if (tab?.id == null) return null;
         console.info('[BLB MV timing]', {stage:'tab-created', at:Date.now(), tabId:tab.id, tabCreateDurationMs:Date.now()-tabCreateStartedAt, reusedOriginTab});
+
+        // Reserve the shared FIFO POST slot before this opener resolves. The
+        // handoff page uses the same request ID, so its own queue request is
+        // idempotent and simply reuses this completed reservation.
+        const postSlot = await grantMultiVersePostSlot(
+          MULTIVERSE_POST_MIN_INTERVAL_MS,
+          tab.id,
+          Date.now(),
+          requestId
+        );
+        if (!postSlot?.ok) {
+          throw new Error(postSlot?.error || 'MultiVerse POST-slot reservation failed');
+        }
+        console.info('[BLB MV timing]', {
+          stage:'tab-post-slot-reserved',
+          at:Date.now(),
+          tabId:tab.id,
+          requestId,
+          submitAt:postSlot.submitAt
+        });
+
         await updateTrackedMultiVerseTabs(map => {
           map[String(tab.id)] = {key:verseSetKey, updatedAt:Date.now()};
         });
