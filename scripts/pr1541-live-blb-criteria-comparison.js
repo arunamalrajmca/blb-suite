@@ -28,6 +28,47 @@ function atomicWrite(file, data) {
   fs.renameSync(temp, file);
 }
 function csvCell(value) { return '"' + String(value ?? '').replace(/"/g, '""') + '"'; }
+function normalizedWords(value) {
+  return String(value || '').toLowerCase().replace(/[’']/g, "'").match(/[a-z0-9]+/g) || [];
+}
+function findSourceContexts(phrase, selection) {
+  const target = normalizedWords(phrase);
+  if (!target.length) return { points:[], contexts:[], matchType:'none' };
+  const exact = [], ordered = [];
+  for (const line of String(selection || '').split(/\r?\n/)) {
+    const match = /^\s*(\d+)\.\s*(.+)$/.exec(line);
+    if (!match) continue;
+    const tokens = normalizedWords(match[2]);
+    let contiguous = false;
+    for (let start = 0; start <= tokens.length - target.length; start++) {
+      if (target.every((word, offset) => tokens[start + offset] === word)) {
+        contiguous = true;
+        break;
+      }
+    }
+    if (contiguous) {
+      exact.push({ point:match[1], context:match[2].trim() });
+      continue;
+    }
+    // Preserve source attribution for phrase candidates whose KJV word order
+    // is retained but whose source sentence inserts a short connector (e.g.
+    // "Spirit and the Word" -> "spirit the word").
+    let previous = -1, totalGap = 0, matched = true;
+    for (const word of target) {
+      const next = tokens.indexOf(word, previous + 1);
+      if (next < 0) { matched = false; break; }
+      if (previous >= 0) totalGap += next - previous - 1;
+      previous = next;
+    }
+    if (matched && totalGap <= 3) ordered.push({ point:match[1], context:match[2].trim() });
+  }
+  const matches = exact.length ? exact : ordered;
+  return {
+    points:[...new Set(matches.map(item => item.point))],
+    contexts:matches.map(item => 'Point ' + item.point + ': ' + item.context),
+    matchType:exact.length ? 'exact' : (ordered.length ? 'ordered-token-subsequence' : 'none')
+  };
+}
 async function readKjvVerseRows(page) {
   return page.locator('a[href*="/kjv/"]').evaluateAll(anchors => {
     const seen = new Set(), rows = [];
@@ -37,9 +78,21 @@ async function readKjvVerseRows(page) {
       if (!/^\/kjv\/[a-z0-9]+\/\d+\/\d+(?:\/|$)/i.test(pathname)) continue;
       if (seen.has(a.href)) continue;
       seen.add(a.href);
-      const container = a.closest('tr') || a.closest('li') || a.parentElement?.parentElement || a.parentElement;
-      rows.push({ reference: (a.innerText || a.textContent || '').trim(), href: a.href,
-        snippet: (container?.innerText || '').trim().replace(/\s+/g,' ').slice(0,700) });
+      const reference = (a.innerText || a.textContent || '').trim();
+      let snippet = '';
+      let node = a;
+      // BLB places the reference link beside, rather than around, the verse
+      // text. Walk upward to the smallest compact result container containing
+      // both; the old fixed parent selector captured only the reference.
+      for (let depth = 0; node && depth < 7; depth++, node = node.parentElement) {
+        const candidate = (node.innerText || node.textContent || '').trim().replace(/\s+/g,' ');
+        if (candidate.length > reference.length + 20 && candidate.length <= 1200 &&
+            candidate.toLowerCase().includes(reference.toLowerCase())) {
+          snippet = candidate.slice(0,1000);
+          break;
+        }
+      }
+      rows.push({ reference, href:a.href, snippet });
     }
     return rows;
   });
@@ -65,9 +118,9 @@ function saveReports(rows, metadata) {
   };
   atomicWrite(CHECKPOINT, JSON.stringify({ metadata: { productionTerms: metadata.productionTerms, experimentalTerms: metadata.experimentalTerms, preflight: metadata.preflight }, summary }, null, 2));
   atomicWrite(FINAL_JSON, JSON.stringify(summary, null, 2));
-  const columns = ['phrase','baseline','experimental','quality_status','source_point','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
+  const columns = ['phrase','baseline','experimental','quality_status','source_point','source_match_type','http_status','occurrences','kjv_verse_count','unique_kjv_verse_links','exact_phrase_snippet_verse_count','no_results','criteria_url','useful_references','source_context','navigation_error'];
   const csv = [columns.map(csvCell).join(','), ...complete.map(x => [
-    x.phrase,x.baseline,x.experimental,x.qualityStatus,x.sourcePoint,x.httpStatus,x.occurrenceCount,
+    x.phrase,x.baseline,x.experimental,x.qualityStatus,x.sourcePoint,x.sourceMatchType,x.httpStatus,x.occurrenceCount,
     x.verseCount,x.uniqueKjvVerseLinkCount,x.exactPhraseVerseCount,x.noResults,x.url,
     x.verses.map(v => v.reference + ' ' + v.href).join(' | '),x.sourceContext,x.navigationError
   ].map(csvCell).join(','))].join('\n');
@@ -135,9 +188,11 @@ async function main() {
     url.searchParams.set('t', 'KJV');
     const baseline = productionSet.has(phrase);
     const experimental = experimentalSet.has(phrase);
+    const source = findSourceContexts(phrase, selection);
     return { phrase, baseline, experimental,
       qualityStatus: baseline && experimental ? 'shared' : (experimental ? 'enhanced-only' : 'baseline-only'),
-      sourcePoint:'', sourceContext:'', url:url.toString() };
+      sourcePoint:source.points.join('; '), sourceMatchType:source.matchType,
+      sourceContext:source.contexts.join(' || '), url:url.toString() };
   });
   const metadata = { productionTerms: comparison.productionTerms, experimentalTerms: comparison.experimentalTerms, experimentalSet, allRows, preflight:comparison };
   let results = new Array(allRows.length);
