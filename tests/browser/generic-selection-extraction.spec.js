@@ -1456,3 +1456,38 @@ test('generic clause discovery treats source line breaks as independent units', 
   expect(result.candidates).toContain('"the just shall live by faith"');
   expect(result.candidates).toContain('"the love of god is shed abroad in our hearts"');
 });
+
+
+test('production discovery retains a complete exact unique KJV clause with low content-word density', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'For thy pleasure they are and were created.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return discovered.candidates.map(item => ({
+      query:item.criteriaQuery,
+      verses:item.matchingVerses.map(verse => verse.id)
+    }));
+  });
+  expect(result).toContainEqual({
+    query:'"for thy pleasure they are and were created"',
+    verses:['66:4:11']
+  });
+});
+
+test('the exact unique-phrase density exception does not admit common incidental fragments', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'At the end of the year, the committee met to review its accounts.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return discovered.candidates.map(item => item.criteriaQuery);
+  });
+  expect(result).not.toContain('"at the end of the year"');
+});
