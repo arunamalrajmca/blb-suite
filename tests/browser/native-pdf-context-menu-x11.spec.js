@@ -485,14 +485,14 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       desktopShot, '-format', '%[fx:p{200,400}.r]', 'info:'
     ], {encoding:'utf8'}).trim();
     const sidebarOpen = Number(sidebarPixel) < 0.5;
-    const cropX = sidebarOpen ? 375 : 0;
-    const cropWidth = sidebarOpen ? 815 : Math.max(1, windowSize.WIDTH - cropX - 10);
-    const cropY = 145;
-    const cropHeight = Math.max(1, windowSize.HEIGHT - cropY - 10);
+    const cropX = sidebarOpen ? 385 : 10;
+    const cropWidth = sidebarOpen ? 790 : Math.max(1, windowSize.WIDTH - 20);
+    const cropY = 155;
+    const cropHeight = Math.max(1, Math.min(640, windowSize.HEIGHT - cropY - 20));
     const cropGeometry = cropWidth + 'x' + cropHeight + '+' + cropX + '+' + cropY;
     const trimmedBounds = execFileSync('convert', [
       desktopShot, '-crop', cropGeometry, '+repage', '-colorspace', 'Gray',
-      '-threshold', '50%', '-trim', '-format', '%wx%h%+X%+Y', 'info:'
+      '-threshold', '50%', '-trim', '-format', '%@', 'info:'
     ], {encoding:'utf8'}).trim();
     await test.info().attach('mixed-reference-pdf-before-selection', {
       body: fs.readFileSync(desktopShot),
