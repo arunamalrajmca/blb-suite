@@ -71,8 +71,8 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
+      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
       "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
-      "  await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
