@@ -2843,7 +2843,7 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
           while ((textNode = walker.nextNode())) {
             const value = String(textNode.nodeValue || '');
             const leading = value.match(/^\\s*/)?.[0].length || 0;
-            const cue = value.slice(leading).match(/^(verse|verses|v\\.?|vs\\.?)\\b/i);
+            const cue = value.slice(leading).match(/^(verses?|vs\\.?|v\\.?)(?=\\s+\\d)/i);
             if (!cue || normalizeDoubleClickToken(cue[1]) !== normalizeDoubleClickToken(selected)) continue;
             const afterCue = value.slice(leading + cue[0].length);
             if (!/^\\s+\\d{1,3}/.test(afterCue)) continue;
