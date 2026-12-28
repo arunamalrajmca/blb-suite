@@ -2360,7 +2360,6 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
     // with the same positional resolver used for numeric and comma-list tokens.
     // For verse cues, retain the containing post/article so the preceding
     // chapter reference may be in an earlier paragraph of that same post.
-    const verseCueSelection = isVerseCueToken(selected);
     const exactTargetCandidates = [];
     const addExactTargetCandidate = candidate => {
       if (candidate instanceof Element &&
@@ -2820,19 +2819,56 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       // actually inside this message; otherwise fall back to a matching live
       // selection rooted in the same message instead of letting an unrelated
       // range suppress the Facebook context resolver.
-      const rawClickRange = (clickedWordRange && messageRoot.contains(clickedWordRange.startContainer))
-        ? clickedWordRange
-        : (() => {
-          const liveSelection = (event ? null : window.getSelection?.());
-          if (!liveSelection?.rangeCount || liveSelection.isCollapsed) return null;
-          const liveText = normalizeSelectionText(liveSelection.toString()).normalize('NFKC').toLowerCase();
-          const targetText = normalizeSelectionText(clickedWordText || initialNode?.textContent || '').normalize('NFKC').toLowerCase();
-          // Never use a non-empty selection left behind by a prior double-click
-          // as the location of the current gesture.
-          if (targetText && !/\s/.test(targetText) && liveText !== targetText) return null;
-          const range = liveSelection.getRangeAt(0);
-          return messageRoot.contains(range.startContainer) ? range : null;
-        })();
+      const verseCueSelection = isVerseCueToken(selected);
+      // Facebook can put both the cue word and its number/range in one text
+      // node inside a single <em> (for example: <em>Verses 10-11</em>).
+      // A caret API may report the containing element boundary rather than a
+      // text offset. Rebuild the exact cue-word Range from that target text so
+      // the context scan starts immediately after "Verses", not after the
+      // entire emphasized element.
+      const physicalCueRange = (() => {
+        if (!verseCueSelection) return null;
+        const roots = [
+          event?.target instanceof Element ? event.target : event?.target?.parentElement,
+          getDoubleClickTargetElement(event),
+          initialNode
+        ];
+        const seen = new Set();
+        for (let root of roots) {
+          if (root?.nodeType === Node.TEXT_NODE) root = root.parentElement;
+          if (!(root instanceof Element) || !messageRoot.contains(root) || seen.has(root)) continue;
+          seen.add(root);
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let textNode;
+          while ((textNode = walker.nextNode())) {
+            const value = String(textNode.nodeValue || '');
+            const leading = value.match(/^\\s*/)?.[0].length || 0;
+            const cue = value.slice(leading).match(/^(verse|verses|v\\.?|vs\\.?)\\b/i);
+            if (!cue || normalizeDoubleClickToken(cue[1]) !== normalizeDoubleClickToken(selected)) continue;
+            const afterCue = value.slice(leading + cue[0].length);
+            if (!/^\\s+\\d{1,3}/.test(afterCue)) continue;
+            const range = document.createRange();
+            range.setStart(textNode, leading);
+            range.setEnd(textNode, leading + cue[0].length);
+            return range;
+          }
+        }
+        return null;
+      })();
+      const rawClickRange = physicalCueRange ||
+        ((clickedWordRange && messageRoot.contains(clickedWordRange.startContainer))
+          ? clickedWordRange
+          : (() => {
+            const liveSelection = (event ? null : window.getSelection?.());
+            if (!liveSelection?.rangeCount || liveSelection.isCollapsed) return null;
+            const liveText = normalizeSelectionText(liveSelection.toString()).normalize('NFKC').toLowerCase();
+            const targetText = normalizeSelectionText(clickedWordText || initialNode?.textContent || '').normalize('NFKC').toLowerCase();
+            // Never use a non-empty selection left behind by a prior double-click
+            // as the location of the current gesture.
+            if (targetText && !/\\s/.test(targetText) && liveText !== targetText) return null;
+            const range = liveSelection.getRangeAt(0);
+            return messageRoot.contains(range.startContainer) ? range : null;
+          })());
       // Browser word selection can include the adjacent space on either side
       // of a cue. Trim only a cloned Range: never alter Facebook's live
       // Selection, and use the trimmed boundaries for both context scans.
