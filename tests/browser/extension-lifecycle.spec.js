@@ -481,7 +481,10 @@ test.describe('Alt+B toggle enforcement', () => {
           delete document.caretRangeFromPoint;
         });
       }
+      await page.waitForTimeout(300);
       const cueDiagnostics = await page.locator('#blb-e2e-facebook-verse-cue-ranges').evaluate(element => ({
+        sendError: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-send-error'),
+        response: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-response'),
         dispatch: element.getAttribute('data-blb-verse-context-dispatch'),
         entry: element.getAttribute('data-blb-verse-context-entry'),
         range: element.getAttribute('data-blb-verse-context-range'),
