@@ -1954,32 +1954,37 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 });
 
 
-test('mixed explicit-reference selections route unique residual KJV wording directly to its verse', async ({ extensionWorker }) => {
+test('single-reference selections combine a unique residual Criteria verse into MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
     const destinations = [];
+    const multiVerseCalls = [];
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
+    };
+    openBlbMultiVerseRefs = async (...args) => {
+      multiVerseCalls.push(args);
+      return {ok:true};
     };
     try {
       await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
         activeIfNew:true,
         activateExisting:true
       });
-      return {destinations};
+      return {destinations, multiVerseCalls};
     } finally {
       openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
     }
   });
 
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/rom\/3\/23\/$/),
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
-  expect(result.destinations[0].activeIfNew).toBe(true);
-  expect(result.destinations[0].activateExisting).toBe(true);
-  expect(result.destinations[1].activeIfNew).toBe(false);
-  expect(result.destinations[1].activateExisting).toBe(false);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
+    expect.stringMatching(/\\/kjv\\/rom\\/3\\/23\\/$/),
+    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
+  ]));
+  expect(result.destinations).toHaveLength(0);
 });
 
 test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
