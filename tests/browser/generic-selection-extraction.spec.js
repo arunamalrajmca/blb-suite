@@ -1847,7 +1847,7 @@ So Christ Is vain.`,
     expect.objectContaining({book:'john',chapter:6,from:40,to:40}),
     expect.objectContaining({book:'john',chapter:6,from:28,to:29}),
     expect.objectContaining({book:'romans',chapter:12,from:1,to:2}),
-    expect.objectContaining({book:'second timothy',chapter:2,from:15,to:15}),
+    expect.objectContaining({book:'2 timothy',chapter:2,from:15,to:15}),
     expect.objectContaining({book:'romans',chapter:11,from:6,to:6}),
     expect.objectContaining({book:'hebrews',chapter:9,from:28,to:28})
   ]));
