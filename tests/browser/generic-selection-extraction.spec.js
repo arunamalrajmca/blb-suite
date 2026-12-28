@@ -1777,6 +1777,84 @@ test('PDF single-reference handoff opens the reference before residual Criteria 
   });
 });
 
+test('Show on BLB combines a unique residual verse with the explicit MultiVerse references', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        events.push({
+          type:'multiverse',
+          refs:refs.map(ref => ({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))
+        });
+        return {ok:true,count:refs.length};
+      };
+      openBlbDestination = async url => {
+        events.push({type:'individual',url});
+        return {id:904};
+      };
+      recordStudyRefs = async refs => {
+        events.push({type:'study',count:refs.length});
+      };
+      openKjvCriteriaQueryDestination = async query => {
+        events.push({type:'criteria',query});
+      };
+      await openSelectedPdfBibleRefs(
+        `Gods Will Is to BELIEVE
+John 6:40
+
+Gods Perfect Will Is for the BELIEVER to WORK
+Romans 12:1-2
+
+Believing Is a "MUST"
+John 6:28-29
+
+Believers Working Is "REASONABLE"
+Romans 12:1-2
+
+You're not RIGHTLY DIVIDING
+2 Timothy 2:15
+
+between
+
+GRACE & WORKS
+Romans 11:6
+
+So Christ Is vain.`,
+        {activeIfNew:true,activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  const multiVerseEvents = result.filter(event => event.type === 'multiverse');
+  expect(multiVerseEvents).toHaveLength(1);
+  expect(multiVerseEvents[0].refs).toEqual(expect.arrayContaining([
+    expect.objectContaining({book:'john',chapter:6,from:40,to:40}),
+    expect.objectContaining({book:'john',chapter:6,from:28,to:29}),
+    expect.objectContaining({book:'romans',chapter:12,from:1,to:2}),
+    expect.objectContaining({book:'second timothy',chapter:2,from:15,to:15}),
+    expect.objectContaining({book:'romans',chapter:11,from:6,to:6}),
+    expect.objectContaining({book:'hebrews',chapter:9,from:28,to:28})
+  ]));
+  expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
+  expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
+});
+
 test('PDF multiple-reference handoff waits for MultiVerse opening before residual Criteria Search', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
