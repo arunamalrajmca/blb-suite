@@ -7048,6 +7048,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
+    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
       excludedVerseTexts,
