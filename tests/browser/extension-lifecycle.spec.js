@@ -480,10 +480,16 @@ test.describe('Alt+B toggle enforcement', () => {
           delete document.caretRangeFromPoint;
         });
       }
+      const cueDiagnostics = await page.locator('[data-ad-comet-preview="message"]').evaluate(element => ({
+        cue: element.getAttribute('data-blb-verse-context-diagnostic'),
+        resolution: element.getAttribute('data-blb-verse-context-resolution')
+      }));
+      console.log('FACEBOOK_VERSE_CUE_DIAGNOSTIC ' + JSON.stringify({selector, cueDiagnostics}));
       await activateBlbTabForPath(extensionWorker, expectedPath, {
         fragment: selector,
         selector: '#blb-e2e-facebook-verse-cue-ranges',
-        selectedText: await page.evaluate(() => window.getSelection?.().toString() || '')
+        selectedText: await page.evaluate(() => window.getSelection?.().toString() || ''),
+        cueDiagnostics
       });
       const openedPaths = await extensionWorker.evaluate((beforeIds) => chrome.tabs.query({}).then(tabs =>
         tabs.filter(tab => !beforeIds.includes(tab.id)).map(tab => {
