@@ -4201,6 +4201,20 @@ function handleDoubleClickBlb(event) {
           ? (getDoubleClickEquivalentSelectionContext(selection, contextualTarget, event)
             || getDoubleClickBlockContextReference(selection, contextualTarget, event))
           : null;
+        // Opt-in diagnostics for the Facebook cue regression fixture. This
+        // distinguishes an unrecognized gesture from a failed context parse.
+        if (isVerseContextWord) {
+          const cueTestRoot = contextualTarget instanceof Element
+            ? contextualTarget.closest('[data-blb-test-diagnostics]')
+            : eventTarget?.closest?.('[data-blb-test-diagnostics]');
+          if (cueTestRoot) cueTestRoot.setAttribute('data-blb-verse-context-dispatch', JSON.stringify({
+            selection, physicalToken,
+            eventTargetText: normalizeSelectionText(eventTarget?.textContent || ''),
+            caretTargetText: normalizeSelectionText(caretTarget?.textContent || ''),
+            contextualTargetText: normalizeSelectionText(contextualTarget?.textContent || ''),
+            needsDomContext, resolvedUrl: blockContext?.url || null
+          }));
+        }
 
         // A verse cue is allowed to associate only with a valid verse number
         // (1–176). Psalm 119 is the maximum KJV chapter length; larger adjacent
