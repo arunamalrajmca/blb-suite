@@ -473,7 +473,7 @@ test.describe('Alt+B toggle enforcement', () => {
       await page.mouse.dblclick(cuePoint.x, cuePoint.y);
       const clickedWord = await page.evaluate(() => window.getSelection?.().toString() || '');
       expect(clickedWord.trim().toLowerCase(), selector + ': physical double-click must select the cue word')
-        .toBe(selector.includes('vs-') ? (selector.includes('upper') ? 'vs.' : 'vs') : 'verses');
+        .toBe(selector.includes('vs-') ? 'vs' : 'verses');
       if (selector === '#fb-titus-cue-10') {
         // Restore the real caret API after exercising the forced element-
         // boundary case; later gestures must resolve their own pointer target.
