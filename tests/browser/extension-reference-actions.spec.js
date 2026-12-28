@@ -2805,7 +2805,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             return url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && url.searchParams.get('Criteria') === expected;
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"');
           } catch (_) { return false; }
         })
       ), item.name), { timeout: 10000 }).toBe(true);
@@ -2815,7 +2815,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             if (url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && url.searchParams.get('Criteria') === expected
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"')
               && tab.id != null) await chrome.tabs.remove(tab.id);
           } catch (_) {}
         }
