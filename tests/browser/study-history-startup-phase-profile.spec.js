@@ -71,7 +71,7 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
+      "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       "  await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
@@ -87,7 +87,7 @@ const test = base.extend({
     );
     replacePopup(
       "  populateTopics();\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  return true;",
-      "  const __blbPopulateStartedAt = performance.now();\n  populateTopics();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.populateTopicsMs = performance.now() - __blbPopulateStartedAt;\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbRefreshStartedAt;\n  return true;",
+      "  const __blbPopulateStartedAt = performance.now();\n  populateTopics();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.populateTopicsMs = performance.now() - __blbPopulateStartedAt;\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbRefreshStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateResult = true;\n  return true;",
       'popup Study render'
     );
     fs.writeFileSync(popupPath, popup);
@@ -141,7 +141,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully').toBe(true);\n        expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
@@ -151,7 +151,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
-          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs};
+          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs,\n          startupRefreshResult:popupMetrics.startupRefreshResult};
         rows.push(row); fs.appendFileSync(outputPath,JSON.stringify(row)+'\n'); console.log('BLB_STUDY_HISTORY_PHASE_SAMPLE '+JSON.stringify(row));
       }finally{await page.close();}
     }
