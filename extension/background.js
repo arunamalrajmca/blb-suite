@@ -7049,9 +7049,30 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    const uniqueResidualMatch = residualPhrase
+    const residualCriteriaQuery = await extractKjvPassageSearchQuery(
+      residualText,
+      excludedVerseTexts,
+      {
+        allowResidualProseTerms:true,
+        excludedVerseRefs:combinedRefs.map(ref => {
+          const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
+          return {
+            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+            chapter:Number(ref.chapter),
+            from:ref.from,
+            to:ref.to
+          };
+        })
+      }
+    );
+    // Try the literal residual first, then the corpus-validated Criteria query
+    // that would otherwise be opened. This includes unique matches discovered
+    // from reconstructed prose clauses in the same MultiVerse request.
+    const uniqueResidualMatch = (residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null;
+      : null) || (residualCriteriaQuery
+      ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
+      : null);
 
     let multiverseRefs = combinedRefs;
     let residualVerseAdded = false;
@@ -7089,29 +7110,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // A unique residual verse is now part of the single MultiVerse view; do
     // not open it separately. Otherwise preserve the existing residual
     // Criteria Search behavior.
-    if (!residualVerseAdded) {
-      const criteriaQuery = await extractKjvPassageSearchQuery(
-        residualText,
-        excludedVerseTexts,
-        {
-          allowResidualProseTerms:true,
-          excludedVerseRefs:combinedRefs.map(ref => {
-            const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
-            return {
-              bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
-              chapter:Number(ref.chapter),
-              from:ref.from,
-              to:ref.to
-            };
-          })
-        }
-      );
-      if (criteriaQuery) {
-        await openKjvCriteriaQueryDestination(criteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
+    if (!residualVerseAdded && residualCriteriaQuery) {
+      await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
+        activeIfNew:false,
+        activateExisting:false
+      });
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
