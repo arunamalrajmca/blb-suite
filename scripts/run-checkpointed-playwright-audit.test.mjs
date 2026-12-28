@@ -121,9 +121,9 @@ test('passed tests inside a failed shard are retained and excluded from the next
   };
   const args = { testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard };
   try {
-    assert.throws(() => runCheckpointedBrowserAudit(args), /shards failed/);
+    await assert.rejects(runCheckpointedBrowserAudit(args), /shards failed/);
     firstAttempt = false;
-    const resumed = runCheckpointedBrowserAudit(args);
+    const resumed = await runCheckpointedBrowserAudit(args);
     assert.equal(firstCalls.length, 4);
     assert.deepEqual(secondCalls, [{ index: 1, tests: [entries[1]] }]);
     assert.equal(resumed.shards.every(shard => shard.passedTests.length === shard.tests.length), true);
@@ -151,7 +151,7 @@ test('a single-shard invocation checkpoints immediately and later invocations re
     const persisted = JSON.parse(fs.readFileSync(path.join(checkpoint, 'browser-shards.json'), 'utf8'));
     assert.equal(persisted.shards[0].status, 'passed');
     calls.length = 0;
-    runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
+    await runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
     assert.deepEqual(calls, []);
     await runCheckpointedBrowserAudit({ ...args, shardIndex: 2 });
     assert.deepEqual(calls, [2]);
@@ -171,7 +171,7 @@ test('a changed inventory invalidates every old shard result', async () => {
     await runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
     calls.length = 0;
     fs.writeFileSync(list, [...entries, '[chromium] › tests/browser/audit.spec.js:12:1 › new case'].join('\n') + '\n');
-    runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
+    await runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
     assert.deepEqual(calls, [1, 2, 3, 4]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
