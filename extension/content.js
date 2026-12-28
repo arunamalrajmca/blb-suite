@@ -2352,8 +2352,31 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
         }
         candidates.sort((a,b) => b.index - a.index);
         const context = candidates[0] || null;
-        if (Number.isInteger(verseStart) && verseStart >= 1 && verseStart <= 176 && context) {
-          const resolved = resolveBibleReference(context.book, context.chapter, verseStart, verseEnd);
+        if (Number.isInteger(verseStart) && verseStart >= 1 && verseStart <= 176) {
+          const resolved = context
+            ? resolveBibleReference(context.book, context.chapter, verseStart, verseEnd)
+            : null;
+          // Keep diagnostics consistent with the later cue resolver. These
+          // attributes are consumed by browser regressions and are useful when
+          // investigating real-world rich-text selection failures.
+          messageRoot.setAttribute('data-blb-verse-context-diagnostic', JSON.stringify({
+            clickToken: selected,
+            verseWordClick: true,
+            associatedVerse: verseStart,
+            followingVerse: verseStart,
+            followingEndVerse: verseEnd !== verseStart ? verseEnd : null,
+            tokenElementIsExact: false,
+            hasClickRange: true,
+            beforeText: beforeText.slice(-500),
+            stage: 'early-contextual-cue-resolution'
+          }));
+          messageRoot.setAttribute('data-blb-verse-context-resolution', JSON.stringify({
+            associatedVerse: verseStart,
+            rangeEnd: verseEnd,
+            context: context ? {book:context.book,chapter:context.chapter} : null,
+            priorReferences: [],
+            resolvedUrl: resolved?.url || null
+          }));
           if (resolved) return {
             book:resolved.book, chapter:resolved.chapter,
             from:resolved.from, to:resolved.to, url:resolved.url

@@ -214,6 +214,17 @@ try {
     entry.file === 'tests/browser/arbitrary-webpage-selection-matrix.spec.js'),
   'arbitrary webpage selection changes must allocate their dedicated References matrix job: ' + matrix.output);
 
+  // The new double-click resolver suite must be selected by its own
+  // References matrix entry when the browser spec itself changes.
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: 'tests/browser/double-click-reference-routing.spec.js'
+  });
+  assertValue(matrix, 'reference_matrix_required', true, 'double-click reference routing spec');
+  assert.ok(matrix.entries.some(entry =>
+    entry.group === 'double-click-reference-routing-regressions' &&
+    entry.file === 'tests/browser/double-click-reference-routing.spec.js'),
+  'double-click reference routing changes must allocate their dedicated References matrix job: ' + matrix.output);
+
   // The generic extension-reference-actions matrix remains excluded when that
   // exact file is already delegated to the direct changed-browser runner.
   matrix = referenceMatrixResult({
@@ -309,6 +320,7 @@ try {
     'tests/browser/kjv-corpus-memory.spec.js',
     'tests/browser/background-worker-startup-initializers.spec.js',
     'tests/browser/background-book-alias-startup-ab.spec.js',
+    'tests/browser/double-click-reference-routing.spec.js',
     'tests/browser/test-' + 'only.spec.js'
   ];
   for (const file of fixtures) write(file);

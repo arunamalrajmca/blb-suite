@@ -151,6 +151,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/kjv-corpus-memory.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-worker-startup-initializers.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-book-alias-startup-ab.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/double-click-reference-routing.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/scripttagger-global-injection.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/site-feature-defaults.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/study-session-popup-ui-regression.spec.js", "import { test } from '@playwright/test';\n");
@@ -205,6 +206,22 @@ test("arbitrary webpage selection browser tests are routed to their dedicated Re
   });
   assert.equal(matrix.length, 1);
   assert.equal(matrix[0].group, "arbitrary-webpage-selection");
+});
+
+test("double-click reference routing browser tests are delegated to their dedicated References matrix", () => {
+  withFixture((root, base) => {
+    commitChange(root, "tests/browser/double-click-reference-routing.spec.js", "// changed double-click routing coverage\n");
+    const output = select(root, base);
+    assert.match(output, /full_browser_suite=false/);
+    assert.ok(output.includes("changed_specs=tests/browser/double-click-reference-routing.spec.js"));
+    assert.match(output, /reference_required=true/);
+    assert.match(output, /group_a_required=false/);
+  });
+  const matrix = selectReferenceMatrix(JSON.parse(referenceMatrixSource), {
+    changedSpecs: "tests/browser/double-click-reference-routing.spec.js"
+  });
+  assert.equal(matrix.length, 1);
+  assert.equal(matrix[0].group, "double-click-reference-routing-regressions");
 });
 
 test("missing mapped behavioral spec falls back to the full browser suite", () => {
