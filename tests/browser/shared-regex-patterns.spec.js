@@ -843,7 +843,7 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
 });
 
 test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
-  const keywords = ['midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apost', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel'];
+  const keywords = ['midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apost', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel', 'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua', 'judges', 'ruth', 'samuel', 'kings', 'chronicles', 'ezra', 'nehemiah', 'esther', 'job', 'psalms', 'proverbs', 'ecclesiastes', 'song of solomon', 'isaiah', 'jeremiah', 'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel', 'amos', 'obadiah', 'jonah', 'micah', 'nahum', 'habakkuk', 'zephaniah', 'haggai', 'zechariah', 'malachi', 'matthew', 'mark', 'luke', 'john', 'acts', 'romans', 'corinthians', 'galatians', 'ephesians', 'philippians', 'colossians', 'thessalonians', 'timothy', 'titus', 'philemon', 'hebrews', 'james', 'peter', 'jude', 'revelation'];
   const result = await extensionWorker.evaluate(keywords => keywords.map(keyword => {
     const hostname = keyword + '.example';
     return {
