@@ -1960,7 +1960,7 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
             let hasValidChapterContext = false;
             for (const entry of bookEntries) {
               const escaped = entry.name.replace(/\\./g, '\\\\.').replace(/\\s+/g, '\\\\s+');
-              const pattern = new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '\\\\.?\\\\s+(\\\\d{1,3})(?=$|[^A-Za-z0-9])', 'gi');
+              const pattern = new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '\\.?\\s+(\\d{1,3})(?=$|[^A-Za-z0-9])', 'gi');
               let match;
               while ((match = pattern.exec(precedingText)) !== null) {
                 const chapter = Number(match[1]);
