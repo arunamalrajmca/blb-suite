@@ -65,8 +65,7 @@ function isTrustedBibleRelatedHostname(value) {
   // Match complete hostname tokens (including hyphenated aliases), never arbitrary substrings.
   // This prevents short book aliases such as `job` or `act` matching `jobs` or `contact`.
   return BLB_TRUSTED_HOSTNAME_KEYWORDS.some(keyword =>
-    new RegExp('(?:^|[.-])' + keyword.replace(/[.*+?^${}()|[\\]\\]/g, '\\  return BLB_TRUSTED_HOSTNAME_KEYWORDS.some(keyword => host.includes(keyword));') + '(?:$|[.-])', 'i').test(host)
-  );
+    new RegExp('(?:^|[.-])' + keyword + '(?:$|[.-])', 'i').test(host)
 }
 // A one-entry cache avoids repeating URL parsing for the same document URL
 // across independent startup feature gates. Exact-key comparison means a URL
