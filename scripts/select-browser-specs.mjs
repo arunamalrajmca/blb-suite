@@ -181,7 +181,8 @@ for (const path of changed) {
          path === "tests/browser/context-menu-visibility-event-lifecycle.spec.js" ||
          path === "tests/browser/multiverse-disjoint-chapter-post.spec.js" ||
          path === "tests/browser/arbitrary-webpage-selection-matrix.spec.js" ||
-         path === "tests/browser/generic-selection-extraction.spec.js") &&
+         path === "tests/browser/generic-selection-extraction.spec.js" ||
+         path === "tests/browser/double-click-reference-routing.spec.js") &&
         existingBrowserSpecs.has(path) && hasAddedSpecLines(path)) {
       // These regressions have dedicated workflow routing: the source-page
       // refresh matrix, Group B ScriptTagger injection, Group A context-menu

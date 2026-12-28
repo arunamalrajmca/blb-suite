@@ -32,8 +32,27 @@ runs:
             echo "::error::A pull-request target branch is required to resolve the comparison base."
             exit 1
           fi
-          git fetch --no-tags origin "$BASE_REF"
-          echo "sha=$(git merge-base FETCH_HEAD HEAD)" >> "$GITHUB_OUTPUT"
+
+          # PR merge checkouts are intentionally shallow. Fetching only the
+          # target branch tip can leave the common ancestor outside the local
+          # shallow boundary; git merge-base then prints nothing but exits 0.
+          if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+            git fetch --no-tags --unshallow origin "$BASE_REF"
+          else
+            git fetch --no-tags origin "$BASE_REF"
+          fi
+
+          BASE_SHA="$(git merge-base FETCH_HEAD HEAD || true)"
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve a merge base between HEAD and origin/$BASE_REF after fetching its history."
+            exit 1
+          fi
+          echo "Resolved CI comparison base: $BASE_SHA"
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
         else
+          if [[ -n "$FALLBACK_SHA" && ! "$FALLBACK_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The supplied push-event fallback SHA is invalid."
+            exit 1
+          fi
           echo "sha=$FALLBACK_SHA" >> "$GITHUB_OUTPUT"
         fi

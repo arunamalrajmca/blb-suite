@@ -212,7 +212,8 @@ export const featureSpecs = [
 ];
 
 
-export const mappedSpecs = new Set(["tests/browser/conditional-content-script-registration.spec.js", "tests/browser/redirect-hostnames.spec.js",
+export const mappedSpecs = new Set([
+  "tests/browser/double-click-reference-routing.spec.js","tests/browser/conditional-content-script-registration.spec.js", "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/audit-defect-regressions.spec.js",
   "tests/browser/omnibox-boolean-operators.spec.js",
   "tests/browser/e2e-core-user-actions.spec.js",
@@ -368,6 +369,7 @@ export const groupBRequiredSpecs = new Set([
 ]);
 
 export const referenceRequiredSpecs = new Set([
+  "tests/browser/double-click-reference-routing.spec.js",
   "tests/browser/extension-reference-actions.spec.js",
   "tests/browser/extension-lifecycle.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
@@ -400,6 +402,7 @@ export const referenceRequiredSpecs = new Set([
 // Browser specs delegated from the Group A changed-spec runner to the
 // References gate when that gate owns the selected change.
 export const referenceDelegatedSpecs = new Set([
+  "tests/browser/double-click-reference-routing.spec.js",
   "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/blb-non-kjv-redirect.spec.js",
   "tests/browser/multiverse-clipboard-reference-pattern.spec.js",

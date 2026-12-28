@@ -1,5 +1,10 @@
 [
   {
+    "group": "double-click-reference-routing-regressions",
+    "file": "tests/browser/double-click-reference-routing.spec.js",
+    "grep": ".*"
+  },
+  {
     "group": "extension-spec-reference-coverage",
     "grep": "(?:Double-click resolves any part|positional context|browser token|separate lines|standalone book numbers|ordinary heading words)"
   },
