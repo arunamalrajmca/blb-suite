@@ -163,10 +163,27 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   await extensionStorage.set({masterEnabled:true});
   // Wait on observable behavior instead of assuming storage.onChanged has
   // propagated within a fixed sleep. Each poll makes a fresh native Copy attempt.
-  await expect.poll(async () => {
-    await page.locator('#copyButton').click();
-    return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === true);
-  }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
+  try {
+    await expect.poll(async () => {
+      await page.locator('#copyButton').click();
+      return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === true);
+    }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
+  } catch (error) {
+    // Preserve the failed storage.onChanged observation, then capture whether
+    // an explicit refresh can recover the same document for diagnosis.
+    const diagnostic = await extensionWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+      const settings = await chrome.storage.local.get({masterEnabled:false});
+      if (!tab?.id) return {settings, tabFound:false};
+      try {
+        const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+        return {settings, tabFound:true, refreshResponse:response};
+      } catch (refreshError) {
+        return {settings, tabFound:true, refreshError:String(refreshError)};
+      }
+    });
+    throw new Error(error.message + '\\nMaster re-enable diagnostic: ' + JSON.stringify(diagnostic));
+  }
   const afterReenable = await page.evaluate(() => window.__multiVerseCopyResult);
   expect(afterReenable.prevented).toBe(true);
   expect(afterReenable.plain).toBe('(John 3:16)');
