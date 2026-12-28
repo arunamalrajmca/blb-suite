@@ -1912,11 +1912,71 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       selected = selected.slice(0, -1);
     }
     const initialNode = target instanceof Element ? target : (target?.parentElement || null);
-    const messageRoot = initialNode?.closest?.(
+    let messageRoot = initialNode?.closest?.(
       '[data-ad-comet-preview="message"], [role="article"], article, main, [role="main"], ' +
       '[itemprop="articleBody"], .dt-post-body, .body.markup, .available-content, .post-content, ' +
       '.entry-content, .article-body, .article-content, .content-body'
     ) || initialNode?.closest?.('article, main, [role="main"]');
+
+    // Some Facebook post layouts expose none of the semantic message attributes
+    // above. For an explicit verse cue only, infer the nearest bounded ancestor
+    // containing both that cue and a valid preceding book/chapter reference.
+    if (!messageRoot && isVerseCueToken(selected) && initialNode instanceof Element) {
+      const cueCandidates = [
+        event?.target instanceof Element ? event.target : event?.target?.parentElement,
+        getDoubleClickTargetElement(event),
+        initialNode
+      ].filter(candidate => candidate instanceof Element);
+      const cueNode = cueCandidates.find(candidate => {
+        const value = normalizeSelectionText(candidate.textContent || '').normalize('NFKC');
+        return new RegExp('^' + VERSE_CUE_TOKEN_SOURCE + '\\s+\\d{1,3}', 'i').test(value);
+      });
+      if (cueNode) {
+        const bookEntries = [];
+        const addBookEntry = (name, book) => {
+          const value = String(name || '').trim();
+          if (value && book && !bookEntries.some(entry => entry.name.toLowerCase() === value.toLowerCase())) {
+            bookEntries.push({name:value, book});
+          }
+        };
+        for (const book of BOOKS || []) { addBookEntry(book.name, book); addBookEntry(book.urlKey, book); }
+        for (const [alias, targetName] of Object.entries(BOOK_ALIASES || {})) {
+          addBookEntry(alias, (BOOKS || []).find(book => book.name === targetName));
+        }
+        bookEntries.sort((a,b) => b.name.length - a.name.length);
+        let candidate = cueNode.parentElement;
+        let depth = 0;
+        while (candidate && candidate !== document.body && candidate !== document.documentElement && depth++ < 16) {
+          const candidateText = String(candidate.textContent || '');
+          if (candidateText.length > 16000) break;
+          try {
+            const beforeCue = document.createRange();
+            beforeCue.selectNodeContents(candidate);
+            const cueStart = document.createRange();
+            cueStart.selectNodeContents(cueNode);
+            cueStart.collapse(true);
+            beforeCue.setEnd(cueStart.startContainer, cueStart.startOffset);
+            const precedingText = normalizeSelectionText(beforeCue.toString()).normalize('NFKC');
+            let hasValidChapterContext = false;
+            for (const entry of bookEntries) {
+              const escaped = entry.name.replace(/\\./g, '\\\\.').replace(/\\s+/g, '\\\\s+');
+              const pattern = new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '\\\\.?\\\\s+(\\\\d{1,3})(?=$|[^A-Za-z0-9])', 'gi');
+              let match;
+              while ((match = pattern.exec(precedingText)) !== null) {
+                const chapter = Number(match[1]);
+                if (chapter >= 1 && resolveBibleReference(entry.book.name, chapter, 1, 1)) {
+                  hasValidChapterContext = true;
+                  break;
+                }
+              }
+              if (hasValidChapterContext) break;
+            }
+            if (hasValidChapterContext) { messageRoot = candidate; break; }
+          } catch (_) {}
+          candidate = candidate.parentElement;
+        }
+      }
+    }
     // Resolve a numbered-book suffix from its exact live Range before the
     // broader word/context fallbacks. Require an immediately adjacent ordinal
     // on the left and a numeric chapter on the right in this same semantic
