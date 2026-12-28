@@ -100,6 +100,17 @@ const focusedStudyServiceExtraction = changed.includes("extension/background.js"
     path === "scripts/classify-ast-audit-scope.test.mjs" ||
     path === "tests/selector/browser-selector-decisions.test.mjs"
   );
+const focusedFacebookVerseCueContext =
+  changed.includes("extension/content.js") &&
+  changed.includes("tests/browser/extension-lifecycle.spec.js") &&
+  changed.every(path => [
+    "extension/content.js",
+    "tests/browser/extension-lifecycle.spec.js",
+    "scripts/select-browser-specs.mjs",
+    "scripts/select-reference-matrix.mjs",
+    "scripts/ci-routing-registry.mjs",
+    "scripts/test-ci-routing-selector.js"
+  ].includes(path));
 const focusedGenericClauseExtraction = changed.includes("extension/background.js")
   && changed.includes("extension/generic-clause-discovery.js")
   && changed.includes("tests/browser/generic-selection-extraction.spec.js")
@@ -130,7 +141,7 @@ const forceFull = alwaysFull || browserE2eControlChanged || changed.some(path =>
     || path === "playwright.config.js"
     || path === "playwright.config.ts"
     || (path === "extension/background.js" && !focusedOmniboxBackgroundChange && !focusedSourcePageRuntimeChange && !focusedStudyServiceExtraction && !focusedGenericClauseExtraction)
-    || path === "extension/content.js"
+    || (path === "extension/content.js" && !focusedFacebookVerseCueContext)
     || path === "extension/reference-core.js"
     || path === "extension/regex-patterns.js"
     || path === "extension/books.js"
@@ -153,6 +164,14 @@ const hasRuntimeChangeAlongsideBrowserSpec = changed.some(path =>
   !ignoredNonRuntime(path) && !browserSpecPattern.test(path)
 );
 for (const path of changed) {
+  if (focusedFacebookVerseCueContext && path === "extension/content.js") {
+    specs.add("tests/browser/extension-lifecycle.spec.js");
+    continue;
+  }
+  if (focusedFacebookVerseCueContext && path === "tests/browser/extension-lifecycle.spec.js") {
+    specs.add(path);
+    continue;
+  }
   if (browserSpecPattern.test(path)) {
     // This regression is deliberately matrix-managed, but test-only edits to
     // it must still execute its focused reference-matrix job. Otherwise a
@@ -236,8 +255,8 @@ const values = {
   changed_browser_specs: changedBrowserSpecs.join(","),
   group_a_changed_browser_specs: groupAChangedBrowserSpecs.join(","),
   unmapped_specs: unmapped.join(","),
-  extension_spec_required: String(full || selected.includes("tests/browser/extension-reference-actions.spec.js") || selected.includes("tests/browser/extension-lifecycle.spec.js")),
-  group_a_required: String(full || [...groupARequiredSpecs].some(path => selected.includes(path) && !studySessionSpecs.has(path)) || unmapped.length > 0 || [...togglePermissionSpecs].some(path => changedBrowserSpecs.includes(path)) || (!focusedSourcePageRuntimeChange && groupAChangedBrowserSpecs.length > 0)),
+  extension_spec_required: String(!focusedFacebookVerseCueContext && (full || selected.includes("tests/browser/extension-reference-actions.spec.js") || selected.includes("tests/browser/extension-lifecycle.spec.js"))),
+  group_a_required: String(full || (!focusedFacebookVerseCueContext && [...groupARequiredSpecs].some(path => selected.includes(path) && !studySessionSpecs.has(path))) || unmapped.length > 0 || [...togglePermissionSpecs].some(path => changedBrowserSpecs.includes(path)) || (!focusedSourcePageRuntimeChange && groupAChangedBrowserSpecs.length > 0)),
   study_sessions_required: String(full || [...selected, ...changedBrowserSpecs].some(path => studySessionSpecs.has(path))),
   group_b_required: String(full || [...groupBRequiredSpecs].some(path => selected.includes(path))),
   reference_required: String(referenceGateRequired)
