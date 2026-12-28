@@ -369,6 +369,7 @@ export const groupBRequiredSpecs = new Set([
 
 export const referenceRequiredSpecs = new Set([
   "tests/browser/extension-reference-actions.spec.js",
+  "tests/browser/extension-lifecycle.spec.js",
   "tests/browser/selection-phase-performance.spec.js",
   "tests/browser/social-feed-selection-latency.spec.js",
   "tests/browser/service-worker-lifecycle.spec.js",
