@@ -457,7 +457,7 @@ test.describe('Alt+B toggle enforcement', () => {
         const textNode = [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
         if (!textNode) throw new Error('Expected Facebook-style cue text node');
         const value = String(textNode.nodeValue || '');
-        const end = value.search(/\\s/);
+        const end = value.search(/\s/);
         const wordEnd = end < 0 ? value.length : end;
         const range = document.createRange();
         range.setStart(textNode, 0);
