@@ -2225,6 +2225,101 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       }
     }
     if (!selected) return null;
+
+    // Resolve explicit verse cues before the broader positional/book
+    // fallbacks. Facebook can place "Verses 10-11" in one emphasized text
+    // node, while its caret API may expose an element boundary. Build a Range
+    // around only the cue word, then read the adjacent verse range and the
+    // nearest preceding book/chapter from the same post.
+    if (isVerseCueToken(selected) && messageRoot instanceof Element) {
+      const cueRoots = [
+        event?.target instanceof Element ? event.target : event?.target?.parentElement,
+        getDoubleClickTargetElement(event),
+        initialNode
+      ];
+      let cueRange = null;
+      const seenCueRoots = new Set();
+      for (let root of cueRoots) {
+        if (root?.nodeType === Node.TEXT_NODE) root = root.parentElement;
+        if (!(root instanceof Element) || !messageRoot.contains(root) || seenCueRoots.has(root)) continue;
+        seenCueRoots.add(root);
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let textNode;
+        while ((textNode = walker.nextNode())) {
+          const value = String(textNode.nodeValue || '');
+          const leading = value.match(/^\s*/)?.[0].length || 0;
+          const cue = value.slice(leading).match(/^(verses?|vs\.?|v\.?)(?=\s+\d)/i);
+          if (!cue || normalizeDoubleClickToken(cue[1]) !== normalizeDoubleClickToken(selected)) continue;
+          if (!/^\s+\d{1,3}/.test(value.slice(leading + cue[0].length))) continue;
+          cueRange = document.createRange();
+          cueRange.setStart(textNode, leading);
+          cueRange.setEnd(textNode, leading + cue[0].length);
+          break;
+        }
+        if (cueRange) break;
+      }
+      const candidateRange = cueRange ||
+        (clickedWordRange &&
+          normalizeSelectionText(clickedWordRange.toString()).normalize('NFKC') === selected
+          ? clickedWordRange
+          : (selectionRange &&
+              normalizeSelectionText(selectionRange.toString()).normalize('NFKC') === selected
+            ? selectionRange
+            : null));
+      const clickRange = candidateRange ? trimDoubleClickRangeWhitespace(candidateRange) : null;
+      if (clickRange && messageRoot.contains(clickRange.startContainer)) {
+        const beforeRange = document.createRange();
+        beforeRange.selectNodeContents(messageRoot);
+        beforeRange.setEnd(clickRange.startContainer, clickRange.startOffset);
+        const beforeText = normalizeSelectionText(domRangeText(beforeRange)).normalize('NFKC')
+          .replace(/[\u2010-\u2015\u2212]/g, '-');
+        const afterRange = document.createRange();
+        afterRange.selectNodeContents(messageRoot);
+        afterRange.setStart(clickRange.endContainer, clickRange.endOffset);
+        const afterText = normalizeSelectionText(domRangeText(afterRange)).normalize('NFKC');
+        const following = afterText.match(
+          /^[\s,.:;()\[\]{}–—-]*(\d{1,3})[a-z]?(?:\s*[-–—]\s*(\d{1,3})[a-z]?)?\b/i
+        );
+        const verseStart = following ? Number(following[1]) : null;
+        const verseEnd = following?.[2] ? Number(following[2]) : verseStart;
+        const candidates = [];
+        const names = [];
+        const addName = (name, book) => {
+          if (name && book) names.push({name:String(name),book});
+        };
+        for (const book of BOOKS || []) {
+          addName(book.name, book);
+          addName(book.urlKey, book);
+        }
+        for (const [alias, targetName] of Object.entries(BOOK_ALIASES || {})) {
+          const book = (BOOKS || []).find(candidate => candidate.name === targetName);
+          addName(alias, book);
+        }
+        names.sort((a,b) => b.name.length - a.name.length);
+        for (const entry of names) {
+          const escaped = entry.name.replace(/[.*+?^$()|[\]\\]/g, '\\    if (!selected) return null;
+    // Numeric double-clicks inside a citation must be resolved from the exact').replace(/\s+/g, '\\s+');
+          const pattern = new RegExp('(?:^|[^A-Za-z0-9])' + escaped + '\\.?\\s+(\\d{1,3})(?=$|[^A-Za-z0-9])', 'gi');
+          let match;
+          while ((match = pattern.exec(beforeText)) !== null) {
+            const chapter = Number(match[1]);
+            if (chapter >= 1 && resolveBibleReference(entry.book.name, chapter, 1, 1)) {
+              candidates.push({index:match.index,book:entry.book.name,chapter});
+            }
+          }
+        }
+        candidates.sort((a,b) => b.index - a.index);
+        const context = candidates[0] || null;
+        if (Number.isInteger(verseStart) && verseStart >= 1 && verseStart <= 176 && context) {
+          const resolved = resolveBibleReference(context.book, context.chapter, verseStart, verseEnd);
+          if (resolved) return {
+            book:resolved.book, chapter:resolved.chapter,
+            from:resolved.from, to:resolved.to, url:resolved.url
+          };
+        }
+      }
+    }
+
     // Numeric double-clicks inside a citation must be resolved from the exact
     // physical token position before standalone-number fallback. Chromium can
     // expose a stale Selection or neighbouring caret range for adjacent inline
