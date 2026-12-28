@@ -359,9 +359,8 @@ test.describe('Alt+B toggle enforcement', () => {
           catch (_) { return false; }
         }).map(tab => tab.id)
       ));
-      // Use the token center: the chapter token is a single digit and
-      // an x=18 offset spills into the adjacent inline span.
-      await page.locator(selector).locator('strong').dblclick();
+      // Click the center of the exact token; chapter digits are narrow.
+      await page.locator(selector).dblclick();
       try {
         await activateBlbTabForPath(extensionWorker, expectedPath, {
           fragment: selector,
@@ -451,7 +450,7 @@ test.describe('Alt+B toggle enforcement', () => {
           catch (_) { return false; }
         }).map(tab => tab.id)
       ));
-      await page.locator(selector).dblclick();
+      await page.locator(selector).locator('strong').dblclick();
       if (selector === '#fb-titus-cue-10') {
         // Restore the real caret API after exercising the forced element-
         // boundary case; later gestures must resolve their own pointer target.
