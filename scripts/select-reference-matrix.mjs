@@ -32,7 +32,7 @@ export function selectReferenceMatrix(entries, { full = false, changedSpecs = ""
     ...String(changedBrowserSpecs).split(",").filter(Boolean)
   ]);
   const changedBrowser = new Set(String(changedBrowserSpecs).split(",").filter(Boolean));
-  return entries.filter(entry => {
+  const selectedEntries = entries.filter(entry => {
     const specs = entry.files || [entry.file || "tests/browser/extension-reference-actions.spec.js"];
     // A batched entry is selected when any included spec changes. Generic
     // extension.spec entries remain excluded when that spec itself was edited
@@ -40,6 +40,14 @@ export function selectReferenceMatrix(entries, { full = false, changedSpecs = ""
     return specs.some(spec => selected.has(spec)) &&
       (Boolean(entry.file || entry.files) || !changedBrowser.has("tests/browser/extension-reference-actions.spec.js"));
   });
+  if (selected.has("tests/browser/extension-lifecycle.spec.js") && !full) {
+    selectedEntries.push({
+      group: "facebook-verse-cue-context",
+      file: "tests/browser/extension-lifecycle.spec.js",
+      grep: "Facebook verse cues resolve complete ranges with lettered verse subdivisions|Facebook verse cue context resolves a trusted double-click without mutating the live selection|Facebook nested dir-auto reference resolves from book, chapter, and verse-range gestures|Supply of Grace Substack Ephesians chapter context does not fall back to Ephesians 1:1|Facebook directional-format Revelation 20:1-10 resolves the whole range from book-name double-click|Double-clicking the Mt abbreviation opens its complete chapter-and-verse range"
+    });
+  }
+  return selectedEntries;
 }
 
 function main() {
