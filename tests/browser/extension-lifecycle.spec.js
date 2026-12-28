@@ -1071,6 +1071,18 @@ test('@failure-first Alt+B preserves a selected reference after transient failur
     redirectEnabled:false
   });
   await page.goto('https://example.com/',{waitUntil:'domcontentloaded'});
+  // The retry path must be exercised only after the content script has installed
+  // its selection-clear message listener in this document.
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return false;
+    try {
+      const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+      return response?.ok === true;
+    } catch (_) {
+      return false;
+    }
+  }), {timeout:10000}).toBe(true);
   await page.evaluate(() => {
     const p=document.createElement('p');
     p.id='alt-b-recovery-reference';
