@@ -2876,6 +2876,24 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
         }
         return null;
       })();
+      if (verseCueSelection && cueTestRoot) {
+        const rangeRoots = [
+          event?.target instanceof Element ? event.target : event?.target?.parentElement,
+          getDoubleClickTargetElement(event),
+          initialNode
+        ];
+        cueTestRoot.setAttribute('data-blb-verse-context-range', JSON.stringify({
+          selected,
+          physicalCueRange: !!physicalCueRange,
+          clickedWordRange: !!clickedWordRange,
+          selectionRange: !!selectionRange,
+          roots: rangeRoots.map(root => ({
+            tag: root?.tagName || '',
+            inMessage: root instanceof Element && messageRoot.contains(root),
+            text: normalizeSelectionText(root?.textContent || '').slice(0, 120)
+          }))
+        }));
+      }
       const rawClickRange = physicalCueRange ||
         ((clickedWordRange && messageRoot.contains(clickedWordRange.startContainer))
           ? clickedWordRange
