@@ -7138,7 +7138,12 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    const residualCriteriaQuery = await extractKjvPassageSearchQuery(
+    // Use the same authoritative residual query as the normal selection
+    // classifier. The Criteria destination resolves this exact query to a
+    // direct verse when it has one result; consolidate that same result here
+    // instead of independently guessing from the raw residual wording.
+    const residualDecision = await classifySelectionForBlb(text);
+    const residualCriteriaQuery = residualDecision?.kjvPassageQuery || await extractKjvPassageSearchQuery(
       residualText,
       excludedVerseTexts,
       {
@@ -7156,11 +7161,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         })
       }
     );
-    const uniqueResidualMatch = (residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null) || (residualCriteriaQuery
+    const uniqueResidualMatch = residualCriteriaQuery
       ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
-      : null);
+      : null;
 
     const residualBook = uniqueResidualMatch
       ? bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]))
