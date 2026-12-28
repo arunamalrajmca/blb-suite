@@ -32,7 +32,7 @@ export function selectReferenceMatrix(entries, { full = false, changedSpecs = ""
     ...String(changedBrowserSpecs).split(",").filter(Boolean)
   ]);
   const changedBrowser = new Set(String(changedBrowserSpecs).split(",").filter(Boolean));
-  return entries.filter(entry => {
+  const selectedEntries = entries.filter(entry => {
     const specs = entry.files || [entry.file || "tests/browser/extension-reference-actions.spec.js"];
     // A batched entry is selected when any included spec changes. Generic
     // extension.spec entries remain excluded when that spec itself was edited
@@ -40,6 +40,14 @@ export function selectReferenceMatrix(entries, { full = false, changedSpecs = ""
     return specs.some(spec => selected.has(spec)) &&
       (Boolean(entry.file || entry.files) || !changedBrowser.has("tests/browser/extension-reference-actions.spec.js"));
   });
+  if (selected.has("tests/browser/extension-lifecycle.spec.js") && !full) {
+    selectedEntries.push({
+      group: "facebook-verse-cue-context",
+      file: "tests/browser/extension-lifecycle.spec.js",
+      grep: "Facebook verse cues resolve complete ranges with lettered verse subdivisions|Facebook verse cue context resolves a trusted double-click without mutating the live selection"
+    });
+  }
+  return selectedEntries;
 }
 
 function main() {
