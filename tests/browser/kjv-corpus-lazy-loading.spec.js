@@ -968,9 +968,9 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     }
     let assignmentLoader = source.slice(assignmentStart, assignmentEnd);
     const fetchStart = "  const response = await fetch(chrome.runtime.getURL(filename));";
-    const fetchEnd = "  const source = await response.text();";
+    const fetchEnd = "  const source = (await response.text()).replace(/\\r\\n?/g, '\\n');";
     const extractStart = "  const start = source.indexOf(assignment);";
-    const extractEnd = "  const json = source.slice(start + assignment.length, end);";
+    const extractEnd = "  const json = source.slice(start + assignment.length, end).trim();";
     const parseLine = assignmentLoader.split('\n').find(line =>
       line.trim().startsWith('return JSON.parse(allowTrailingObjectComma ? json.replace(')
     );
