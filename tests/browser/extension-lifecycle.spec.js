@@ -452,6 +452,13 @@ test.describe('Alt+B toggle enforcement', () => {
         }).map(tab => tab.id)
       ));
       await page.locator(selector).dblclick();
+      if (selector === '#fb-titus-cue-10') {
+        // Restore the real caret API after exercising the forced element-
+        // boundary case; later gestures must resolve their own pointer target.
+        await page.evaluate(() => {
+          delete document.caretRangeFromPoint;
+        });
+      }
       await activateBlbTabForPath(extensionWorker, expectedPath, {
         fragment: selector,
         selector: '#blb-e2e-facebook-verse-cue-ranges',
