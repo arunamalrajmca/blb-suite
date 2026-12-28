@@ -1927,6 +1927,12 @@ test("The King's Bible click redirect listener is removed when the content bundl
           return Promise.resolve({ok:true});
         };
         const before = globalThis.__blbKingsBibleRedirectMessages.length;
+        // Keep the synthetic click in this document: when the redirect feature is
+        // OFF, the anchor's native default action would otherwise navigate away
+        // before the test can restore its temporary runtime-message stub.
+        document.addEventListener('click', event => {
+          if (event.target?.closest?.('#kings-bible-reference')) event.preventDefault();
+        }, {capture:true,once:true});
         document.querySelector('#kings-bible-reference').dispatchEvent(new MouseEvent('click',{
           bubbles:true,
           cancelable:true,
