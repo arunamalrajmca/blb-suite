@@ -1855,6 +1855,62 @@ So Christ Is vain.`,
   expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
 });
 
+test('Show on BLB combines a unique residual verse with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        events.push({
+          type:'multiverse',
+          refs:refs.map(ref => ({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))
+        });
+        return {ok:true,count:refs.length};
+      };
+      openBlbDestination = async url => {
+        events.push({type:'individual',url});
+        return {id:905};
+      };
+      recordStudyRefs = async refs => {
+        events.push({type:'study',count:refs.length});
+      };
+      openKjvCriteriaQueryDestination = async query => {
+        events.push({type:'criteria',query});
+      };
+      await openSelectedPdfBibleRefs(
+        `Discernment helps us seek wisdom.
+James 1:5
+Do therefore according to thy wisdom.`,
+        {activeIfNew:true,activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  const multiVerseEvents = result.filter(event => event.type === 'multiverse');
+  expect(multiVerseEvents).toHaveLength(1);
+  expect(multiVerseEvents[0].refs).toEqual(expect.arrayContaining([
+    expect.objectContaining({book:'james',chapter:1,from:5,to:5}),
+    expect.objectContaining({book:'1 kings',chapter:2,from:6,to:6})
+  ]));
+  expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
+  expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
+});
+
 test('PDF multiple-reference handoff waits for MultiVerse opening before residual Criteria Search', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
