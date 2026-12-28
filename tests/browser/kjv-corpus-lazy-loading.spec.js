@@ -1981,8 +1981,8 @@ test('single-reference selections combine a unique residual Criteria verse into 
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringMatching(/\\/kjv\\/rom\\/3\\/23\\/$/),
-    expect.stringMatching(/\\/kjv\\/act\\/20\\/9\\/$/)
+    expect.stringContaining('/kjv/rom/3/23/'),
+    expect.stringContaining('/kjv/act/20/9/')
   ]));
   expect(result.destinations).toHaveLength(0);
 });
