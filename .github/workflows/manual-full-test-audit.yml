@@ -594,7 +594,6 @@ jobs:
       - name: Run browser shard 1/8
         id: browser_shard_1
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 1
       - name: Save browser-shard checkpoint after shard 1/8
@@ -613,7 +612,6 @@ jobs:
       - name: Run browser shard 2/8
         id: browser_shard_2
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 2
       - name: Save browser-shard checkpoint after shard 2/8
@@ -632,7 +630,6 @@ jobs:
       - name: Run browser shard 3/8
         id: browser_shard_3
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 3
       - name: Save browser-shard checkpoint after shard 3/8
@@ -651,7 +648,6 @@ jobs:
       - name: Run browser shard 4/8
         id: browser_shard_4
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 4
       - name: Save browser-shard checkpoint after shard 4/8
@@ -670,7 +666,6 @@ jobs:
       - name: Run browser shard 5/8
         id: browser_shard_5
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 5
       - name: Save browser-shard checkpoint after shard 5/8
@@ -689,7 +684,6 @@ jobs:
       - name: Run browser shard 6/8
         id: browser_shard_6
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 6
       - name: Save browser-shard checkpoint after shard 6/8
@@ -708,7 +702,6 @@ jobs:
       - name: Run browser shard 7/8
         id: browser_shard_7
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 7
       - name: Save browser-shard checkpoint after shard 7/8
@@ -727,7 +720,6 @@ jobs:
       - name: Run browser shard 8/8
         id: browser_shard_8
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 8
       - name: Save browser-shard checkpoint after shard 8/8
