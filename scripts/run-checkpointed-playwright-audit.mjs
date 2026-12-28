@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -203,7 +203,7 @@ function collectTestRecords(report) {
   return found;
 }
 
-function runShard(entries, index, directory, workers) {
+async function runShard(entries, index, directory, workers) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-audit-shard-'));
   const listPath = path.join(temp, 'tests.txt');
   fs.writeFileSync(listPath, entries.join('\n') + '\n');
@@ -215,43 +215,70 @@ function runShard(entries, index, directory, workers) {
   const outputDirectory = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '-results');
   fs.rmSync(outputDirectory, { recursive: true, force: true });
   const args = [cli, 'test', '--test-list', listPath, '--workers=' + workers, '--max-failures=1', '--output=' + outputDirectory];
-  const result = spawnSync(process.execPath, args, {
+  const logPath = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '.log');
+
+  // The configured progress reporter emits START and completion lines for
+  // each test. Forward both streams immediately so CI never hides progress
+  // while waiting for a complete shard.
+  const logFd = fs.openSync(logPath, 'w');
+  const child = spawn(process.execPath, args, {
     cwd: process.cwd(),
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 25 * 60 * 1000,
-    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' }
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', BLB_PERF_AGGREGATE_PROGRESS: '0' },
+    stdio: ['ignore', 'pipe', 'pipe']
   });
-  const log = (result.stdout || '') + '\n--- STDERR ---\n' + (result.stderr || '');
-  fs.writeFileSync(path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '.log'), log);
-  let validReport = false;
-  let passedEntries = [];
-  let skippedEntries = [];
-  try {
-    const report = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'test-results/results.json'), 'utf8'));
-    const records = collectTestRecords(report);
-    validReport = records.length === entries.length;
-    if (validReport) {
-      passedEntries = entries.filter((_entry, index) =>
-        isSuccessfulBrowserTestRecord(records[index])
-      );
-      skippedEntries = entries.filter((_entry, index) =>
-        isExpectedSkippedBrowserTestRecord(records[index])
-      );
-    }
-  } catch {}
-  fs.rmSync(temp, { recursive: true, force: true });
-  return {
-    exitCode: Number.isInteger(result.status) ? result.status : 1,
-    passed: result.status === 0 && validReport && passedEntries.length + skippedEntries.length === entries.length,
-    passedEntries,
-    skippedEntries,
-    error: result.error ? String(result.error) : null,
-    validReport
+  let spawnError = null;
+  let timedOut = false;
+  const forward = (stream, destination) => {
+    stream.on('data', chunk => {
+      destination.write(chunk);
+      fs.writeSync(logFd, chunk);
+    });
   };
+  forward(child.stdout, process.stdout);
+  forward(child.stderr, process.stderr);
+  child.on('error', error => { spawnError = error; });
+
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    child.kill('SIGTERM');
+    setTimeout(() => child.kill('SIGKILL'), 10000).unref();
+  }, 25 * 60 * 1000);
+  timeout.unref();
+
+  return await new Promise(resolve => {
+    child.on('close', code => {
+      clearTimeout(timeout);
+      fs.closeSync(logFd);
+      let validReport = false;
+      let passedEntries = [];
+      let skippedEntries = [];
+      try {
+        const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+        const records = collectTestRecords(report);
+        validReport = records.length === entries.length;
+        if (validReport) {
+          passedEntries = entries.filter((_entry, recordIndex) =>
+            isSuccessfulBrowserTestRecord(records[recordIndex])
+          );
+          skippedEntries = entries.filter((_entry, recordIndex) =>
+            isExpectedSkippedBrowserTestRecord(records[recordIndex])
+          );
+        }
+      } catch {}
+      fs.rmSync(temp, { recursive: true, force: true });
+      resolve({
+        exitCode: Number.isInteger(code) && !timedOut ? code : 1,
+        passed: code === 0 && !timedOut && validReport && passedEntries.length + skippedEntries.length === entries.length,
+        passedEntries,
+        skippedEntries,
+        error: spawnError ? String(spawnError) : timedOut ? 'Playwright shard exceeded the 25-minute timeout.' : null,
+        validReport
+      });
+    });
+  });
 }
 
-export function runCheckpointedBrowserAudit({
+export async function runCheckpointedBrowserAudit({
   testListPath,
   directory = process.env.BLB_BROWSER_SHARD_CHECKPOINT_DIR || process.env.BLB_CI_CHECKPOINT_DIR,
   sourceSha = process.env.BLB_CI_CHECKPOINT_SOURCE_SHA,
@@ -296,7 +323,7 @@ export function runCheckpointedBrowserAudit({
     }
     console.log('Running browser shard [' + shard.index + '/' + shardCount + '] (' + remaining.length +
       ' remaining tests; ' + shard.passedTests.length + ' already passed, ' + shard.skippedTests.length + ' expected skips).');
-    const result = executeShard(remaining, shard.index, directory, workers);
+    const result = await executeShard(remaining, shard.index, directory, workers);
     const newlyPassed = result.validReport === true
       ? (result.passedEntries || (result.passed ? remaining : []))
       : [];
@@ -331,7 +358,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     const testListPath = process.argv[2];
     if (!testListPath) throw new Error('Usage: node scripts/run-checkpointed-playwright-audit.mjs <filtered-test-list>');
     const shardIndex = process.argv[3] === undefined ? null : Number(process.argv[3]);
-    runCheckpointedBrowserAudit({ testListPath, shardIndex });
+    await runCheckpointedBrowserAudit({ testListPath, shardIndex });
   } catch (error) {
     console.error(error.stack || error.message);
     process.exitCode = 1;

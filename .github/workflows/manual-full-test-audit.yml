@@ -77,9 +77,9 @@ jobs:
 
       - name: Install pinned AST audit dependencies
         run: npm install --no-save --package-lock=false --ignore-scripts acorn@8.15.0 eslint-scope@8.4.0
-      - name: Test reusable CI checkpoint and browser shard recovery
+      - name: Test reusable CI checkpoint, browser shard recovery, and AST scope selection
         run: |
-          node --test scripts/ci-section-checkpoint.test.mjs scripts/ci-checkpoint-fingerprints.test.mjs scripts/run-checkpointed-playwright-audit.test.mjs scripts/detect-end-user-production-changes.test.mjs
+          node --test scripts/ci-section-checkpoint.test.mjs scripts/ci-checkpoint-fingerprints.test.mjs scripts/run-checkpointed-playwright-audit.test.mjs scripts/detect-end-user-production-changes.test.mjs scripts/classify-ast-audit-scope.test.mjs
 
       - name: Verify repository-wide test inventory and ownership
         id: inventory
@@ -91,8 +91,26 @@ jobs:
           restore_prefix: blb-ci-v1-full-audit-inventory-
           fingerprint: ${{ steps.fingerprints.outputs.inventory }}
           run: node scripts/test-suite-inventory.mjs
+      - name: Select AST audit scope
+        id: ast_scope
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            # A manually requested full audit is an explicit request to run every AST audit.
+            echo "run_any=true" >> "$GITHUB_OUTPUT"
+            echo "Manual full audit: forcing all AST audits."
+          else
+            git fetch origin "$PR_BASE_SHA" --depth=1
+            node scripts/classify-ast-audit-scope.mjs "$PR_BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run every AST reachability audit test and analysis
         id: ast
+        if: ${{ steps.ast_scope.outputs.run_any == 'true' }}
         uses: ./.github/actions/ci-section-checkpoint
         continue-on-error: true
         with:
@@ -146,6 +164,7 @@ jobs:
                   # produce identical test outcomes and analysis reports on this same checkout.
       - name: Verify AST audit serial-parallel equivalence
         id: ast_concurrency
+        if: ${{ steps.ast_scope.outputs.run_any == 'true' }}
         uses: ./.github/actions/ci-section-checkpoint
         continue-on-error: true
         with:
@@ -327,6 +346,7 @@ jobs:
           INVENTORY: ${{ steps.inventory.outcome }}
           AST: ${{ steps.ast.outcome }}
           AST_CONCURRENCY: ${{ steps.ast_concurrency.outcome }}
+          AST_REQUIRED: ${{ steps.ast_scope.outputs.run_any }}
           BUILD: ${{ steps.build.outcome }}
           SELECTOR: ${{ steps.selector.outcome }}
           SCRIPTS: ${{ steps.scripts.outcome }}
@@ -340,11 +360,21 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for name in INVENTORY AST AST_CONCURRENCY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
+          for name in INVENTORY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
             value="${!name}"
             echo "$name=$value"
             if [[ "$value" != "success" ]]; then failed=1; fi
           done
+          if [[ "$AST_REQUIRED" == "true" ]]; then
+            for name in AST AST_CONCURRENCY; do
+              value="${!name}"
+              echo "$name=$value (required)"
+              if [[ "$value" != "success" ]]; then failed=1; fi
+            done
+          else
+            echo "AST=skipped (no AST-relevant changes)"
+            echo "AST_CONCURRENCY=skipped (no AST-relevant changes)"
+          fi
           if [[ "$failed" -ne 0 ]]; then
             echo "::error::Skipping the expensive full browser matrix because at least one other audit section failed or was skipped."
             exit 1
@@ -564,7 +594,6 @@ jobs:
       - name: Run browser shard 1/8
         id: browser_shard_1
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 1
       - name: Save browser-shard checkpoint after shard 1/8
@@ -583,7 +612,6 @@ jobs:
       - name: Run browser shard 2/8
         id: browser_shard_2
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 2
       - name: Save browser-shard checkpoint after shard 2/8
@@ -602,7 +630,6 @@ jobs:
       - name: Run browser shard 3/8
         id: browser_shard_3
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 3
       - name: Save browser-shard checkpoint after shard 3/8
@@ -621,7 +648,6 @@ jobs:
       - name: Run browser shard 4/8
         id: browser_shard_4
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 4
       - name: Save browser-shard checkpoint after shard 4/8
@@ -640,7 +666,6 @@ jobs:
       - name: Run browser shard 5/8
         id: browser_shard_5
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 5
       - name: Save browser-shard checkpoint after shard 5/8
@@ -659,7 +684,6 @@ jobs:
       - name: Run browser shard 6/8
         id: browser_shard_6
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 6
       - name: Save browser-shard checkpoint after shard 6/8
@@ -678,7 +702,6 @@ jobs:
       - name: Run browser shard 7/8
         id: browser_shard_7
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 7
       - name: Save browser-shard checkpoint after shard 7/8
@@ -697,7 +720,6 @@ jobs:
       - name: Run browser shard 8/8
         id: browser_shard_8
         if: ${{ success() && !cancelled() && steps.browser_prepare.outcome == 'success' }}
-        continue-on-error: true
         shell: bash
         run: node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 8
       - name: Save browser-shard checkpoint after shard 8/8
@@ -786,6 +808,7 @@ jobs:
           SELECTION: ${{ steps.selection.outcome }}
           FEATURES: ${{ steps.features.outcome }}
           HAS_PRODUCTION_CHANGES: ${{ steps.production_impact.outputs.has_production_changes }}
+          AST_REQUIRED: ${{ steps.ast_scope.outputs.run_any }}
         run: |
           {
             echo "## Manual full-test audit"
@@ -798,8 +821,13 @@ jobs:
               echo "| End-user Performance qualification | SKIPPED — no relevant production changes |"
             fi
             echo "| Repository test inventory | $INVENTORY |"
-            echo "| AST reachability audit tests and analysis | $AST |"
-            echo "| AST serial-parallel equivalence | $AST_CONCURRENCY |"
+            if [[ "$AST_REQUIRED" == "true" ]]; then
+              echo "| AST reachability audit tests and analysis | $AST |"
+              echo "| AST serial-parallel equivalence | $AST_CONCURRENCY |"
+            else
+              echo "| AST reachability audit tests and analysis | SKIPPED — no AST-relevant changes |"
+              echo "| AST serial-parallel equivalence | SKIPPED — no AST-relevant changes |"
+            fi
             echo "| Build validation | $BUILD |"
             echo "| Selector contract tests | $SELECTOR |"
             echo "| Standalone JavaScript test scripts | $SCRIPTS |"
@@ -814,9 +842,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=0
-          for result in "$INVENTORY" "$AST" "$AST_CONCURRENCY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
+          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
             if [[ "$result" != "success" ]]; then failed=1; fi
           done
+          if [[ "$AST_REQUIRED" == "true" && ( "$AST" != "success" || "$AST_CONCURRENCY" != "success" ) ]]; then
+            failed=1
+          fi
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             if [[ "$failed" -eq 0 ]]; then
               state=success

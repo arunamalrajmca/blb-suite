@@ -365,6 +365,15 @@ test('BibleRef fallback does not override a newer click in the same document', a
   }));
   await page.goto('https://example.com/stale-bibleref-click', {waitUntil:'domcontentloaded'});
   const tabId=await extensionWorker.evaluate(async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.id);
+  // Wait until the dynamically registered BibleRef handler is active before
+  // stubbing runtime messaging; otherwise the anchor can navigate natively.
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:id},world:'ISOLATED',
+      func:() => Boolean(globalThis.__blbSuiteBibleRefRangeRedirectLoaded)
+    });
+    return result;
+  }, tabId)).toBe(true);
   await extensionWorker.evaluate(async id => chrome.scripting.executeScript({target:{tabId:id},world:'ISOLATED',func:() => {
     globalThis.__rejectDelayedRedirect = null;
     Object.defineProperty(chrome.runtime,'sendMessage',{configurable:true,value:() => new Promise((_,reject) => {

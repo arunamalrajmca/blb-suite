@@ -280,47 +280,61 @@ test('duplicate overlapping replacement events share one content-script activati
       return tabs.find(tab => String(tab.url || '').includes('duplicate-replacement-event'))?.id;
     });
     expect(tabId).toBeTruthy();
+    // Let initial document activation and its refresh handshake settle before
+    // measuring replacement recovery. Count activation calls, not the number
+    // of internal message handshakes used by one activation.
+    await expect.poll(async () => extensionWorker.evaluate(async id => {
+      const pending = contentScriptInjectionLocks.get(id);
+      if (pending) await pending.catch(() => false);
+      try {
+        const response = await chrome.tabs.sendMessage(id,{type:'blbSuiteRefreshSiteFeatures'});
+        return response?.ok === true;
+      } catch (_) {
+        return false;
+      }
+    }, tabId), {timeout:10000}).toBe(true);
     await extensionWorker.evaluate(async id => {
       const pending = contentScriptInjectionLocks.get(id);
-      if (pending) await pending.catch(() => {});
+      if (pending) await pending.catch(() => false);
     }, tabId);
 
     await extensionWorker.evaluate(() => {
-      const original = chrome.tabs.sendMessage;
+      const original = ensureContentScriptInTabWithRetry;
       let release, entered;
       const gate = new Promise(resolve => { release = resolve; });
       const started = new Promise(resolve => { entered = resolve; });
-      globalThis.__duplicateReplacementSendMessage = {
+      globalThis.__duplicateReplacementActivation = {
         original, started, release:() => release(), calls:0,
-        restore:() => { chrome.tabs.sendMessage = original; }
+        restore:() => { ensureContentScriptInTabWithRetry = original; }
       };
-      chrome.tabs.sendMessage = async (...args) => {
-        globalThis.__duplicateReplacementSendMessage.calls++;
-        if (globalThis.__duplicateReplacementSendMessage.calls === 1) {
+      ensureContentScriptInTabWithRetry = async (...args) => {
+        const state = globalThis.__duplicateReplacementActivation;
+        state.calls++;
+        if (state.calls === 1) {
           entered();
           await gate;
         }
-        return original.apply(chrome.tabs, args);
+        return original(...args);
       };
     });
 
     const first = extensionWorker.evaluate(id => handleReplacedTabIdentity(id, 940111), tabId);
     const second = extensionWorker.evaluate(id => handleReplacedTabIdentity(id, 940112), tabId);
-    await extensionWorker.evaluate(() => globalThis.__duplicateReplacementSendMessage.started);
-    await extensionWorker.evaluate(() => globalThis.__duplicateReplacementSendMessage.release());
+    await extensionWorker.evaluate(() => globalThis.__duplicateReplacementActivation.started);
+    await extensionWorker.evaluate(() => globalThis.__duplicateReplacementActivation.release());
     await Promise.all([first, second]);
 
     const calls = await extensionWorker.evaluate(() => {
-      const calls = globalThis.__duplicateReplacementSendMessage.calls;
-      globalThis.__duplicateReplacementSendMessage.restore();
-      delete globalThis.__duplicateReplacementSendMessage;
+      const calls = globalThis.__duplicateReplacementActivation.calls;
+      globalThis.__duplicateReplacementActivation.restore();
+      delete globalThis.__duplicateReplacementActivation;
       return calls;
     });
     expect(calls).toBe(1);
   } finally {
     await extensionWorker.evaluate(() => {
-      globalThis.__duplicateReplacementSendMessage?.restore();
-      delete globalThis.__duplicateReplacementSendMessage;
+      globalThis.__duplicateReplacementActivation?.restore();
+      delete globalThis.__duplicateReplacementActivation;
     }).catch(() => {});
     await page.close().catch(() => {});
     await extensionStorage.set({pageSelectionButtonSites:{'example.com':false}});

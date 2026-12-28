@@ -76,13 +76,19 @@ test('BLB copy formatting resumes on the same page after the global master switc
   await expect.poll(async () => extensionWorker.evaluate(async () =>
     (await chrome.storage.local.get({ masterEnabled: false })).masterEnabled
   )).toBe(true);
-  await page.waitForTimeout(150);
 
-  await selectAndCopy(page, 'blb-auto-hyperlinker-reactivation-copy-on');
-  const copiedAfterReenable = await readClipboard(page);
+  // Storage confirmation alone does not prove the content-script listener has
+  // processed the change. Retry the real copy action until the observable
+  // clipboard HTML reflects reactivation; avoid a timing-dependent fixed sleep.
+  let copiedAfterReenable;
+  await expect.poll(async () => {
+    await selectAndCopy(page, 'blb-auto-hyperlinker-reactivation-copy-on');
+    copiedAfterReenable = await readClipboard(page);
+    return copiedAfterReenable.html.includes('href="https://www.blueletterbible.org/kjv/John/3/16/"') &&
+      copiedAfterReenable.html.includes('href="https://www.blueletterbible.org/kjv/Romans/8/1-3/"');
+  }, { timeout: 10000, intervals: [50, 100, 250, 500] }).toBe(true);
+
   expect(copiedAfterReenable.plain).toBe('John 3:16 and Romans 8:1-3');
-  expect(copiedAfterReenable.html).toContain('href="https://www.blueletterbible.org/kjv/John/3/16/"');
-  expect(copiedAfterReenable.html).toContain('href="https://www.blueletterbible.org/kjv/Romans/8/1-3/"');
 });
 
 

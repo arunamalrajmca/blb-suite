@@ -17,18 +17,18 @@ const test = base.extend({
       'Study auto-stop storage read'
     );
     replaceService(
-      "async function getStudySessions() {\n  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
-      "async function getStudySessions() {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
+      "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
+      "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       'Study storage read and normalization'
     );
     replaceService(
-      "  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
+      "  return {\n    sessions:cleaned.sessions,",
       "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
       'Study session result'
     );
     replaceService(
-      "async function getStudyUiStateUnlocked() {\n  const data = await getStudySessions();",
-      "async function getStudyUiStateUnlocked() {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions();\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes});",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
       'Study UI state start'
     );
     replaceService(
@@ -71,23 +71,23 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyAutoStop();\n})();",
-      "  await refreshStudyAutoStop();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
+      "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
-      "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;",
-      "async function refreshStudyState() {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
     replacePopup(
-      "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});",
-      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
+      "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
+      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
       'popup message round trip'
     );
     replacePopup(
       "  populateTopics();\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  return true;",
-      "  const __blbPopulateStartedAt = performance.now();\n  populateTopics();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.populateTopicsMs = performance.now() - __blbPopulateStartedAt;\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbRefreshStartedAt;\n  return true;",
+      "  const __blbPopulateStartedAt = performance.now();\n  populateTopics();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.populateTopicsMs = performance.now() - __blbPopulateStartedAt;\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbRefreshStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateResult = true;\n  return true;",
       'popup Study render'
     );
     fs.writeFileSync(popupPath, popup);
@@ -141,6 +141,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully').toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
@@ -151,7 +152,8 @@ test('attribute popup startup cost for empty versus populated Study history', as
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
-          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs};
+          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs,
+          startupRefreshResult:popupMetrics.startupRefreshResult};
         rows.push(row); fs.appendFileSync(outputPath,JSON.stringify(row)+'\n'); console.log('BLB_STUDY_HISTORY_PHASE_SAMPLE '+JSON.stringify(row));
       }finally{await page.close();}
     }

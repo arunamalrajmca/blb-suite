@@ -72,7 +72,7 @@ test('only shards containing changed browser spec files are invalidated across c
   assert.deepEqual(manifest.shards.map(shard => shard.status), ['pending', 'pending', 'passed', 'passed']);
 });
 
-test('only passed shards are reused; failed and pending shards execute again', () => {
+test('only passed shards are reused; failed and pending shards execute again', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-shard-resume-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
@@ -88,10 +88,10 @@ test('only passed shards are reused; failed and pending shards execute again', (
   };
   const args = { testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard };
   try {
-    assert.throws(() => runCheckpointedBrowserAudit(args), /shards failed/);
+    await assert.rejects(runCheckpointedBrowserAudit(args), /shards failed/);
     assert.deepEqual(calls, [1, 2, 3, 4]);
     calls.length = 0;
-    const resumed = runCheckpointedBrowserAudit(args);
+    const resumed = await runCheckpointedBrowserAudit(args);
     assert.deepEqual(calls, [2]);
     assert.equal(resumed.shards.filter(shard => shard.status === 'passed').length, 4);
   } finally {
@@ -100,7 +100,7 @@ test('only passed shards are reused; failed and pending shards execute again', (
 });
 
 
-test('passed tests inside a failed shard are retained and excluded from the next attempt', () => {
+test('passed tests inside a failed shard are retained and excluded from the next attempt', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-test-resume-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
@@ -121,9 +121,9 @@ test('passed tests inside a failed shard are retained and excluded from the next
   };
   const args = { testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard };
   try {
-    assert.throws(() => runCheckpointedBrowserAudit(args), /shards failed/);
+    await assert.rejects(runCheckpointedBrowserAudit(args), /shards failed/);
     firstAttempt = false;
-    const resumed = runCheckpointedBrowserAudit(args);
+    const resumed = await runCheckpointedBrowserAudit(args);
     assert.equal(firstCalls.length, 4);
     assert.deepEqual(secondCalls, [{ index: 1, tests: [entries[1]] }]);
     assert.equal(resumed.shards.every(shard => shard.passedTests.length === shard.tests.length), true);
@@ -133,7 +133,7 @@ test('passed tests inside a failed shard are retained and excluded from the next
 });
 
 
-test('a single-shard invocation checkpoints immediately and later invocations reuse it', () => {
+test('a single-shard invocation checkpoints immediately and later invocations reuse it', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-single-shard-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
@@ -146,21 +146,21 @@ test('a single-shard invocation checkpoints immediately and later invocations re
   };
   const args = { testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard };
   try {
-    runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
+    await runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
     assert.deepEqual(calls, [1]);
     const persisted = JSON.parse(fs.readFileSync(path.join(checkpoint, 'browser-shards.json'), 'utf8'));
     assert.equal(persisted.shards[0].status, 'passed');
     calls.length = 0;
-    runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
+    await runCheckpointedBrowserAudit({ ...args, shardIndex: 1 });
     assert.deepEqual(calls, []);
-    runCheckpointedBrowserAudit({ ...args, shardIndex: 2 });
+    await runCheckpointedBrowserAudit({ ...args, shardIndex: 2 });
     assert.deepEqual(calls, [2]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
-test('a changed inventory invalidates every old shard result', () => {
+test('a changed inventory invalidates every old shard result', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-shard-invalidate-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
@@ -168,10 +168,10 @@ test('a changed inventory invalidates every old shard result', () => {
   const calls = [];
   const executeShard = (_tests, index) => { calls.push(index); return { passed: true, exitCode: 0, validReport: true }; };
   try {
-    runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
+    await runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
     calls.length = 0;
     fs.writeFileSync(list, [...entries, '[chromium] › tests/browser/audit.spec.js:12:1 › new case'].join('\n') + '\n');
-    runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
+    await runCheckpointedBrowserAudit({ testListPath: list, directory: checkpoint, sourceSha, fingerprint, shardCount: 4, executeShard });
     assert.deepEqual(calls, [1, 2, 3, 4]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -197,7 +197,7 @@ test('browser checkpoint records distinguish passed tests from expected skips', 
   }
 });
 
-test('expected skipped tests are checkpointed as completed without being counted as passed', () => {
+test('expected skipped tests are checkpointed as completed without being counted as passed', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-expected-skips-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
@@ -215,12 +215,12 @@ test('expected skipped tests are checkpointed as completed without being counted
   };
   const args = { testListPath:list, directory:checkpoint, sourceSha, fingerprint, shardCount:4, executeShard };
   try {
-    const result = runCheckpointedBrowserAudit(args);
+    const result = await runCheckpointedBrowserAudit(args);
     assert.equal(result.shards.every(shard => shard.status === 'passed'), true);
     assert.equal(result.shards.every(shard => shard.passedTests.length === shard.tests.length - 1), true);
     assert.equal(result.shards.every(shard => shard.skippedTests.length === 1), true);
     calls.length = 0;
-    runCheckpointedBrowserAudit(args);
+    await runCheckpointedBrowserAudit(args);
     assert.deepEqual(calls, []);
   } finally {
     fs.rmSync(directory, { recursive:true, force:true });
