@@ -484,6 +484,7 @@ test.describe('Alt+B toggle enforcement', () => {
       const cueDiagnostics = await page.locator('#blb-e2e-facebook-verse-cue-ranges').evaluate(element => ({
         dispatch: element.getAttribute('data-blb-verse-context-dispatch'),
         entry: element.getAttribute('data-blb-verse-context-entry'),
+        range: element.getAttribute('data-blb-verse-context-range'),
         root: element.getAttribute('data-blb-verse-context-root'),
         error: element.getAttribute('data-blb-verse-context-error'),
         cue: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-diagnostic'),
