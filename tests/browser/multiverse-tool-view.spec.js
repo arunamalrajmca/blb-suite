@@ -144,8 +144,7 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   await extensionStorage.set({masterEnabled:true});
   await installMultiVerseCopyFixture(context);
   await page.goto(TOOL_URL, {waitUntil:'domcontentloaded'});
-  // The initial OFF assertion is meaningful only after content.js and its
-  // MultiVerse copy listener have completed their startup handshake.
+  // Wait until content.js has completed its startup handshake before toggling.
   await expect.poll(async () => extensionWorker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
     if (!tab?.id) return false;
