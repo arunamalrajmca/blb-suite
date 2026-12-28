@@ -58,7 +58,7 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_S
 
 // Trusted Bible-related hosts bypass URL-path/query keyword suppression.
 // Curated sensitive-hostname rules remain intact.
-const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['bible', 'church', 'grace', 'faith', 'midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apost', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel']);
+const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze(['bible', 'church', 'grace', 'faith', 'midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apost', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel, 'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy', 'joshua', 'judges', 'ruth', 'samuel', 'kings', 'chronicles', 'ezra', 'nehemiah', 'esther', 'job', 'psalms', 'proverbs', 'ecclesiastes', 'song of solomon', 'isaiah', 'jeremiah', 'lamentations', 'ezekiel', 'daniel', 'hosea', 'joel', 'amos', 'obadiah', 'jonah', 'micah', 'nahum', 'habakkuk', 'zephaniah', 'haggai', 'zechariah', 'malachi', 'matthew', 'mark', 'luke', 'john', 'acts', 'romans', 'corinthians', 'galatians', 'ephesians', 'philippians', 'colossians', 'thessalonians', 'timothy', 'titus', 'philemon', 'hebrews', 'james', 'peter', 'jude', 'revelation']]);
 function isTrustedBibleRelatedHostname(value) {
   let host = String(value || '').trim().toLowerCase();
 
