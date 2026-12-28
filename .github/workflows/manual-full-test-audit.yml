@@ -251,6 +251,28 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install chromium
 
+      # Run the repeatedly failing MultiVerse startup/clipboard regression before
+      # the full browser matrix. Its result is recorded but does not block shards;
+      # the same test is removed from the matrix below to prevent a duplicate run.
+      - name: Preflight MultiVerse clipboard re-enable regression
+        id: multiverse_preflight
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          preflight_log="$RUNNER_TEMP/blb-multiverse-preflight.log"
+          preflight_status=0
+          npx playwright test tests/browser/multiverse-tool-view.spec.js \
+            --grep "MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled" \
+            --workers=1 --max-failures=1 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+          summary=$(grep -E '^[[:space:]]*1 passed([[:space:]]|$)' "$preflight_log" | tail -n 1 || true)
+          title_count=$(grep -F -c 'MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled' "$preflight_log" || true)
+          echo "MultiVerse preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
+          if [[ "$preflight_status" -ne 0 || -z "$summary" || "$title_count" -ne 1 ]]; then
+            echo "::error::MultiVerse clipboard preflight did not pass exactly once; the full browser shards will still run."
+            exit 1
+          fi
+
       # Recheck both historically failing cases in one Playwright invocation.
       # Separate workers retain per-test browser isolation while avoiding a second
       # Playwright startup. Assert the exact two-test inventory and full success.
@@ -458,6 +480,17 @@ jobs:
               echo "::error::Expected one each of Alt+B, _self prerender, _blank prerender, native PDF context-menu, native permission prompt, original performance, and batched performance; found $alt_count/$prerender_self_count/$prerender_blank_count/$native_pdf_menu_count/$native_permission_prompt_count/$performance_count/$performance_batch_count."
               exit 1
             fi
+            # The MultiVerse clipboard regression already ran in the dedicated
+            # preflight step above. Exclude exactly that one test from the eight
+            # shards so it is not run twice and cannot stop a shard prematurely.
+            multiverse_preflight_count=$(grep -F -c "› MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled" "$test_list" || true)
+            if [[ "$multiverse_preflight_count" -ne 1 ]]; then
+              echo "::error::Expected exactly one MultiVerse clipboard regression in the browser inventory, found $multiverse_preflight_count."
+              exit 1
+            fi
+            awk 'index($0, "› MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled") == 0' "$test_list" > "$test_list.without-multiverse-preflight"
+            mv "$test_list.without-multiverse-preflight" "$test_list"
+
             discovered_before_delegation=$(wc -l < "$test_list" | tr -d ' ')
             awk '
               index($0, "› a real MV3 service-worker termination is recovered by the physical Alt+B browser shortcut") == 0 &&
@@ -803,6 +836,7 @@ jobs:
           CORPUS: ${{ steps.corpus.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           ISOLATED_BROWSER_FAILURES: ${{ steps.isolated_browser_failures.outcome }}
+          MULTIVERSE_PREFLIGHT: ${{ steps.multiverse_preflight.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
           SELECTION: ${{ steps.selection.outcome }}
@@ -834,7 +868,8 @@ jobs:
             echo "| Python unittest suite | $PYTHON |"
             echo "| KJV corpus integrity | $CORPUS |"
             echo "| Prior failures rerun independently | $ISOLATED_BROWSER_FAILURES |"
-            echo "| All Playwright browser specs | $BROWSER |"
+            echo "| MultiVerse clipboard preflight (also excluded from shards) | $MULTIVERSE_PREFLIGHT |"
+            echo "| All remaining Playwright browser specs | $BROWSER |"
             echo "| Regression package | $PACKAGE |"
             echo "| Regression resolver | $RESOLVER |"
             echo "| Regression selection | $SELECTION |"
@@ -842,7 +877,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=0
-          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
+          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
             if [[ "$result" != "success" ]]; then failed=1; fi
           done
           if [[ "$AST_REQUIRED" == "true" && ( "$AST" != "success" || "$AST_CONCURRENCY" != "success" ) ]]; then
