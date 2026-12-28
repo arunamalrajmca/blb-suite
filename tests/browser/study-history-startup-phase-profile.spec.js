@@ -22,7 +22,7 @@ const test = base.extend({
       'Study storage read and normalization'
     );
     replaceService(
-      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
+      "  return {\n    sessions:cleaned.sessions,",
       "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
       'Study session result'
     );
