@@ -7,6 +7,13 @@ async function prepareDoubleClickPage(page, extensionStorage, html) {
     doubleClickBlbSites: { 'example.com': true }
   });
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+  // DOMContentLoaded does not guarantee that the asynchronous content-script
+  // settings read has completed and the per-site double-click listener is bound.
+  // Wait for the production listener guard before exercising the interaction;
+  // otherwise a fast test can double-click before feature activation under load.
+  await expect.poll(() => page.evaluate(() =>
+    typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+  ), { timeout: 15000 }).toBe(true);
   await page.evaluate(markup => {
     const fixture = document.createElement('main');
     fixture.id = 'blb-double-click-routing-fixture';
