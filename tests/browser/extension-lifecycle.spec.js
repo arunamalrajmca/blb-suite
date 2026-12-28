@@ -413,7 +413,7 @@ test.describe('Alt+B toggle enforcement', () => {
     await page.evaluate(() => {
       const fixture = document.createElement('div');
       fixture.id = 'blb-e2e-facebook-verse-cue-ranges';
-      fixture.innerHTML = '<div role="article"><div data-ad-comet-preview="message"><div><span dir="auto"><div tabindex="-1"><div><span>After having instructed Titus to hold fast the faithful word (<span><em>Titus 1:9</em></span>), Paul continues:</span></div></div><div tabindex="-1"><div><span>“For there are many unruly and vain talkers and deceivers...”</span></div></div><div tabindex="-1"><div><span>Let’s break this down:</span></div></div><ul><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-10"><span><strong>Verses</strong></span> 10-11</em></span> Paul follows with the potential need from the faithful word.</span></div></li></div><div tabindex="-1"><li><div><span>Paul’s instruction regarding those continuing to preach this message.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-12"><span><strong>Verses</strong></span> 12-13a</em></span>, Paul makes a very odd statement about the Cretian prophet.</span></div></li></div><div tabindex="-1"><li><div><span>Following in what are <span><em id="fb-titus-cue-13"><span><strong>Verses</strong></span> 13b-14</em></span>, Paul provides the remedy.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-upper"><span><strong>VS.</strong></span> 10-11</em></span> the same range is referenced.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-lower"><span><strong>vs</strong></span> 12-13</em></span> the next range is referenced.</span></div></li></div></ul></span></div></div></div>';
+      fixture.innerHTML = '<div role="article"><div data-ad-comet-preview="message"><div><span dir="auto"><div tabindex="-1"><div><span>After having instructed Titus to hold fast the faithful word (<span><em>Titus 1:9</em></span>), Paul continues:</span></div></div><div tabindex="-1"><div><span>“For there are many unruly and vain talkers and deceivers...”</span></div></div><div tabindex="-1"><div><span>Let’s break this down:</span></div></div><ul><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-10">Verses 10-11</em></span> Paul follows with the potential need from the faithful word.</span></div></li></div><div tabindex="-1"><li><div><span>Paul’s instruction regarding those continuing to preach this message.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-12">Verses 12-13a</em></span>, Paul makes a very odd statement about the Cretian prophet.</span></div></li></div><div tabindex="-1"><li><div><span>Following in what are <span><em id="fb-titus-cue-13">Verses 13b-14</em></span>, Paul provides the remedy.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-upper">VS. 10-11</em></span> the same range is referenced.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-lower">vs 12-13</em></span> the next range is referenced.</span></div></li></div></ul></span></div></div></div>';
       document.body.appendChild(fixture);
     });
 
@@ -450,7 +450,22 @@ test.describe('Alt+B toggle enforcement', () => {
           catch (_) { return false; }
         }).map(tab => tab.id)
       ));
-      await page.locator(selector).locator('strong').dblclick();
+      // Facebook wraps the entire cue and range in one <em>, not a
+      // dedicated element around the word. Double-click the first word's
+      // actual text Range, matching the supplied live Facebook markup.
+      const cuePoint = await page.locator(selector).evaluate(element => {
+        const textNode = [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+        if (!textNode) throw new Error('Expected Facebook-style cue text node');
+        const value = String(textNode.nodeValue || '');
+        const end = value.search(/\\s/);
+        const wordEnd = end < 0 ? value.length : end;
+        const range = document.createRange();
+        range.setStart(textNode, 0);
+        range.setEnd(textNode, wordEnd);
+        const rect = range.getBoundingClientRect();
+        return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
+      });
+      await page.mouse.dblclick(cuePoint.x, cuePoint.y);
       if (selector === '#fb-titus-cue-10') {
         // Restore the real caret API after exercising the forced element-
         // boundary case; later gestures must resolve their own pointer target.
