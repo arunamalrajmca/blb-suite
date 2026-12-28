@@ -22,14 +22,24 @@ test('a real MV3 service-worker termination is recovered by a content-script sel
       target:{tabId:id},
       world:'ISOLATED',
       func:() => {
-        window.addEventListener('blb-suite-test-wake-worker', async () => {
-          const response = await safeRuntimeSendMessage({
-            type:'blbSuiteOpenSelectionText',
-            requestId:'e2e-real-worker-wake-john-3-16',
-            text:'John 3:16',
-            contextualReferenceResolved:true
-          });
-          document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify(response ?? null);
+        document.addEventListener('blb-suite-test-wake-worker', async () => {
+          document.documentElement.dataset.blbServiceWorkerWakeEvent = 'received';
+          try {
+            const response = await Promise.race([
+              safeRuntimeSendMessage({
+                type:'blbSuiteOpenSelectionText',
+                requestId:'e2e-real-worker-wake-john-3-16',
+                text:'John 3:16',
+                contextualReferenceResolved:true
+              }),
+              new Promise(resolve => setTimeout(() => resolve({__timeout:true}), 8000))
+            ]);
+            document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify(response ?? null);
+          } catch (error) {
+            document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify({
+              __error:String(error?.stack || error)
+            });
+          }
         }, {once:true});
       }
     });
@@ -55,7 +65,10 @@ test('a real MV3 service-worker termination is recovered by a content-script sel
       return currentTargets.some(target => target.targetId === workerTarget.targetId);
     }, {timeout:5000}).toBe(false);
 
-    await page.evaluate(() => window.dispatchEvent(new Event('blb-suite-test-wake-worker')));
+    await page.evaluate(() => document.dispatchEvent(new Event('blb-suite-test-wake-worker')));
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.blbServiceWorkerWakeEvent === 'received'
+    , null, {timeout:3000});
 
     await page.waitForFunction(() => {
       return Object.prototype.hasOwnProperty.call(
