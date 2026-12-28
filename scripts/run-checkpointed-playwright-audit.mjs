@@ -223,7 +223,7 @@ async function runShard(entries, index, directory, workers) {
   const logFd = fs.openSync(logPath, 'w');
   const child = spawn(process.execPath, args, {
     cwd: process.cwd(),
-    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', BLB_PERF_AGGREGATE_PROGRESS: '0' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let spawnError = null;
