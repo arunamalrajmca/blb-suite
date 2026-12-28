@@ -27,8 +27,8 @@ const test = base.extend({
       'Study session result'
     );
     replaceService(
-      "async function getStudyUiStateUnlocked() {\n  const data = await getStudySessions();",
-      "async function getStudyUiStateUnlocked() {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions();\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes});",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
       'Study UI state start'
     );
     replaceService(
@@ -71,18 +71,18 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyAutoStop();\n})();",
-      "  await refreshStudyAutoStop();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
+      "  await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
-      "async function refreshStudyState() {\n  const serial = ++studyRefreshSerial;",
-      "async function refreshStudyState() {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
     replacePopup(
-      "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});",
-      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
+      "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
+      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
       'popup message round trip'
     );
     replacePopup(
