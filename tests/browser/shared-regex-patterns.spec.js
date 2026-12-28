@@ -861,9 +861,10 @@ test('Christian and Bible-book hostname keywords are trusted using complete host
   const falsePositives = await extensionWorker.evaluate(() => ({
     jobs: BLBShared.isTrustedBibleRelatedHostname('jobs.example'),
     contact: BLBShared.isTrustedBibleRelatedHostname('contact.example'),
-    general: BLBShared.isTrustedBibleRelatedHostname('general.example')
+    general: BLBShared.isTrustedBibleRelatedHostname('general.example'),
+    twoCharacterAlias: BLBShared.isTrustedBibleRelatedHostname('ge.example')
   }));
-  expect(falsePositives).toEqual({ jobs: false, contact: false, general: false });
+  expect(falsePositives).toEqual({ jobs: false, contact: false, general: false, twoCharacterAlias: false });
   expect(await extensionWorker.evaluate(() =>
     BLBShared.isTrustedBibleRelatedHostname('example.com')
   )).toBe(false);
