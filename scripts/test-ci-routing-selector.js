@@ -341,6 +341,33 @@ try {
 
   const base = commit('base fixture');
 
+  // This narrowly scoped Facebook verse-cue fix changes the shared content
+  // listener but has a dedicated regression. Do not expand it into the full
+  // browser matrix or the entire 47-test lifecycle file.
+  resetScenario(base);
+  write('extension/content.js', '// focused Facebook verse-cue runtime change\n');
+  write('tests/browser/extension-lifecycle.spec.js', '// focused Facebook verse-cue browser regression\n');
+  commit('change Facebook verse-cue resolver and regression');
+  const facebookCue = selectorResult(base);
+  assertValue(facebookCue, 'full_browser_suite', false, 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'changed_browser_specs', '', 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'group_a_changed_browser_specs', '', 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'group_a_required', false, 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'group_b_required', false, 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'study_sessions_required', false, 'focused Facebook verse-cue fix');
+  assert.ok(facebookCue.values.changed_specs.includes('tests/browser/extension-lifecycle.spec.js'),
+    'focused Facebook verse-cue fix must retain its dedicated regression spec');
+  const facebookCueMatrix = referenceMatrixResult({
+    CHANGED_SPECS: facebookCue.values.changed_specs,
+    CHANGED_BROWSER_SPECS: facebookCue.values.changed_browser_specs
+  });
+  assert.equal(facebookCueMatrix.entries.length, 1,
+    'focused Facebook verse-cue fix must allocate exactly one References job');
+  assert.equal(facebookCueMatrix.entries[0].group, 'facebook-verse-cue-context',
+    'focused Facebook verse-cue fix must allocate its dedicated matrix group');
+  assert.match(facebookCueMatrix.entries[0].grep, /Facebook verse cues resolve complete ranges/);
+  console.log('PASS: Facebook verse-cue fix selects only its dedicated browser regressions');
+
   // Generic clause grammar checks live in the existing generic-selection
   // browser spec and must select only its established References matrix job.
   resetScenario(base);
