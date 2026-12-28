@@ -139,7 +139,9 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   page, context, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
-  await extensionStorage.set({masterEnabled:false});
+  // Keep Master ON during navigation so the resident content script is
+  // definitely initialized before this test exercises the OFF -> ON transition.
+  await extensionStorage.set({masterEnabled:true});
   await installMultiVerseCopyFixture(context);
   await page.goto(TOOL_URL, {waitUntil:'domcontentloaded'});
   // The initial OFF assertion is meaningful only after content.js and its
@@ -154,6 +156,26 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
       return false;
     }
   }), {timeout:10000}).toBe(true);
+
+  // Toggle OFF in the already-initialized document. Starting the navigation
+  // with Master OFF can leave no resident content script to acknowledge the
+  // refresh message, so that setup tested injection absence rather than the
+  // same-page toggle behavior this regression is intended to cover.
+  await extensionStorage.set({masterEnabled:false});
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id}, world:'ISOLATED',
+      func:() => ({
+        suiteEnabled:typeof suiteEnabled === 'boolean' ? suiteEnabled : null,
+        settingsReady:typeof suiteSettingsReady === 'boolean' ? suiteSettingsReady : null,
+        effectiveEnabled:typeof isSuiteEffectivelyEnabledNow === 'function'
+          ? isSuiteEffectivelyEnabledNow() : null
+      })
+    });
+    return injected?.result || null;
+  }), {timeout:10000}).toMatchObject({suiteEnabled:false,settingsReady:true,effectiveEnabled:false});
 
   await page.locator('#copyButton').click();
   const whileOff = await page.evaluate(() => window.__multiVerseCopyResult);
