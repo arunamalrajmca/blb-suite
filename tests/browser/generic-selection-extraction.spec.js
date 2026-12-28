@@ -166,7 +166,7 @@ test('single explicit reference uses generic discovery for independent residual 
   expect(result.kjvPassageQuery).toContain('for thy pleasure they are and were created');
 });
 
-test('single-reference handoff opens the reference before generic residual discovery', async ({ extensionWorker }) => {
+test('single-reference handoff resolves residual wording before choosing its destination', async ({ extensionWorker }) => {
   const events = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -195,9 +195,9 @@ test('single-reference handoff opens the reference before generic residual disco
     }
   });
 
-  expect(events.indexOf('reference-open')).toBeGreaterThanOrEqual(0);
-  expect(events.indexOf('generic-discovery')).toBeGreaterThan(events.indexOf('reference-open'));
-  expect(events).toContain('criteria-open');
+  expect(events.indexOf('generic-discovery')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('reference-open')).toBeGreaterThan(events.indexOf('generic-discovery'));
+  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
 });
 
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
@@ -1853,6 +1853,71 @@ So Christ Is vain.`,
   ]));
   expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
   expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
+});
+
+test('Show on BLB combines a unique Criteria result with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const selection = `Discernment is a gift that helps us see beyond appearances.
+James 1:5 — “If any of you lacks wisdom, let him ask of God.”
+God calls us to seek His wisdom, not judge by appearances or be led by emotions. Discernment helps us recognize what aligns with His truth and what requires prayerful caution.
+Maybe you've been sensing that something isn't right. Don't rush. Pray, seek God's wisdom, and let His Word guide your decisions.
+You don't need to understand every motive. You need God's wisdom to know which direction to take.`;
+    const decision = await classifySelectionForBlb(selection);
+    const criteriaMatch = decision?.kjvPassageQuery
+      ? await findSingleKjvCriteriaQueryMatch(decision.kjvPassageQuery)
+      : null;
+    const events = [];
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        events.push({
+          type:'multiverse',
+          refs:refs.map(ref => ({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))
+        });
+        return {ok:true,count:refs.length};
+      };
+      openBlbDestination = async url => {
+        events.push({type:'individual',url});
+        return {id:905};
+      };
+      recordStudyRefs = async refs => {
+        events.push({type:'study',count:refs.length});
+      };
+      openKjvCriteriaQueryDestination = async (query, behavior) => {
+        events.push({type:'criteria',query,behavior});
+      };
+      await openSelectedPdfBibleRefs(
+        selection,
+        {activeIfNew:true,activateExisting:true}
+      );
+      return {decision,criteriaMatch:criteriaMatch?.slice(0,3),events};
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  expect(result.decision.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.criteriaMatch).toEqual([11,2,6]);
+  const multiVerseEvents = result.events.filter(event => event.type === 'multiverse');
+  expect(multiVerseEvents).toHaveLength(1);
+  expect(multiVerseEvents[0].refs).toEqual(expect.arrayContaining([
+    expect.objectContaining({book:'james',chapter:1,from:5,to:5}),
+    expect.objectContaining({book:'1 kings',chapter:2,from:6,to:6})
+  ]));
+  expect(result.events.filter(event => event.type === 'individual')).toHaveLength(0);
+  expect(result.events.filter(event => event.type === 'criteria')).toHaveLength(0);
 });
 
 test('PDF multiple-reference handoff waits for MultiVerse opening before residual Criteria Search', async ({ extensionWorker }) => {

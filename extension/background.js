@@ -7127,62 +7127,92 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   }
 
   if (combinedRefs.length === 1) {
-    // Keep the single explicit-reference handoff responsive just like the
-    // multi-reference path: open the reference tab before corpus discovery or
-    // residual Criteria work begins.
+    // Resolve the residual destination before opening the explicit reference.
+    // When the residual prose uniquely identifies another KJV verse, both
+    // references belong in one MultiVerse handoff rather than two verse tabs.
     const ref = combinedRefs[0];
-    const referenceOpen = openBlbDestination(
-      ref.url,
-      !!tabBehavior.activeIfNew,
-      !!tabBehavior.activateExisting
-    );
-    const studyCapture = recordStudyRefs(
-      [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
-      expectedStudySessionId
-    );
-    await referenceOpen;
-    await studyCapture;
     await ensureKjvVerseCorpusLoaded();
 
     const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
-
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    const uniqueResidualMatch = residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null;
-    if (uniqueResidualMatch) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      if (book) {
-        await openBlbDestination(
-          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
-          false,
-          false
-        );
+    // Use the same authoritative residual query as the normal selection
+    // classifier. The Criteria destination resolves this exact query to a
+    // direct verse when it has one result; consolidate that same result here
+    // instead of independently guessing from the raw residual wording.
+    const residualDecision = await classifySelectionForBlb(text);
+    const residualCriteriaQuery = residualDecision?.kjvPassageQuery || await extractKjvPassageSearchQuery(
+      residualText,
+      excludedVerseTexts,
+      {
+        allowResidualProseTerms:true,
+        excludedVerseRefs:combinedRefs.map(item => {
+          const book = bookData.find(entry =>
+            String(entry.name || '').toLowerCase() === String(item.book || '').toLowerCase()
+          );
+          return {
+            bookNumber:Number(item.bookNumber ?? book?.bookNumber),
+            chapter:Number(item.chapter),
+            from:item.from,
+            to:item.to
+          };
+        })
       }
-    } else {
-      const criteriaQuery = await extractKjvPassageSearchQuery(
-        residualText,
-        excludedVerseTexts,
-        {
-          allowResidualProseTerms:true,
-          excludedVerseRefs:combinedRefs.map(item => {
-            const book = bookData.find(entry =>
-              String(entry.name || '').toLowerCase() === String(item.book || '').toLowerCase()
-            );
-            return {
-              bookNumber:Number(item.bookNumber ?? book?.bookNumber),
-              chapter:Number(item.chapter),
-              from:item.from,
-              to:item.to
-            };
-          })
-        }
+    );
+    const uniqueResidualMatch = residualCriteriaQuery
+      ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
+      : null;
+
+    const residualBook = uniqueResidualMatch
+      ? bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]))
+      : null;
+    const residualResolved = residualBook && resolveBibleReference(
+      residualBook.name,
+      Number(uniqueResidualMatch[1]),
+      Number(uniqueResidualMatch[2]),
+      Number(uniqueResidualMatch[2])
+    );
+
+    if (residualResolved?.url) {
+      const combinedMultiVerseRefs = [ref, {
+        book:residualBook.name,
+        bookNumber:Number(residualBook.bookNumber),
+        chapter:Number(uniqueResidualMatch[1]),
+        from:Number(uniqueResidualMatch[2]),
+        to:Number(uniqueResidualMatch[2]),
+        version:'kjv',
+        url:residualResolved.url,
+        text:residualText
+      }];
+      const referenceOpen = openBlbMultiVerseRefs(
+        combinedMultiVerseRefs,
+        !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
       );
-      if (criteriaQuery) {
-        await openKjvCriteriaQueryDestination(criteriaQuery, {
+      const studyCapture = recordStudyRefs(
+        combinedMultiVerseRefs.map(item => parseBlbKjvUrlToStudyRef(item.url)).filter(Boolean),
+        expectedStudySessionId
+      );
+      await referenceOpen;
+      await studyCapture;
+    } else {
+      // Preserve the established fast individual-reference path when residual
+      // wording does not resolve to exactly one additional KJV verse.
+      const referenceOpen = openBlbDestination(
+        ref.url,
+        !!tabBehavior.activeIfNew,
+        !!tabBehavior.activateExisting
+      );
+      const studyCapture = recordStudyRefs(
+        [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
+        expectedStudySessionId
+      );
+      await referenceOpen;
+      await studyCapture;
+
+      if (residualCriteriaQuery) {
+        await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
           activeIfNew:false,
           activateExisting:false
         });
