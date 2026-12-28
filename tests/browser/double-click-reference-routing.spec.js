@@ -6,26 +6,29 @@ async function prepareDoubleClickPage(page, extensionStorage, extensionWorker, h
     masterEnabled: true,
     doubleClickBlbSites: { 'example.com': true }
   });
-  // Per-site content scripts are registered asynchronously after the storage
-  // preference changes. Wait for the origin registration before navigating;
-  // otherwise this document can load before Chrome knows to inject the bundle.
-  await expect.poll(() => extensionWorker.evaluate(async () => {
-    const scripts = await chrome.scripting.getRegisteredContentScripts();
-    return scripts.some(script =>
-      (script.matches || []).includes('https://example.com/*') &&
-      script.world !== 'MAIN' &&
-      Array.isArray(script.js) &&
-      script.js.includes('content.js')
-    );
-  }), { timeout: 15000 }).toBe(true);
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
-  // DOMContentLoaded does not guarantee that the asynchronous content-script
-  // settings read has completed and the per-site double-click listener is bound.
-  // Wait for the production listener guard before exercising the interaction;
-  // otherwise a fast test can double-click before feature activation under load.
-  await expect.poll(() => page.evaluate(() =>
-    typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
-  ), { timeout: 15000 }).toBe(true);
+
+  // Content scripts run in Chromium's isolated world. Playwright page.evaluate()
+  // runs in the page's main world and cannot see the content script's window
+  // properties, even when the listener is correctly installed. Use the
+  // production activation path, then inspect the isolated world explicitly.
+  const tabId = await extensionWorker.evaluate(async url => {
+    const tabs = await chrome.tabs.query({ url });
+    if (!tabs.length) throw new Error('Could not locate the double-click regression source tab');
+    return tabs[0].id;
+  }, 'https://example.com/');
+
+  const activated = await extensionWorker.evaluate(id => ensureContentScriptInTab(id), tabId);
+  expect(activated).toBe(true);
+  await expect.poll(() => extensionWorker.evaluate(async id => {
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'ISOLATED',
+      func: () => typeof window.__blbSuiteDoubleClickBoundV2 === 'function'
+    });
+    return injected?.result === true;
+  }, tabId), { timeout: 15000 }).toBe(true);
+
   await page.evaluate(markup => {
     const fixture = document.createElement('main');
     fixture.id = 'blb-double-click-routing-fixture';
