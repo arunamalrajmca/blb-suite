@@ -883,7 +883,7 @@ test('asynchronous content-script handlers keep sendResponse open until delayed 
 
     await extensionWorker.evaluate(() => globalThis.__blbAsyncResponseTest.release());
     await expect.poll(() => page.locator('html').getAttribute('data-blb-async-response-result'))
-      .toBe(JSON.stringify({ok:true,added:1}));
+      .toEqual(JSON.stringify({ok:true,added:1,stale:false}));
   } finally {
     await extensionWorker.evaluate(() => {
       const state = globalThis.__blbAsyncResponseTest;
