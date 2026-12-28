@@ -451,8 +451,12 @@ test.describe('Alt+B toggle enforcement', () => {
         }).map(tab => tab.id)
       ));
       // Facebook wraps the entire cue and range in one <em>, not a
-      // dedicated element around the word. Double-click the first word's
-      // actual text Range, matching the supplied live Facebook markup.
+      // dedicated element around the word. Scroll it into the viewport before
+      // deriving physical coordinates; otherwise the pointer can hit earlier
+      // page content when the fixture is appended below the fold.
+      await page.locator(selector).scrollIntoViewIfNeeded();
+      // Double-click the first word's actual text Range, matching the
+      // supplied live Facebook markup.
       const cuePoint = await page.locator(selector).evaluate(element => {
         const textNode = [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
         if (!textNode) throw new Error('Expected Facebook-style cue text node');
@@ -466,6 +470,9 @@ test.describe('Alt+B toggle enforcement', () => {
         return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
       });
       await page.mouse.dblclick(cuePoint.x, cuePoint.y);
+      const clickedWord = await page.evaluate(() => window.getSelection?.().toString() || '');
+      expect(clickedWord.trim().toLowerCase(), selector + ': physical double-click must select the cue word')
+        .toBe(selector.includes('vs-') ? (selector.includes('upper') ? 'vs.' : 'vs') : 'verses');
       if (selector === '#fb-titus-cue-10') {
         // Restore the real caret API after exercising the forced element-
         // boundary case; later gestures must resolve their own pointer target.
