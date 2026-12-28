@@ -359,7 +359,7 @@ test.describe('Alt+B toggle enforcement', () => {
           catch (_) { return false; }
         }).map(tab => tab.id)
       ));
-      await page.locator(selector).dblclick();
+      await page.locator(selector).dblclick({ position: { x: 18, y: 8 } });
       try {
         await activateBlbTabForPath(extensionWorker, expectedPath, {
           fragment: selector,
@@ -401,6 +401,125 @@ test.describe('Alt+B toggle enforcement', () => {
     }
   });
 
+
+  test('Facebook verse cues resolve complete ranges with lettered verse subdivisions', async ({ page, extensionStorage, extensionWorker }) => {
+    await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
+    await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1000);
+
+    // Reproduce the article structure: the book/chapter citation precedes
+    // several later "Verses" cues inside one Facebook-style message.
+    await page.evaluate(() => {
+      const fixture = document.createElement('div');
+      fixture.id = 'blb-e2e-facebook-verse-cue-ranges';
+      fixture.innerHTML = '<div role="article"><div data-ad-comet-preview="message"><div><span dir="auto"><div tabindex="-1"><div><span>After having instructed Titus to hold fast the faithful word (<span><em>Titus 1:9</em></span>), Paul continues:</span></div></div><div tabindex="-1"><div><span>“For there are many unruly and vain talkers and deceivers...”</span></div></div><div tabindex="-1"><div><span>Let’s break this down:</span></div></div><ul><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-10"><span><strong>Verses</strong></span> 10-11</em></span> Paul follows with the potential need from the faithful word.</span></div></li></div><div tabindex="-1"><li><div><span>Paul’s instruction regarding those continuing to preach this message.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-12">Verses 12-13a</em></span>, Paul makes a very odd statement about the Cretian prophet.</span></div></li></div><div tabindex="-1"><li><div><span>Following in what are <span><em id="fb-titus-cue-13">Verses 13b-14</em></span>, Paul provides the remedy.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-upper">VS. 10-11</em></span> the same range is referenced.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-lower">vs 12-13</em></span> the next range is referenced.</span></div></li></div></ul></span></div></div></div>';
+      document.body.appendChild(fixture);
+    });
+
+    const gestures = [
+      ['#fb-titus-cue-10', '/kjv/tit/1/10-11/'],
+      ['#fb-titus-cue-12', '/kjv/tit/1/12-13/'],
+      ['#fb-titus-cue-13', '/kjv/tit/1/13-14/'],
+      ['#fb-titus-cue-vs-upper', '/kjv/tit/1/10-11/'],
+      ['#fb-titus-cue-vs-lower', '/kjv/tit/1/12-13/']
+    ];
+
+    for (const [selector, expectedPath] of gestures) {
+      if (selector === '#fb-titus-cue-10') {
+        // Force Chromium's element-boundary caret shape seen with nested
+        // Facebook inline wrappers; physical-token lookup must descend to
+        // the text node rather than silently losing the clicked cue word.
+        await page.evaluate(() => {
+          const original = document.caretRangeFromPoint?.bind(document);
+          document.caretRangeFromPoint = (x, y) => {
+            const cue = document.querySelector('#fb-titus-cue-10');
+            if (cue) {
+              const range = document.createRange();
+              range.setStart(cue, 0);
+              range.collapse(true);
+              return range;
+            }
+            return original?.(x, y) || null;
+          };
+        });
+      }
+      const before = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(tabs =>
+        tabs.filter(tab => {
+          try { return new URL(String(tab.url || tab.pendingUrl || '')).hostname.endsWith('blueletterbible.org'); }
+          catch (_) { return false; }
+        }).map(tab => tab.id)
+      ));
+      await page.locator(selector).dblclick();
+      await activateBlbTabForPath(extensionWorker, expectedPath, {
+        fragment: selector,
+        selector: '#blb-e2e-facebook-verse-cue-ranges',
+        selectedText: await page.evaluate(() => window.getSelection?.().toString() || '')
+      });
+      const openedPaths = await extensionWorker.evaluate((beforeIds) => chrome.tabs.query({}).then(tabs =>
+        tabs.filter(tab => !beforeIds.includes(tab.id)).map(tab => {
+          try {
+            const url = new URL(String(tab.url || tab.pendingUrl || ''));
+            return url.hostname.endsWith('blueletterbible.org') ? url.pathname : '';
+          } catch (_) { return ''; }
+        }).filter(Boolean)
+      ), before);
+      expect(openedPaths, selector + ': must open the complete contextual verse range').toContain(expectedPath);
+      await extensionWorker.evaluate((path) => chrome.tabs.query({}).then(async tabs => {
+        for (const tab of tabs) {
+          try {
+            const url = new URL(String(tab.url || tab.pendingUrl || ''));
+            if (url.hostname.endsWith('blueletterbible.org') && url.pathname === path && tab.id != null) {
+              await chrome.tabs.remove(tab.id);
+            }
+          } catch (_) {}
+        }
+      }), expectedPath);
+    }
+  });
+
+  test('Facebook verse cue context resolves a trusted double-click without mutating the live selection', async ({ page, extensionStorage, extensionWorker }) => {
+    await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
+    await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1000);
+
+    await page.evaluate(() => {
+      const fixture = document.createElement('div');
+      fixture.id = 'blb-e2e-facebook-verse-cue-whitespace';
+      fixture.innerHTML = '<div role="article"><div data-ad-comet-preview="message"><div><div dir="auto"><p><em>Context (<strong>Titus 1:9</strong>) continues.</em></p><p id="fb-cue-whitespace-line">In <strong><span id="fb-cue-whitespace-word">Verses</span></strong> 10–11 Paul identifies the false teachers.</p></div></div></div></div>';
+      document.body.appendChild(fixture);
+    });
+
+    const before = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(tabs =>
+      tabs.filter(tab => {
+        try { return new URL(String(tab.url || tab.pendingUrl || '')).hostname.endsWith('blueletterbible.org'); }
+        catch (_) { return false; }
+      }).map(tab => tab.id)
+    ));
+
+    await page.locator('#fb-cue-whitespace-word').dblclick();
+    const selectionAfterGesture = await page.evaluate(() => window.getSelection()?.toString() || '');
+
+    await activateBlbTabForPath(extensionWorker, '/kjv/tit/1/10-11/', {
+      fragment: '#trusted-whitespace-cue',
+      selector: '#blb-e2e-facebook-verse-cue-whitespace',
+      selectedText: selectionAfterGesture
+    });
+
+    const selectionAfterResolution = await page.evaluate(() => window.getSelection()?.toString() || '');
+    expect(selectionAfterResolution, 'range normalization must not mutate the browser selection')
+      .toBe(selectionAfterGesture);
+
+    await extensionWorker.evaluate((beforeIds) => chrome.tabs.query({}).then(async tabs => {
+      for (const tab of tabs) {
+        try {
+          const url = new URL(String(tab.url || tab.pendingUrl || ''));
+          if (!beforeIds.includes(tab.id) && url.hostname.endsWith('blueletterbible.org') && tab.id != null) {
+            await chrome.tabs.remove(tab.id);
+          }
+        } catch (_) {}
+      }
+    }), before);
+  });
 
   test('Supply of Grace Substack Ephesians chapter context does not fall back to Ephesians 1:1', async ({ page, extensionStorage, extensionWorker }) => {
     await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
@@ -2399,16 +2518,22 @@ test('queued double-click callbacks stop after feature OFF and content bundle re
   }, tabId);
   expect(secondCallbackCaptured).toBe(true);
 
+  // Registration may settle asynchronously after the feature is re-enabled.
+  // Wait for the full bundle registration before using it to retire the bundle.
+  await expect.poll(() => extensionWorker.evaluate(async () => {
+    const registrations = await chrome.scripting.getRegisteredContentScripts();
+    return registrations.find(item =>
+      (item.matches || []).includes('https://example.com/*') &&
+      item.js?.includes('content.js')
+    )?.js || [];
+  })).toContain('content.js');
   const scripts = await extensionWorker.evaluate(async () => {
-    // Production now uses persistent runtime registrations for the full bundle;
-    // the static manifest intentionally contains only the passive MultiVerse entry.
     const registrations = await chrome.scripting.getRegisteredContentScripts();
     return registrations.find(item =>
       (item.matches || []).includes('https://example.com/*') &&
       item.js?.includes('content.js')
     )?.js || [];
   });
-  expect(scripts).toContain('content.js');
   await extensionWorker.evaluate(async ({id, files}) => {
     await chrome.scripting.executeScript({target:{tabId:id},files});
   }, {id:tabId,files:scripts});

@@ -221,6 +221,44 @@ function isVerseCueToken(value) {
 function hasVerseCueNumber(value) {
   return new RegExp(String.raw`\b${VERSE_CUE_TOKEN_SOURCE}\s*\d{1,3}\b`, 'i').test(String(value || ''));
 }
+function trimDoubleClickRangeWhitespace(sourceRange) {
+  if (!sourceRange || typeof sourceRange.cloneRange !== 'function') return null;
+  try {
+    const range = sourceRange.cloneRange();
+    const root = range.commonAncestorContainer?.nodeType === Node.TEXT_NODE
+      ? range.commonAncestorContainer.parentNode
+      : range.commonAncestorContainer;
+    if (!root) return range;
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let first = null;
+    let last = null;
+    let node;
+    while ((node = walker.nextNode())) {
+      const value = String(node.nodeValue || '');
+      for (let offset = 0; offset < value.length; offset++) {
+        let inside = false;
+        try { inside = range.comparePoint(node, offset) === 0; } catch (_) {}
+        if (!inside || /[\s\u00A0\u2007\u202F]/u.test(value[offset])) continue;
+        if (!first) first = {node, offset};
+        last = {node, offset: offset + 1};
+      }
+    }
+
+    // An all-whitespace selection has no meaningful token boundaries. Keep
+    // its original collapsed position so callers can reject it naturally.
+    if (!first || !last) {
+      range.collapse(true);
+      return range;
+    }
+    range.setStart(first.node, first.offset);
+    range.setEnd(last.node, last.offset);
+    return range;
+  } catch (_) {
+    return sourceRange.cloneRange();
+  }
+}
+
 function normalizeSelectionText(s) {
   return String(s || '')
     // Compatibility forms (mathematical/full-width letters and digits,
@@ -1686,7 +1724,7 @@ function getContextualBibleReferenceCore(selectionText) {
         afterRange.selectNodeContents(rangeBlock);
         afterRange.setStart(liveRange.endContainer, liveRange.endOffset);
         const afterText = afterRange.toString();
-        const following = afterText.match(/^\s*[:.]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/);
+        const following = afterText.match(/^[\s,.:;()\[\]{}–—-]*(\d{1,3})[a-z]?(?:\s*[-–—]\s*(\d{1,3})[a-z]?)?\b/i);
         if (following) {
           const from = Number(following[1]);
           const to = following[2] ? Number(following[2]) : from;
@@ -2328,6 +2366,21 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       if (candidate instanceof Element &&
           !exactTargetCandidates.includes(candidate)) exactTargetCandidates.push(candidate);
     };
+    // Rich-text publishers can place the clicked word several inline
+    // formatting layers below the event target. Prefer the closest exact
+    // element around the physical word Range before considering broad
+    // Facebook wrappers, so emphasis/strong/span markup remains transparent.
+    const addRangeTargetAncestors = range => {
+      let node = range?.startContainer || null;
+      if (node?.nodeType === Node.TEXT_NODE) node = node.parentElement;
+      while (node instanceof Element && messageRoot?.contains(node)) {
+        addExactTargetCandidate(node);
+        if (node === messageRoot) break;
+        node = node.parentElement;
+      }
+    };
+    addRangeTargetAncestors(clickedWordRange);
+    addRangeTargetAncestors(selectionRange);
     addExactTargetCandidate(initialNode);
     addExactTargetCandidate(event?.target instanceof Element ? event.target : event?.target?.parentElement);
     addExactTargetCandidate(getDoubleClickTargetElement(event));
@@ -2767,7 +2820,7 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       // actually inside this message; otherwise fall back to a matching live
       // selection rooted in the same message instead of letting an unrelated
       // range suppress the Facebook context resolver.
-      const clickRange = (clickedWordRange && messageRoot.contains(clickedWordRange.startContainer))
+      const rawClickRange = (clickedWordRange && messageRoot.contains(clickedWordRange.startContainer))
         ? clickedWordRange
         : (() => {
           const liveSelection = (event ? null : window.getSelection?.());
@@ -2780,12 +2833,20 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
           const range = liveSelection.getRangeAt(0);
           return messageRoot.contains(range.startContainer) ? range : null;
         })();
+      // Browser word selection can include the adjacent space on either side
+      // of a cue. Trim only a cloned Range: never alter Facebook's live
+      // Selection, and use the trimmed boundaries for both context scans.
+      const clickRange = rawClickRange
+        ? trimDoubleClickRangeWhitespace(rawClickRange)
+        : null;
       // Facebook may expose a stale or out-of-message Selection after a
       // double-click. If the physical target is the exact verse token, its
       // element boundary is sufficient to resolve the adjacent number and
       // earlier chapter context; do not require a caret range in that case.
       const hasClickRange = !!(clickRange && messageRoot.contains(clickRange.startContainer));
-      const clickedElementText = normalizeSelectionText(initialNode?.textContent || '').normalize('NFKC');
+      const physicalCueTarget = exactPhysicalTarget ||
+        (initialNode instanceof Element && messageRoot.contains(initialNode) ? initialNode : null);
+      const clickedElementText = normalizeSelectionText(physicalCueTarget?.textContent || '').normalize('NFKC');
       const clickedElementToken = clickedElementText && !/\s/.test(clickedElementText) ? clickedElementText : '';
       // Treat the common abbreviated cue "v." like "v", while keeping the
       // context scan restricted to an exact standalone cue token.
@@ -2798,7 +2859,8 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       // Numeric clicks stay on the normal resolver path to avoid expensive
       // book/chapter searches for ordinary numbers.
       const verseWordClick = isVerseCueToken(clickToken);
-      const tokenElementIsExact = !!(initialNode && messageRoot.contains(initialNode) &&
+      const tokenElementIsExact = !!(physicalCueTarget &&
+        messageRoot.contains(physicalCueTarget) &&
         normalizedElementToken === clickToken);
       if (verseWordClick) {
         messageRoot.setAttribute('data-blb-verse-context-diagnostic', JSON.stringify({
@@ -2810,19 +2872,26 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       if (hasClickRange || tokenElementIsExact) {
         const beforeRange = document.createRange();
         beforeRange.selectNodeContents(messageRoot);
-        if (tokenElementIsExact) beforeRange.setEndBefore(initialNode);
+        if (tokenElementIsExact) beforeRange.setEndBefore(physicalCueTarget);
         else beforeRange.setEnd(clickRange.startContainer, clickRange.startOffset);
         const beforeText = normalizeSelectionText(domText(beforeRange.cloneContents())).normalize('NFKC');
         let associatedVerse = null;
         let followingVerse = null;
+        let followingRangeEnd = null;
         if (verseWordClick) {
           const afterRange = document.createRange();
           afterRange.selectNodeContents(messageRoot);
-          if (tokenElementIsExact) afterRange.setStartAfter(initialNode);
+          if (tokenElementIsExact) afterRange.setStartAfter(physicalCueTarget);
           else afterRange.setStart(clickRange.endContainer, clickRange.endOffset);
           const afterText = normalizeSelectionText(domText(afterRange.cloneContents())).normalize('NFKC');
-          const following = afterText.match(/^[\s,.:;()\[\]{}–—-]*(\d{1,3})\b/);
+          // Verse cues may introduce a single verse or a range. Lettered
+          // subdivisions (for example, 13a–14 or 13b–14) identify the
+          // containing numbered verse for navigation; suffixes are not part
+          const following = afterText.match(
+            /^[\s,.:;()\[\]{}–—-]*(\d{1,3})[a-z]?(?:\s*[-–—]\s*(\d{1,3})[a-z]?)?\b/i
+          );
           followingVerse = following ? Number(following[1]) : null;
+          followingRangeEnd = following?.[2] ? Number(following[2]) : followingVerse;
           // Never classify an out-of-range number as an extracted verse.
           // Preserve it separately only so the gesture can be explicitly
           // rejected instead of falling through to ordinary word lookup.
@@ -2834,6 +2903,7 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
           const diagnostic = {
             clickToken, verseWordClick, associatedVerse,
             followingVerse,
+            followingEndVerse: followingRangeEnd !== followingVerse ? followingRangeEnd : null,
             tokenElementIsExact, hasClickRange,
             beforeText: beforeText.slice(-500)
           };
@@ -2899,11 +2969,12 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
             ? {book: candidates[0].book, chapter: candidates[0].chapter}
             : null;
           const priorReferences = [];
+          const rangeEnd = followingRangeEnd || associatedVerse;
           const resolved = context
-            ? resolveBibleReference(context.book, context.chapter, associatedVerse, associatedVerse)
+            ? resolveBibleReference(context.book, context.chapter, associatedVerse, rangeEnd)
             : null;
           const resolutionDiagnostic = {
-            associatedVerse, context, priorReferences,
+            associatedVerse, rangeEnd, context, priorReferences,
             resolvedUrl: resolved?.url || null
           };
           messageRoot.setAttribute('data-blb-verse-context-resolution', JSON.stringify(resolutionDiagnostic));
@@ -3635,9 +3706,79 @@ function isNumberedListSerialDoubleClick(selectionText, event) {
   }
 }
 
+function getDoubleClickPhysicalToken(event) {
+  // Facebook and other rich-text feeds may expose the entire italicized
+  // sentence as event.target. Resolve the word under the physical pointer
+  // from Chromium's caret API instead of requiring a dedicated word element.
+  try {
+    if (!Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY)) return '';
+    let range = null;
+    if (typeof document.caretRangeFromPoint === 'function') {
+      range = document.caretRangeFromPoint(event.clientX, event.clientY);
+    } else if (typeof document.caretPositionFromPoint === 'function') {
+      const point = document.caretPositionFromPoint(event.clientX, event.clientY);
+      if (point?.offsetNode) {
+        range = document.createRange();
+        range.setStart(point.offsetNode, point.offset);
+        range.collapse(true);
+      }
+    }
+    let node = range?.startContainer || null;
+    let offset = range?.startOffset ?? 0;
+    if (node?.nodeType !== Node.TEXT_NODE) {
+      const children = node?.childNodes || [];
+      const right = children[Math.min(offset, children.length)] || null;
+      const left = offset > 0 ? children[offset - 1] : null;
+      // Rich Facebook markup can put an inline <em>/<span> between the
+      // caret's element boundary and the actual text node. Walk that subtree
+      // instead of requiring the immediate child to be a text node.
+      const findTextNode = (root, fromEnd = false) => {
+        if (!root) return null;
+        if (root.nodeType === Node.TEXT_NODE && String(root.nodeValue || '').length) return root;
+        const descendants = [...(root.childNodes || [])];
+        if (fromEnd) descendants.reverse();
+        for (const child of descendants) {
+          const found = findTextNode(child, fromEnd);
+          if (found) return found;
+        }
+        return null;
+      };
+      const rightText = findTextNode(right);
+      const leftText = findTextNode(left, true);
+      if (rightText) { node = rightText; offset = 0; }
+      else if (leftText) {
+        node = leftText;
+        offset = String(leftText.nodeValue || '').length;
+      } else return '';
+    }
+    const value = String(node.nodeValue || '');
+    if (!value) return '';
+    const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? new Intl.Segmenter(undefined, {granularity: 'word'})
+      : null;
+    if (segmenter) {
+      for (const part of segmenter.segment(value)) {
+        if (part.isWordLike && offset >= part.index && offset <= part.index + part.segment.length) {
+          return normalizeSelectionText(part.segment).normalize('NFKC');
+        }
+      }
+    }
+    let start = Math.max(0, Math.min(offset, value.length));
+    if (start === value.length || !/[\\p{L}\\p{N}]/u.test(value[start] || '')) start--;
+    while (start > 0 && /[\\p{L}\\p{N}'’.-]/u.test(value[start - 1])) start--;
+    let end = start;
+    while (end < value.length && /[\\p{L}\\p{N}'’.-]/u.test(value[end])) end++;
+    return start >= 0 ? normalizeSelectionText(value.slice(start, end)).normalize('NFKC') : '';
+  } catch (_) {
+    return '';
+  }
+}
+
 function getDoubleClickSelection(event) {
   const selection = normalizeSelectionText(window.getSelection ? window.getSelection().toString() : '');
   if (selection) return selection;
+  const physicalToken = getDoubleClickPhysicalToken(event);
+  if (physicalToken) return physicalToken;
 
   // Chromium can deliver dblclick before the native Range is populated. Use
   // the exact token under the physical gesture rather than trusting a
@@ -3706,8 +3847,9 @@ function handleDoubleClickBlb(event) {
         const cueTarget = [eventTarget, caretTarget].find(candidate =>
           isVerseCueToken(normalizeSelectionText(candidate?.textContent || '').normalize('NFKC'))
         );
-        const physicalToken = normalizeSelectionText(cueTarget?.textContent || '').normalize('NFKC');
-        if (cueTarget && isVerseCueToken(physicalToken)) selection = physicalToken;
+        const physicalToken = getDoubleClickPhysicalToken(event) ||
+          normalizeSelectionText(cueTarget?.textContent || '').normalize('NFKC');
+        if (isVerseCueToken(physicalToken)) selection = physicalToken;
 
         // A stale native Selection can also survive when the user double-clicks
         // a book name (for example, Acts in "Genesis—Acts 7"). Prefer the exact
