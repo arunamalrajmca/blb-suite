@@ -161,6 +161,31 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   expect(whileOff.html).toBe('');
 
   await extensionStorage.set({masterEnabled:true});
+  // Read the authoritative feature state from the content script's isolated
+  // world before testing the clipboard event. This distinguishes a storage
+  // propagation failure from a copy-listener/event-routing failure.
+  const enabledState = await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return null;
+    const [injected] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      world:'ISOLATED',
+      func:() => ({
+        suiteEnabled:typeof suiteEnabled === 'boolean' ? suiteEnabled : null,
+        settingsReady:typeof suiteSettingsReady === 'boolean' ? suiteSettingsReady : null,
+        effectiveEnabled:typeof isSuiteEffectivelyEnabledNow === 'function'
+          ? isSuiteEffectivelyEnabledNow() : null,
+        copyCleanupInstalled:typeof globalThis.__blbMultiVerseCopyCleanup === 'function'
+      })
+    });
+    return injected?.result || null;
+  }), {timeout:10000}).toMatchObject({
+    suiteEnabled:true,
+    settingsReady:true,
+    effectiveEnabled:true,
+    copyCleanupInstalled:true
+  });
+  expect(enabledState).toBeTruthy();
   // Wait on observable behavior instead of assuming storage.onChanged has
   // propagated within a fixed sleep. Each poll makes a fresh native Copy attempt.
   try {
