@@ -166,7 +166,7 @@ test('single explicit reference uses generic discovery for independent residual 
   expect(result.kjvPassageQuery).toContain('for thy pleasure they are and were created');
 });
 
-test('single-reference handoff opens the reference before generic residual discovery', async ({ extensionWorker }) => {
+test('single-reference handoff resolves residual wording before choosing its destination', async ({ extensionWorker }) => {
   const events = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -195,9 +195,9 @@ test('single-reference handoff opens the reference before generic residual disco
     }
   });
 
-  expect(events.indexOf('reference-open')).toBeGreaterThanOrEqual(0);
-  expect(events.indexOf('generic-discovery')).toBeGreaterThan(events.indexOf('reference-open'));
-  expect(events).toContain('criteria-open');
+  expect(events.indexOf('generic-discovery')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('reference-open')).toBeGreaterThan(events.indexOf('generic-discovery'));
+  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
 });
 
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
