@@ -1833,7 +1833,10 @@ function getStandaloneBookReference(selectionText) {
       to: 1,
       url: `${BLBShared.urls.blbHome}kjv/${urlKey}/1/1/`
     };
-  } catch (_) {
+  } catch (error) {
+    try {
+      if (cueTestRoot) cueTestRoot.setAttribute('data-blb-verse-context-error', String(error?.stack || error));
+    } catch (_) {}
     return null;
   }
 }
@@ -1848,7 +1851,18 @@ function isBibleVersionCodeToken(value) {
 }
 
 function getDoubleClickBlockContextReference(selectionText, target, event = null, selectionRange = null) {
+  let cueTestRoot = null;
   try {
+    cueTestRoot = target instanceof Element
+      ? target.closest('[data-blb-test-diagnostics]')
+      : target?.parentElement?.closest?.('[data-blb-test-diagnostics]') || null;
+    if (isVerseCueToken(selectionText) && cueTestRoot) {
+      cueTestRoot.setAttribute('data-blb-verse-context-entry', JSON.stringify({
+        selectionText: normalizeSelectionText(selectionText),
+        targetTag: target?.tagName || target?.parentElement?.tagName || '',
+        targetText: normalizeSelectionText(target?.textContent || target?.parentElement?.textContent || '')
+      }));
+    }
     // textContent and Range.toString() omit <br> boundaries. Instagram captions
     // use <br> inside a single inline container, so preserve those boundaries
     // when building both the reference text and the offsets used to match it.
@@ -1917,6 +1931,13 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
       '[itemprop="articleBody"], .dt-post-body, .body.markup, .available-content, .post-content, ' +
       '.entry-content, .article-body, .article-content, .content-body'
     ) || initialNode?.closest?.('article, main, [role="main"]');
+    if (isVerseCueToken(selected) && cueTestRoot) {
+      cueTestRoot.setAttribute('data-blb-verse-context-root', JSON.stringify({
+        messageRootFound: !!messageRoot,
+        messageRootTag: messageRoot?.tagName || '',
+        messageRootText: normalizeSelectionText(messageRoot?.textContent || '').slice(0, 1200)
+      }));
+    }
     // Resolve a numbered-book suffix from its exact live Range before the
     // broader word/context fallbacks. Require an immediately adjacent ordinal
     // on the left and a numeric chapter on the right in this same semantic
