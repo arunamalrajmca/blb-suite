@@ -350,6 +350,7 @@ try {
   commit('change Facebook verse-cue resolver and regression');
   const facebookCue = selectorResult(base);
   assertValue(facebookCue, 'full_browser_suite', false, 'focused Facebook verse-cue fix');
+  assertValue(facebookCue, 'extension_spec_required', false, 'focused Facebook verse-cue fix');
   assertValue(facebookCue, 'changed_browser_specs', '', 'focused Facebook verse-cue fix');
   assertValue(facebookCue, 'group_a_changed_browser_specs', '', 'focused Facebook verse-cue fix');
   assertValue(facebookCue, 'group_a_required', false, 'focused Facebook verse-cue fix');
