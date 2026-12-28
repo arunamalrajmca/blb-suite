@@ -413,7 +413,6 @@ test.describe('Alt+B toggle enforcement', () => {
     await page.evaluate(() => {
       const fixture = document.createElement('div');
       fixture.id = 'blb-e2e-facebook-verse-cue-ranges';
-      fixture.setAttribute('data-blb-test-diagnostics', 'true');
       fixture.innerHTML = '<div role="article"><div data-ad-comet-preview="message"><div><span dir="auto"><div tabindex="-1"><div><span>After having instructed Titus to hold fast the faithful word (<span><em>Titus 1:9</em></span>), Paul continues:</span></div></div><div tabindex="-1"><div><span>“For there are many unruly and vain talkers and deceivers...”</span></div></div><div tabindex="-1"><div><span>Let’s break this down:</span></div></div><ul><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-10">Verses 10-11</em></span> Paul follows with the potential need from the faithful word.</span></div></li></div><div tabindex="-1"><li><div><span>Paul’s instruction regarding those continuing to preach this message.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-12">Verses 12-13a</em></span>, Paul makes a very odd statement about the Cretian prophet.</span></div></li></div><div tabindex="-1"><li><div><span>Following in what are <span><em id="fb-titus-cue-13">Verses 13b-14</em></span>, Paul provides the remedy.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-upper">VS. 10-11</em></span> the same range is referenced.</span></div></li></div><div tabindex="-1"><li><div><span>In what are <span><em id="fb-titus-cue-vs-lower">vs 12-13</em></span> the next range is referenced.</span></div></li></div></ul></span></div></div></div>';
       document.body.appendChild(fixture);
     });
@@ -481,24 +480,10 @@ test.describe('Alt+B toggle enforcement', () => {
           delete document.caretRangeFromPoint;
         });
       }
-      await page.waitForTimeout(300);
-      const cueDiagnostics = await page.locator('#blb-e2e-facebook-verse-cue-ranges').evaluate(element => ({
-        sendError: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-send-error'),
-        response: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-response'),
-        dispatch: element.getAttribute('data-blb-verse-context-dispatch'),
-        entry: element.getAttribute('data-blb-verse-context-entry'),
-        range: element.getAttribute('data-blb-verse-context-range'),
-        root: element.getAttribute('data-blb-verse-context-root'),
-        error: element.getAttribute('data-blb-verse-context-error'),
-        cue: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-diagnostic'),
-        resolution: element.querySelector('[data-ad-comet-preview="message"]')?.getAttribute('data-blb-verse-context-resolution')
-      }));
-      console.log('FACEBOOK_VERSE_CUE_DIAGNOSTIC ' + JSON.stringify({selector, cueDiagnostics}));
       await activateBlbTabForPath(extensionWorker, expectedPath, {
         fragment: selector,
         selector: '#blb-e2e-facebook-verse-cue-ranges',
-        selectedText: await page.evaluate(() => window.getSelection?.().toString() || ''),
-        cueDiagnostics
+        selectedText: await page.evaluate(() => window.getSelection?.().toString() || '')
       });
       const openedPaths = await extensionWorker.evaluate((beforeIds) => chrome.tabs.query({}).then(tabs =>
         tabs.filter(tab => !beforeIds.includes(tab.id)).map(tab => {
