@@ -2842,11 +2842,11 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
           let textNode;
           while ((textNode = walker.nextNode())) {
             const value = String(textNode.nodeValue || '');
-            const leading = value.match(/^\\s*/)?.[0].length || 0;
-            const cue = value.slice(leading).match(/^(verses?|vs\\.?|v\\.?)(?=\\s+\\d)/i);
+            const leading = value.match(/^\s*/)?.[0].length || 0;
+            const cue = value.slice(leading).match(/^(verses?|vs\.?|v\.?)(?=\s+\d)/i);
             if (!cue || normalizeDoubleClickToken(cue[1]) !== normalizeDoubleClickToken(selected)) continue;
             const afterCue = value.slice(leading + cue[0].length);
-            if (!/^\\s+\\d{1,3}/.test(afterCue)) continue;
+            if (!/^\s+\d{1,3}/.test(afterCue)) continue;
             const range = document.createRange();
             range.setStart(textNode, leading);
             range.setEnd(textNode, leading + cue[0].length);
@@ -2865,7 +2865,7 @@ function getDoubleClickBlockContextReference(selectionText, target, event = null
             const targetText = normalizeSelectionText(clickedWordText || initialNode?.textContent || '').normalize('NFKC').toLowerCase();
             // Never use a non-empty selection left behind by a prior double-click
             // as the location of the current gesture.
-            if (targetText && !/\\s/.test(targetText) && liveText !== targetText) return null;
+            if (targetText && !/\s/.test(targetText) && liveText !== targetText) return null;
             const range = liveSelection.getRangeAt(0);
             return messageRoot.contains(range.startContainer) ? range : null;
           })());
