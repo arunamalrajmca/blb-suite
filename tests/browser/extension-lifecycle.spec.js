@@ -1005,6 +1005,18 @@ test('@failure-first Right-click preserves a selected reference after transient 
     redirectEnabled:false
   });
   await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  // Wait for the resident page-selection message handler before exercising
+  // the failure/retry path; DOM fallback reads must not hide an unready bundle.
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return false;
+    try {
+      const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+      return response?.ok === true;
+    } catch (_) {
+      return false;
+    }
+  }), {timeout:10000}).toBe(true);
   await page.evaluate(() => {
     const p=document.createElement('p');
     p.id='right-click-recovery-reference';
