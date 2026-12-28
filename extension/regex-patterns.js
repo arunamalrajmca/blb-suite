@@ -59,20 +59,14 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_S
 // Trusted Bible-related hosts bypass URL-path/query keyword suppression.
 // Curated sensitive-hostname rules remain intact.
 const BLB_TRUSTED_HOSTNAME_PREFIX_KEYWORDS = Object.freeze(["bible","church","grace","faith","midacts","bapti","gospel","jesus","christ","lord","salvation","peace","apost","jehovah","scripture","biblical","ministry","disciple","messiah","calvary","chapel"]);
-const BLB_TRUSTED_BOOK_HOSTNAME_KEYWORDS = Object.freeze(["1-chr","1-chronicles","1-co","1-cor","1-corinthians","1-jhn","1-jn","1-john","1-kgs","1-ki","1-kings","1-pet","1-peter","1-pt","1-sa","1-sam","1-samuel","1-th","1-thes","1-thess","1-thessalonians","1-ti","1-tim","1-timothy","1ch","1chr","1co","1cor","1jn","1jo","1kgs","1ki","1pe","1pet","1sa","1sam","1th","1thess","1ti","1tim","2-chr","2-chronicles","2-co","2-cor","2-corinthians","2-jhn","2-jn","2-john","2-kgs","2-ki","2-kings","2-pet","2-peter","2-pt","2-sa","2-sam","2-samuel","2-th","2-thes","2-thess","2-thessalonians","2-ti","2-tim","2-timothy","2ch","2chr","2co","2cor","2jn","2jo","2kgs","2ki","2pe","2pet","2sa","2sam","2th","2thess","2ti","2tim","3-jhn","3-jn","3-john","3jn","3jo","act","acts","amo","amos","col","colossians","dan","daniel","deu","deut","deuteronomy","ecc","eccl","ecclesiastes","eph","ephesians","est","esth","esther","exo","exod","exodus","eze","ezek","ezekiel","ezr","ezra","gal","galatians","gen","genesis","hab","habakkuk","hag","haggai","heb","hebrews","hos","hosea","isa","isaiah","james","jas","jde","jdg","jer","jeremiah","jhn","job","joe","joel","john","jon","jonah","jos","josh","joshua","jud","jude","judg","judges","lam","lamentations","lev","leviticus","luk","luke","mal","malachi","mar","mark","mat","matt","matthew","mic","micah","nah","nahum","neh","nehemiah","num","numbers","oba","obad","obadiah","phil","philemon","philippians","phl","phlm","phm","php","pro","prov","proverbs","psa","psalm","psalms","pss","rev","revelation","rom","romans","rth","rut","ruth","sng","sol","song","song-of-solomon","tit","titus","zec","zech","zechariah","zep","zeph","zephaniah"]);
-const BLB_TRUSTED_HOSTNAME_KEYWORDS = Object.freeze([...BLB_TRUSTED_HOSTNAME_PREFIX_KEYWORDS, ...BLB_TRUSTED_BOOK_HOSTNAME_KEYWORDS]);
+const BLB_TRUSTED_HOSTNAME_KEYWORDS = BLB_TRUSTED_HOSTNAME_PREFIX_KEYWORDS;
 function isTrustedBibleRelatedHostname(value) {
   let host = String(value || '').trim().toLowerCase();
 
-  // Match complete hostname tokens (including hyphenated aliases), never arbitrary substrings.
-  // This prevents short book aliases such as `job` or `act` matching `jobs` or `contact`.
-  // Preserve intentional broad matching for Christian/Bible-related terms such as
-  // christ -> Christian and apost -> apostolic. Book names and aliases use
-  // complete hostname tokens to avoid collisions with ordinary words.
-  return BLB_TRUSTED_HOSTNAME_PREFIX_KEYWORDS.some(keyword => host.includes(keyword)) ||
-    BLB_TRUSTED_BOOK_HOSTNAME_KEYWORDS.some(keyword =>
-      new RegExp('(?:^|[.-])' + keyword + '(?:$|[.-])', 'i').test(host)
-    );
+  // Keep only the general Bible/Christian hostname fragments. Individual book
+  // names and aliases are intentionally excluded because ordinary sites can
+  // use the same words (for example, song, job, or acts).
+  return BLB_TRUSTED_HOSTNAME_PREFIX_KEYWORDS.some(keyword => host.includes(keyword));
 }
 // A one-entry cache avoids repeating URL parsing for the same document URL
 // across independent startup feature gates. Exact-key comparison means a URL
