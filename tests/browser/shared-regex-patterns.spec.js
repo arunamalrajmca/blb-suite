@@ -873,11 +873,11 @@ test('trusted hostname keywords stay synchronized with canonical book names, URL
   const result = await extensionWorker.evaluate(() => {
     const expected = new Set();
     for (const book of BOOKS) {
-      expected.add(String(book.name).toLowerCase().replace(/\\s+/g, '-'));
+      expected.add(String(book.name).toLowerCase().replaceAll(' ', '-'));
       expected.add(String(book.urlKey).toLowerCase());
     }
     for (const alias of Object.keys(BOOK_ALIASES || {})) {
-      if (alias.trim().length >= 3) expected.add(alias.toLowerCase().trim().replace(/\\s+/g, '-'));
+      if (alias.trim().length >= 3) expected.add(alias.toLowerCase().trim().replaceAll(' ', '-'));
     }
     return [...expected].filter(keyword => !BLBShared.trustedHostnameKeywords.includes(keyword));
   });
