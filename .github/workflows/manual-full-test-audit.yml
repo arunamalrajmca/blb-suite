@@ -269,7 +269,7 @@ jobs:
           title_count=$(grep -F -c 'MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled' "$preflight_log" || true)
           echo "MultiVerse preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
           if [[ "$preflight_status" -ne 0 || -z "$summary" || "$title_count" -lt 1 ]]; then
-            echo "::error::MultiVerse clipboard preflight did not pass exactly once; the full browser shards will still run."
+            echo "::error::MultiVerse clipboard preflight failed or its test title was absent; the full browser shards will still run."
             exit 1
           fi
 
