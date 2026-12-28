@@ -11,7 +11,12 @@ async function prepareDoubleClickPage(page, extensionStorage, extensionWorker, h
   // otherwise this document can load before Chrome knows to inject the bundle.
   await expect.poll(() => extensionWorker.evaluate(async () => {
     const scripts = await chrome.scripting.getRegisteredContentScripts();
-    return scripts.some(script => (script.matches || []).includes('https://example.com/*'));
+    return scripts.some(script =>
+      (script.matches || []).includes('https://example.com/*') &&
+      script.world !== 'MAIN' &&
+      Array.isArray(script.js) &&
+      script.js.includes('content.js')
+    );
   }), { timeout: 15000 }).toBe(true);
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
   // DOMContentLoaded does not guarantee that the asynchronous content-script
