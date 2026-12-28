@@ -359,7 +359,9 @@ test.describe('Alt+B toggle enforcement', () => {
           catch (_) { return false; }
         }).map(tab => tab.id)
       ));
-      await page.locator(selector).dblclick({ position: { x: 18, y: 8 } });
+      // Use the token center: the chapter token is a single digit and
+      // an x=18 offset spills into the adjacent inline span.
+      await page.locator(selector).dblclick();
       try {
         await activateBlbTabForPath(extensionWorker, expectedPath, {
           fragment: selector,
