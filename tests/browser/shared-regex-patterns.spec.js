@@ -843,7 +843,7 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
 });
 
 test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
-  const keywords = ['midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah', 'scripture', 'biblical', 'christianity', 'ministry', 'apostolic', 'disciple', 'messiah', 'calvary', 'chapel'];
+  const keywords = ['midacts', 'bapti', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apost', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel'];
   const result = await extensionWorker.evaluate(keywords => keywords.map(keyword => {
     const hostname = keyword + '.example';
     return {
