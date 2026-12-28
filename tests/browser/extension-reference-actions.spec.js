@@ -2146,7 +2146,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             if (url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && (url.searchParams.get('Criteria') || '').toLowerCase() === expected.toLowerCase()
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"')
               && tab.id != null) {
               await chrome.tabs.remove(tab.id);
             }
