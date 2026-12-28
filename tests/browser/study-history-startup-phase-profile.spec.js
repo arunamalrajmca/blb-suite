@@ -141,7 +141,8 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully').toBe(true);\n        expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully').toBe(true);
+        expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
@@ -151,7 +152,8 @@ test('attribute popup startup cost for empty versus populated Study history', as
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
-          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs,\n          startupRefreshResult:popupMetrics.startupRefreshResult};
+          populateTopicsMs:popupMetrics.populateTopicsMs,popupRefreshTotalMs:popupMetrics.refreshStudyStateMs,
+          startupRefreshResult:popupMetrics.startupRefreshResult};
         rows.push(row); fs.appendFileSync(outputPath,JSON.stringify(row)+'\n'); console.log('BLB_STUDY_HISTORY_PHASE_SAMPLE '+JSON.stringify(row));
       }finally{await page.close();}
     }
