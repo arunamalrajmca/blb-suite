@@ -136,13 +136,24 @@ async function installMultiVerseCopyFixture(context) {
 }
 
 test('MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled', async ({
-  page, context, extensionStorage
+  page, context, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
   await extensionStorage.set({masterEnabled:false});
   await installMultiVerseCopyFixture(context);
   await page.goto(TOOL_URL, {waitUntil:'domcontentloaded'});
-  await page.waitForTimeout(500);
+  // The initial OFF assertion is meaningful only after content.js and its
+  // MultiVerse copy listener have completed their startup handshake.
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return false;
+    try {
+      const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+      return response?.ok === true;
+    } catch (_) {
+      return false;
+    }
+  }), {timeout:10000}).toBe(true);
 
   await page.locator('#copyButton').click();
   const whileOff = await page.evaluate(() => window.__multiVerseCopyResult);
@@ -150,9 +161,12 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   expect(whileOff.html).toBe('');
 
   await extensionStorage.set({masterEnabled:true});
-  await page.waitForTimeout(150);
-
-  await page.locator('#copyButton').click();
+  // Wait on observable behavior instead of assuming storage.onChanged has
+  // propagated within a fixed sleep. Each poll makes a fresh native Copy attempt.
+  await expect.poll(async () => {
+    await page.locator('#copyButton').click();
+    return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === true);
+  }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
   const afterReenable = await page.evaluate(() => window.__multiVerseCopyResult);
   expect(afterReenable.prevented).toBe(true);
   expect(afterReenable.plain).toBe('(John 3:16)');
