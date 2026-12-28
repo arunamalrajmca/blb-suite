@@ -7037,43 +7037,59 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // extraction. The latter performs corpus lookups and scans the selected
     // text synchronously; on PDF selections it must not sit in front of the
     // first visible reference tab.
-    const referenceOpen = openBlbMultiVerseRefs(
-      combinedRefs,
-      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
-    );
-    const studyCapture = recordStudyRefs(combinedRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
-
-    // Give the destination-tab path its first asynchronous turn before
-    // running residual-text / Criteria work. Keep that work after the
-    // reference tab is opened, since it is optional to the primary action.
-    await referenceOpen;
-    await studyCapture;
+    // Resolve the optional residual single-verse match before submitting the
+    // MultiVerse handoff. If it uniquely identifies a verse, include it in the
+    // same reference set instead of opening a second individual-verse tab.
+    // The corpus load is required for both the match and cited-verse removal.
     await ensureKjvVerseCorpusLoaded();
-
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
     let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
-    // Preserve the established direct-navigation rule: if the complete
-    // residual phrase uniquely identifies one KJV verse, open that verse.
-    // Otherwise use the same complete residual-prose Criteria extractor as
-    // classifySelectionForBlb. This happens only after MultiVerse opens.
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     const uniqueResidualMatch = residualPhrase
       ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
       : null;
+
+    let multiverseRefs = combinedRefs;
+    let residualVerseAdded = false;
     if (uniqueResidualMatch) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      if (book) {
-        await openBlbDestination(
-          `${BLB_HOME_URL}kjv/${book.urlKey}/${Number(uniqueResidualMatch[1])}/${Number(uniqueResidualMatch[2])}/`,
-          false,
-          false
-        );
+      const chapter = Number(uniqueResidualMatch[1]);
+      const verse = Number(uniqueResidualMatch[2]);
+      const resolved = book && resolveBibleReference(book.name, chapter, verse, verse);
+      if (resolved?.url) {
+        multiverseRefs = [...combinedRefs, {
+          book:book.name,
+          bookNumber:Number(book.bookNumber),
+          chapter,
+          from:verse,
+          to:verse,
+          version:'kjv',
+          url:resolved.url,
+          text:residualText
+        }];
+        residualVerseAdded = true;
       }
-    } else {
+    }
+
+    // Submit exactly one MultiVerse request containing the explicit citations
+    // and any uniquely resolved residual verse. Study capture follows the same
+    // combined set so the saved session matches the opened MultiVerse.
+    const referenceOpen = openBlbMultiVerseRefs(
+      multiverseRefs,
+      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
+    );
+    const studyCapture = recordStudyRefs(multiverseRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
+    await referenceOpen;
+    await studyCapture;
+
+    // A unique residual verse is now part of the single MultiVerse view; do
+    // not open it separately. Otherwise preserve the existing residual
+    // Criteria Search behavior.
+    if (!residualVerseAdded) {
       const criteriaQuery = await extractKjvPassageSearchQuery(
         residualText,
         excludedVerseTexts,
