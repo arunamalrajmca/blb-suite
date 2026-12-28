@@ -842,8 +842,8 @@ test('trusted Bible-related hostnames bypass sensitive URL keyword suppression',
   )).toBe(true);
 });
 
-test('additional Christian hostname keywords are trusted and bypass URL-keyword suppression', async ({ extensionWorker }) => {
-  const keywords = ['gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'apostle', 'disciples', 'jehovah', 'scripture', 'biblical', 'christianity', 'ministry', 'apostolic', 'disciple', 'messiah', 'calvary', 'chapel'];
+test('general Christian hostname fragments include Mid-Acts, Baptist, and apostle prefixes', async ({ extensionWorker }) => {
+  const keywords = ['midacts', 'bapti', 'apost', 'gospel', 'jesus', 'christ', 'lord', 'salvation', 'peace', 'jehovah', 'scripture', 'biblical', 'ministry', 'disciple', 'messiah', 'calvary', 'chapel'];
   const result = await extensionWorker.evaluate(keywords => keywords.map(keyword => {
     const hostname = keyword + '.example';
     return {
@@ -858,9 +858,13 @@ test('additional Christian hostname keywords are trusted and bypass URL-keyword 
     trusted: true,
     sensitiveUrl: false
   })));
-  expect(await extensionWorker.evaluate(() =>
-    BLBShared.isTrustedBibleRelatedHostname('example.com')
-  )).toBe(false);
+  expect(await extensionWorker.evaluate(() => ({
+    christian: BLBShared.isTrustedBibleRelatedHostname('christian.example'),
+    christianity: BLBShared.isTrustedBibleRelatedHostname('christianity.example'),
+    disciples: BLBShared.isTrustedBibleRelatedHostname('disciples.example'),
+    apostolic: BLBShared.isTrustedBibleRelatedHostname('apostolic.example'),
+    unrelated: BLBShared.isTrustedBibleRelatedHostname('example.com')
+  }))).toEqual({christian:true, christianity:true, disciples:true, apostolic:true, unrelated:false});
 });
 
 test('dynamic registration pre-injection exclusions follow the shared hostname and URL-keyword policy', async ({ extensionWorker }) => {
