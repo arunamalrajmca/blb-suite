@@ -1312,12 +1312,15 @@ test('ambiguous mixed-reference residual wording retains the classifier Criteria
   expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
 });
 
-test('unique mixed-reference residual wording still opens its single KJV verse directly', async ({ extensionWorker }) => {
+test('unique mixed-reference residual wording is included in the single MultiVerse request', async ({ extensionWorker }) => {
   const selection = 'Romans 3:23 and John 3:16 — young man named Eutychus';
   const result = await captureMixedReferenceDestinations(extensionWorker, selection);
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
-  expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(1);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/act/20/9/')
+  ]));
+  expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(0);
 });
 
 test('targeted exact KJV follow-up clauses resolve to their expected live BLB results', async ({ extensionWorker, page }, testInfo) => {

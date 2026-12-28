@@ -2008,11 +2008,10 @@ test('multi-reference selections route unique residual KJV wording directly whil
   });
 
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.map(item => item.url)).toEqual([
-    expect.stringMatching(/\/kjv\/act\/20\/9\/$/)
-  ]);
-  expect(result.destinations[0].activeIfNew).toBe(false);
-  expect(result.destinations[0].activateExisting).toBe(false);
+  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/act/20/9/')
+  ]));
+  expect(result.destinations).toHaveLength(0);
 });
 
 test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {
