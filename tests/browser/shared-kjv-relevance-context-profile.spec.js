@@ -495,21 +495,56 @@ test('profile one-pass MultiVerse exclusion construction against the current per
       }
       return {ids, comparisons:corpusEntriesVisited + rangeComparisons, corpusEntriesVisited, rangeComparisons};
     };
+    const buildOnePassNumeric = () => {
+      const ids = new Set();
+      const rangesByChapter = new Map();
+      let rangeComparisons = 0;
+      for (const ref of refs) {
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
+        const key = normalized.book * 1000 + normalized.chapter;
+        let ranges = rangesByChapter.get(key);
+        if (!ranges) { ranges = []; rangesByChapter.set(key, ranges); }
+        ranges.push([normalized.from, normalized.to]);
+      }
+      let corpusEntriesVisited = 0;
+      for (const verse of corpus) {
+        corpusEntriesVisited++;
+        const ranges = rangesByChapter.get(verse[0] * 1000 + verse[1]);
+        if (!ranges) continue;
+        const verseNumber = verse[2];
+        for (const [from, to] of ranges) {
+          rangeComparisons++;
+          if (verseNumber >= from && verseNumber <= to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+            break;
+          }
+        }
+      }
+      return {ids, comparisons:corpusEntriesVisited + rangeComparisons, corpusEntriesVisited, rangeComparisons};
+    };
     const baselineSamples = [];
     const onePassSamples = [];
+    const numericSamples = [];
     for (let sample = 0; sample < 21; sample++) {
-      if (sample % 2 === 0) {
-        let start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
-        start = performance.now(); onePassSamples.push({ ...buildOnePass(), elapsedMs:performance.now()-start });
-      } else {
-        let start = performance.now(); onePassSamples.push({ ...buildOnePass(), elapsedMs:performance.now()-start });
-        start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
+      const variants = sample % 3 === 0
+        ? [['baseline', buildCurrent, baselineSamples], ['onePass', buildOnePass, onePassSamples], ['numeric', buildOnePassNumeric, numericSamples]]
+        : sample % 3 === 1
+          ? [['onePass', buildOnePass, onePassSamples], ['numeric', buildOnePassNumeric, numericSamples], ['baseline', buildCurrent, baselineSamples]]
+          : [['numeric', buildOnePassNumeric, numericSamples], ['baseline', buildCurrent, baselineSamples], ['onePass', buildOnePass, onePassSamples]];
+      for (const [, build, samples] of variants) {
+        const start = performance.now();
+        const built = build();
+        samples.push({...built, elapsedMs:performance.now()-start});
       }
     }
     const baselineIds = buildCurrent().ids;
     const onePassResult = buildOnePass();
+    const numericResult = buildOnePassNumeric();
     const sameSet = baselineIds.size === onePassResult.ids.size &&
       [...baselineIds].every(id => onePassResult.ids.has(id));
+    const sameNumericSet = baselineIds.size === numericResult.ids.size &&
+      [...baselineIds].every(id => numericResult.ids.has(id));
     const median = values => {
       const sortedValues = [...values].sort((a,b)=>a-b);
       return sortedValues[Math.floor(sortedValues.length/2)];
@@ -536,6 +571,13 @@ test('profile one-pass MultiVerse exclusion construction against the current per
         medianCorpusEntriesVisited:median(onePassSamples.map(item=>item.corpusEntriesVisited)),
         medianRangeComparisons:median(onePassSamples.map(item=>item.rangeComparisons))
       },
+      numericOnePass:{
+        medianMs:Number(median(numericSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianTotalComparisons:median(numericSamples.map(item=>item.comparisons)),
+        medianCorpusEntriesVisited:median(numericSamples.map(item=>item.corpusEntriesVisited)),
+        medianRangeComparisons:median(numericSamples.map(item=>item.rangeComparisons))
+      },
+      sameNumericExcludedVerseSet:sameNumericSet,
       legacyOutputEquivalent:JSON.stringify(baselineLegacy) === JSON.stringify(onePassLegacy),
       genericOutputEquivalent:JSON.stringify(baselineGeneric) === JSON.stringify(onePassGeneric),
       legacyQualifiedCount:baselineLegacy.length,
@@ -543,6 +585,7 @@ test('profile one-pass MultiVerse exclusion construction against the current per
     };
   });
   expect(result.sameExcludedVerseSet).toBe(true);
+  expect(result.sameNumericExcludedVerseSet).toBe(true);
   expect(result.onePass.medianTotalComparisons).toBeLessThan(result.baseline.medianFullCorpusComparisons);
   expect(result.legacyOutputEquivalent).toBe(true);
   expect(result.genericOutputEquivalent).toBe(true);
