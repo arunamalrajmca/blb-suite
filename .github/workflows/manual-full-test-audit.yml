@@ -294,6 +294,28 @@ jobs:
             exit 1
           fi
 
+      # Isolate the Study-history startup phase profiler regression before browser shards.
+      # It is removed from the shard inventory below and remains a required final gate.
+      - name: Preflight Study-history startup phase profiler regression
+        id: study_history_preflight
+        continue-on-error: true
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -uo pipefail
+          preflight_log="$RUNNER_TEMP/blb-study-history-preflight.log"
+          preflight_status=0
+          npx playwright test tests/browser/study-history-startup-phase-profile.spec.js \
+            --grep "attribute popup startup cost for empty versus populated Study history" \
+            --workers=1 --max-failures=1 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+          summary=$(grep -E '^[[:space:]]*1 passed([[:space:]]|$)' "$preflight_log" | tail -n 1 || true)
+          title_count=$(grep -F -c 'attribute popup startup cost for empty versus populated Study history' "$preflight_log" || true)
+          echo "Study-history preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
+          if [[ "$preflight_status" -ne 0 || -z "$summary" || "$title_count" -lt 1 ]]; then
+            echo "::error::Study-history startup phase profiler preflight failed; the remaining browser shards will still run."
+            exit 1
+          fi
+
       # Recheck both historically failing cases in one Playwright invocation.
       # Separate workers retain per-test browser isolation while avoiding a second
       # Playwright startup. Assert the exact two-test inventory and full success.
@@ -510,6 +532,16 @@ jobs:
             fi
             awk 'index($0, "› a real MV3 service-worker termination is recovered by a content-script selection request") == 0' "$test_list" > "$test_list.without-service-worker-preflight"
             mv "$test_list.without-service-worker-preflight" "$test_list"
+
+            # The Study-history startup profiler runs in its own pre-shard preflight.
+            # Remove exactly that test from the shard inventory to avoid a duplicate run.
+            study_history_preflight_count=$(grep -F -c "› attribute popup startup cost for empty versus populated Study history" "$test_list" || true)
+            if [[ "$study_history_preflight_count" -ne 1 ]]; then
+              echo "::error::Expected exactly one Study-history startup profiler test in the browser inventory, found $study_history_preflight_count."
+              exit 1
+            fi
+            awk 'index($0, "› attribute popup startup cost for empty versus populated Study history") == 0' "$test_list" > "$test_list.without-study-history-preflight"
+            mv "$test_list.without-study-history-preflight" "$test_list"
 
             # The MultiVerse clipboard regression already ran in the dedicated
             # preflight step above. Exclude exactly that one test from the eight
@@ -869,6 +901,7 @@ jobs:
           ISOLATED_BROWSER_FAILURES: ${{ steps.isolated_browser_failures.outcome }}
           MULTIVERSE_PREFLIGHT: ${{ steps.multiverse_preflight.outcome }}
           SERVICE_WORKER_PREFLIGHT: ${{ steps.service_worker_preflight.outcome }}
+          STUDY_HISTORY_PREFLIGHT: ${{ steps.study_history_preflight.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
           SELECTION: ${{ steps.selection.outcome }}
@@ -902,6 +935,7 @@ jobs:
             echo "| Prior failures rerun independently | $ISOLATED_BROWSER_FAILURES |"
             echo "| MultiVerse clipboard preflight (also excluded from shards) | $MULTIVERSE_PREFLIGHT |"
             echo "| Service-worker selection wake preflight (excluded from shards) | $SERVICE_WORKER_PREFLIGHT |"
+            echo "| Study-history startup phase profiler preflight (excluded from shards) | $STUDY_HISTORY_PREFLIGHT |"
             echo "| All remaining Playwright browser specs | $BROWSER |"
             echo "| Regression package | $PACKAGE |"
             echo "| Regression resolver | $RESOLVER |"
@@ -910,7 +944,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=0
-          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$SERVICE_WORKER_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
+          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$SERVICE_WORKER_PREFLIGHT" "$STUDY_HISTORY_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
             if [[ "$result" != "success" ]]; then failed=1; fi
           done
           if [[ "$AST_REQUIRED" == "true" && ( "$AST" != "success" || "$AST_CONCURRENCY" != "success" ) ]]; then
