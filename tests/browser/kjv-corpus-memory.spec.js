@@ -111,7 +111,47 @@ async function readServiceWorkerHeap(context, worker) {
 async function measureState(context, worker, extensionPath, stage) {
   const heap = await readServiceWorkerHeap(context, worker);
   const processMemory = readProcessTreeMemory(extensionPath);
-  return { stage, ...heap, ...processMemory };
+  // Report the retained structures that can grow after indexed KJV use.
+  // Counts and logical payload sizes explain heap changes; they are not
+  // substitutes for the post-GC V8 heap measurement above.
+  const cacheState = await worker.evaluate(() => {
+    const summarizePostingCache = cache => {
+      let postingIndexCount = 0;
+      let emptyEntryCount = 0;
+      for (const indexes of cache.values()) {
+        if (!indexes.length) emptyEntryCount++;
+        postingIndexCount += indexes.length;
+      }
+      return {
+        entryCount: cache.size,
+        postingIndexCount,
+        emptyEntryCount,
+        numericPayloadBytesLowerBound: postingIndexCount * 8
+      };
+    };
+    const summarizePhraseCache = cache => {
+      let keyCharacters = 0;
+      for (const key of cache.keys()) keyCharacters += String(key).length;
+      return { entryCount: cache.size, keyCharacters };
+    };
+    let normalizedRangeWordCount = 0;
+    let normalizedRangeTextCharacters = 0;
+    for (const entry of kjvRangeVerseEntryCache.values()) {
+      normalizedRangeWordCount += entry.words.length;
+      normalizedRangeTextCharacters += entry.text.length;
+    }
+    return {
+      decodedWordPostings: summarizePostingCache(kjvResidualWordVerseCache),
+      shortPhraseResults: summarizePhraseCache(kjvResidualShortPhraseCache),
+      phraseOccurrenceCounts: summarizePhraseCache(kjvResidualPhraseCountCache),
+      normalizedRangeVerses: {
+        entryCount: kjvRangeVerseEntryCache.size,
+        normalizedWordCount: normalizedRangeWordCount,
+        textCharacters: normalizedRangeTextCharacters
+      }
+    };
+  });
+  return { stage, ...heap, ...processMemory, cacheState };
 }
 
 async function readRendererHeap(context, page) {
