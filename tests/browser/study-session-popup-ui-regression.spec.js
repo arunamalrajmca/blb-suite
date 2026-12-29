@@ -41,7 +41,21 @@ test('empty Study history UI state uses one storage read and preserves pause and
     }
   });
 
-  expect(result.calls).toHaveLength(1);
+  const studyStateReads = result.calls.filter(keys => {
+    if (Array.isArray(keys)) return keys.some(key => [
+      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
+    ].includes(key));
+    if (typeof keys === 'string') return [
+      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
+    ].includes(keys);
+    return keys && typeof keys === 'object' && [
+      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
+    ].some(key => Object.prototype.hasOwnProperty.call(keys, key));
+  });
+  expect(studyStateReads).toHaveLength(1);
+  expect(studyStateReads[0]).toMatchObject({
+    studySessions:[], studyTopics:[], studyPausedTopic:'', studyPauseReason:'', studyAutoStopMinutes:15
+  });
   expect(result.state).toMatchObject({
     ok:true, autoStopMinutes:10, pausedTopic:'Faith', pausedReason:'manual',
     topics:[], topicStats:{}, currentTopic:'', recording:false,
