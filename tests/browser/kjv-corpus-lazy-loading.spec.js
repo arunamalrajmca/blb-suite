@@ -173,6 +173,8 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   const profilePath = path.resolve(process.cwd(), 'test-results/kjv-corpus-cold-load-profile.json');
   fs.mkdirSync(path.dirname(profilePath), {recursive:true});
   fs.writeFileSync(profilePath, output + '\n');
+  expect(fs.existsSync(profilePath)).toBe(true);
+  expect(JSON.parse(fs.readFileSync(profilePath, 'utf8'))).toEqual(profile);
   await testInfo.attach('kjv-corpus-cold-load-profile.json', {
     body:Buffer.from(output),
     contentType:'application/json'
