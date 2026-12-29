@@ -70,7 +70,7 @@ const test = base.extend({
       );
       replaceOnce(
         '        if (!verse || !verseWords.length) continue;\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
-        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
         'inspected verse attribution'
       );
       replaceOnce(
