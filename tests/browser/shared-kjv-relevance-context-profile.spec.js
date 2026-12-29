@@ -65,7 +65,7 @@ const test = base.extend({
       );
       replaceOnce(
         '      for (const verseIndex of anchorPostings) {',
-        '      const __candidateLoopStarted = performance.now();\n      for (const verseIndex of anchorPostings) {',
+        '      __validationWork.candidateLoopStarted = performance.now();\n      for (const verseIndex of anchorPostings) {',
         'candidate loop timing start'
       );
       replaceOnce(
@@ -90,7 +90,7 @@ const test = base.extend({
       );
       replaceOnce(
         '    const ranked=[...matchesByText.values()].sort((a,b)=>',
-        '    __validationWork.candidateLoopMs += performance.now() - __candidateLoopStarted;\n    const ranked=[...matchesByText.values()].sort((a,b)=>',
+        '    __validationWork.candidateLoopMs += performance.now() - __validationWork.candidateLoopStarted;\n    const ranked=[...matchesByText.values()].sort((a,b)=>',
         'candidate loop timing end'
       );
       replaceOnce(
