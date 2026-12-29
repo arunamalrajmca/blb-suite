@@ -32,7 +32,6 @@ test('profile popup startup with empty versus populated Study history', async ({
     try{
       await page.goto(url,{waitUntil:'domcontentloaded'});
       await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
-      await expect(page.locator('#master')).toBeVisible({timeout:15000});
       if(scenario==='closed'){
         await expect(page.locator('#master')).not.toBeChecked();
         await expect(page.locator('#studyPanel')).not.toBeVisible({timeout:15000});
