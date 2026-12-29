@@ -1154,17 +1154,17 @@ jobs:
             exit 1
           fi
           npx playwright test --list --reporter=list > "$listing" 2>&1
-          sed -nE 's/^[[:space:]]*(\\[[^]]+\\] › [^[:space:]]+\\.spec\\.js:[0-9]+:[0-9]+ › .*)$/\\1/p' "$listing" > "$test_list"
+          sed -nE 's/^[[:space:]]*(\[[^]]+\] › [^[:space:]]+\.spec\.js:[0-9]+:[0-9]+ › .*)$/\1/p' "$listing" > "$test_list"
           selected="$RUNNER_TEMP/shard8-remainder-selected.txt"
           : > "$selected"
           while IFS= read -r title; do
             matches=$(grep -F "$title" "$test_list" || true)
-            match_count=$(printf '%s\\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
+            match_count=$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
             if [[ "$match_count" -ne 1 ]]; then
               echo "::error::Expected exactly one discovered test for '$title'; found $match_count."
               exit 1
             fi
-            printf '%s\\n' "$matches" >> "$selected"
+            match_count=$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
           done < "$titles"
           selected_count=$(wc -l < "$selected" | tr -d ' ')
           if [[ "$selected_count" -ne 36 ]]; then
