@@ -6,10 +6,10 @@ const test = base.extend({
   extensionPath: [async ({extensionPath}, use) => {
     const popupPath = path.join(extensionPath, 'popup.js');
     let popup = fs.readFileSync(popupPath, 'utf8');
-    popup = "globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__ = {studyUiStateMessageCount:0};\\n" + popup;
+    popup = "globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__ = {studyUiStateMessageCount:0};\n" + popup;
     const messageCall = "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});";
     if (popup.split(messageCall).length !== 2) throw new Error('Unable to instrument Study UI message count for hidden-panel profile');
-    popup = popup.replace(messageCall, "    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.studyUiStateMessageCount++;\\n" + messageCall);
+    popup = popup.replace(messageCall, "    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.studyUiStateMessageCount++;\n" + messageCall);
     fs.writeFileSync(popupPath, popup);
     await use(extensionPath);
   }, {scope:'worker'}]
