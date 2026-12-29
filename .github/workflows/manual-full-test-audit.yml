@@ -1182,7 +1182,7 @@ jobs:
           status=0
           npx playwright test --test-list "$RUNNER_TEMP/shard8-remainder-test-list.txt" --workers=4 --reporter=line 2>&1 | tee "$log" || status=$?
           summary=$(grep -E '^[[:space:]]*36 passed([[:space:]]|$)' "$log" | tail -n 1 || true)
-          echo "Remainder run exit=$status; reported starts=$started; summary=${summary:-missing}"
+          echo "Remainder run exit=$status; summary=${summary:-missing}"
           if [[ "$status" -ne 0 || -z "$summary" ]]; then
             echo "::error::The 36-test remainder did not finish with all 36 passing."
             exit 1
