@@ -17,6 +17,38 @@ async function allDownloads(extensionWorker) {
   }));
 }
 
+test('empty Study history UI state uses one storage read and preserves pause and auto-stop defaults', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.clear();
+  const result = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.set({
+      studySessions:[], studyTopics:[], currentStudySessionId:null,
+      studyPausedTopic:'Faith', studyPauseReason:'manual', studyAutoStopMinutes:10
+    });
+    const storage = chrome.storage.local;
+    const originalGet = storage.get.bind(storage);
+    const calls = [];
+    storage.get = function(keys, ...rest) {
+      calls.push(keys);
+      return originalGet(keys, ...rest);
+    };
+    try {
+      const state = await getStudyUiState({includeAutoStopMinutes:true});
+      return {state, calls};
+    } finally {
+      storage.get = originalGet;
+    }
+  });
+
+  expect(result.calls).toHaveLength(1);
+  expect(result.state).toMatchObject({
+    ok:true, autoStopMinutes:10, pausedTopic:'Faith', pausedReason:'manual',
+    topics:[], topicStats:{}, currentTopic:'', recording:false,
+    recordingTopic:'', currentSession:null
+  });
+});
+
 test('Study topic dropdown opens only after an explicit arrow-button action', async ({
   context, extensionId, extensionStorage, extensionWorker
 }) => {
