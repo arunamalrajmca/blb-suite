@@ -173,9 +173,9 @@ for (const path of changed) {
     continue;
   }
   if (path === "tests/browser/criteria-end-to-end-profile.spec.js" && existingBrowserSpecs.has(path) && hasAddedSpecLines(path)) {
-    // This opt-in end-to-end profiler is test-only, but its dedicated PR must
-    // execute it so the timing artifact is actually produced and reviewed.
-    specs.add(path);
+    // Route this test-only profiler through the changed-spec shard so it runs
+    // without widening ordinary feature coverage.
+    changedBrowserSpecs.push(path);
     continue;
   }
   if (browserSpecPattern.test(path)) {
