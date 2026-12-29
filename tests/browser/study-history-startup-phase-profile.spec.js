@@ -79,12 +79,11 @@ const test = base.extend({
     );
     replacePopup(
       "  await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n})();",
-      "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
       "async function refreshStudyState({includeAutoStopMinutes = false, selectedTopicSnapshot = null, selectedTopicGeneration = null} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
-      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
     replacePopup(
