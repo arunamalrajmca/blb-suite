@@ -808,6 +808,7 @@ jobs:
             test-results/generic-clause-evaluation.json
             test-results/shared-kjv-relevance-profile.json
             test-results/kjv-corpus-cold-load-profile.json
+            test-results/kjv-word-index-json-representation-profile.json
             test-results/legacy-criteria-qualification-attribution.json
             test-results/legacy-criteria-qualification-cold-workers.json
             playwright-report/
