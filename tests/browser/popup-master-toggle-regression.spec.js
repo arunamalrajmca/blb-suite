@@ -334,12 +334,13 @@ test('open popup instances synchronize global master-setting changes', async ({
     studyPausedTopic:'',
     studyPauseReason:''
   });
+  await expect.poll(() => secondPopup.evaluate(() => studyState?.topics?.includes('Study data saved while master was OFF'))).toBe(false);
 
   await page.locator('label.master-switch .slider').click();
   await expect(page.locator('#master')).toBeChecked();
   await expect(secondPopup.locator('#master')).toBeChecked();
   await expect(secondPopup.locator('#studyPanel')).toBeVisible();
-  await expect(secondPopup.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
+  await expect.poll(() => secondPopup.evaluate(() => studyState?.topics?.includes('Study data saved while master was OFF'))).toBe(true);
   await secondPopup.close();
 });
 
