@@ -55,7 +55,7 @@ const test = base.extend({
       );
       replaceOnce(
         '    const statementWords=words(statement);',
-        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], postingDecodeMs:0, verseTokenizationMs:0, candidateLoopMs:0, anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
+        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], postingDecodeMs:0, verseTokenizationMs:0, candidateLoopMs:0, yieldWaitMs:0, yieldCount:0, anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
         'validation work initialization'
       );
       replaceOnce(
@@ -80,7 +80,7 @@ const test = base.extend({
       );
       replaceOnce(
         '        if (!verse || !verseWords.length) continue;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
-        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
         'inspected verse attribution'
       );
       replaceOnce(
@@ -351,6 +351,9 @@ test('attribute cold legacy Criteria qualification across fresh service workers'
           medianPostingDecodeMs:Number(median(cold.map(item => item.termTimings[index]?.work?.postingDecodeMs ?? 0)).toFixed(3)),
           medianVerseTokenizationMs:Number(median(cold.map(item => item.termTimings[index]?.work?.verseTokenizationMs ?? 0)).toFixed(3)),
           medianCandidateLoopRemainderMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.work?.candidateLoopMs ?? 0) - (item.termTimings[index]?.work?.verseTokenizationMs ?? 0)))).toFixed(3)),
+          medianYieldWaitMs:Number(median(cold.map(item => item.termTimings[index]?.work?.yieldWaitMs ?? 0)).toFixed(3)),
+          medianYieldCount:median(cold.map(item => item.termTimings[index]?.work?.yieldCount ?? 0)),
+          medianSynchronousCandidateScanMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.work?.candidateLoopMs ?? 0) - (item.termTimings[index]?.work?.verseTokenizationMs ?? 0) - (item.termTimings[index]?.work?.yieldWaitMs ?? 0)))).toFixed(3)),
           medianUnattributedValidationMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.elapsedMs ?? 0) - (item.termTimings[index]?.work?.postingDecodeMs ?? 0) - (item.termTimings[index]?.work?.candidateLoopMs ?? 0)))).toFixed(3)),
           medianDecodedPostingCounts:(cold[0].termTimings[index]?.work?.decodedPostingCounts || []).map((_, postingIndex) =>
             median(cold.map(item => item.termTimings[index]?.work?.decodedPostingCounts?.[postingIndex] ?? 0))
