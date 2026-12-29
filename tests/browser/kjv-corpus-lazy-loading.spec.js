@@ -660,7 +660,12 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         singleWord: singleWord?.slice(0, 3) || null,
         single: single?.slice(0, 3) || null,
         sameVerseOr: sameVerseOr?.slice(0, 3) || null,
-        ambiguous: ambiguous?.slice(0, 3) || null
+        ambiguous: ambiguous?.slice(0, 3) || null,
+        corpusState: {
+          verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          wordVerseIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX,
+          phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
+        }
       };
     });
 
@@ -668,6 +673,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.single).toEqual([55, 3, 16]);
     expect(result.sameVerseOr).toEqual([55, 3, 16]);
     expect(result.ambiguous).toBeNull();
+    expect(result.corpusState).toEqual({verseEntriesLoaded:true, wordVerseIndexLoaded:false, phraseIndexLoaded:false});
   });
 
   test('actual selection routing sends a paragraph with separate KJV quotations to Criteria Search', async ({ extensionWorker }) => {
