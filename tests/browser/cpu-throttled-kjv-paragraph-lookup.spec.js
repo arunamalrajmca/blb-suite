@@ -6,7 +6,6 @@ const path = require('node:path');
 
 const SELECTION_TEXT = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
 const EXPECTED_QUERY = '"the free gift" OR "through christ"';
-const CPU_RATES = [1, 4, 8];
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -44,7 +43,6 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
             ]
           }
         );
-        let throttle;
         try {
           let [worker] = context.serviceWorkers();
           if (!worker) worker = await context.waitForEvent('serviceworker', {timeout:20000});
