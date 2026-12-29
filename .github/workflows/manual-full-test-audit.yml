@@ -667,6 +667,104 @@ jobs:
             echo "BLB_CI_CHECKPOINT_FINGERPRINT=$BLB_CI_CHECKPOINT_FINGERPRINT" >> "$GITHUB_ENV"
             echo "BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT=$BLB_CI_CHECKPOINT_ENVIRONMENT_FINGERPRINT" >> "$GITHUB_ENV"
 
+      # These are the 36 cases that were left unstarted or interrupted when shard 8
+      # stopped at the Study-history startup profiler failure in run 2446.
+      # Run them as a separate pre-shard batch and remove them from the eight shards.
+      - name: Preflight the 36 remaining cases from failed shard 8
+        id: shard8_remainder_preflight
+        if: ${{ steps.browser_prepare.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          set -uo pipefail
+          test_list="$RUNNER_TEMP/blb-playwright-test-list.txt"
+          pending_titles="$RUNNER_TEMP/blb-shard8-remainder-titles.txt"
+          pending_list="$RUNNER_TEMP/blb-shard8-remainder-test-list.txt"
+          preflight_log="$RUNNER_TEMP/blb-shard8-remainder-preflight.log"
+          cat > "$pending_titles" <<'TITLES'
+          BibleProject common homepage aliases remain excluded while nested pages show the button
+          every specialized source-page collector has dedicated button-rendering regression coverage
+          The King's Bible dictionary and concordance pages render the BLB references button
+          Webster's 1828 dictionary entries render the exact BLB references button
+          registered source-page collector remains available regardless of redirect preference
+          Open Bible References in BLB remains visible across redirect changes and follows SUITE master
+          same-tab redirect re-enable restores source-page buttons on every registered host
+          source Bible redirect activates on the same page when the Suite master switch is re-enabled
+          BibleProject homepage stays excluded while nested pages expose Open Bible References in BLB
+          Suite master opt-out removes both registered worlds for guarded source hosts and re-enable restores them
+          SagacityWeb and Rediscover Bible reference clicks reuse the existing BLB destination tab
+          Christianity.com passage click falls back to the source link when the background request fails
+          Christianity.com delayed fallback does not override a newer click
+          The King's Bible passage link falls back when opening the BLB destination fails
+          The King's Bible multi-reference link falls back when its background request fails
+          Study export: rejects empty data, malformed dates, and topics without content without downloading
+          Study Sessions auto-stop reports a rejected save and restores the persisted value
+          Study Sessions topic blur reports when the topic could not be saved
+          Study Sessions retries clearing an orphaned auto-stop alarm after recording stops
+          Study Sessions restores the previous recording when the new recording alarm fails
+          Study Sessions restores the saved auto-stop value when alarm refresh fails
+          Study recording actions and state refresh handle service-worker messaging failures
+          popup rejects the reserved Uncategorized topic without creating a session
+          Ctrl+Enter followed by blur saves a Study note only once
+          deleting a selected topic cannot overwrite a newer selection from another popup
+          clear all cannot overwrite a newer topic selection from another popup
+          manual Stop preserves a newer topic selection made from another popup
+          clearing the topic field preserves a newer topic selection from another popup
+          Start does not begin an outdated topic after another popup selects a newer topic
+          a stale second popup cannot switch an active Study recording to another topic
+          clearing an idle topic field reloads a newer selection from another popup
+          a stale popup Stop button cannot stop a recording started in another popup
+          deleting a recording topic does not remove a replacement recording started during the Stop-to-delete gap
+          Study export: selected Study Topic exports a PDF containing its saved reference and note
+          every shared-registry page-button host shows the exact button on content pages and excludes homepages
+          compare separate versus combined Study auto-stop startup read
+          TITLES
+          : > "$pending_list"
+          expected=36
+          title_count=$(wc -l < "$pending_titles" | tr -d ' ')
+          if [[ "$title_count" -ne "$expected" ]]; then
+            echo "::error::Expected $expected titles for the interrupted shard-8 remainder, found $title_count."
+            exit 1
+          fi
+          while IFS= read -r title; do
+            matches=$(grep -F "› $title" "$test_list" || true)
+            match_count=$(printf '%s\\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
+            if [[ "$match_count" -ne 1 ]]; then
+              echo "::error::Expected exactly one inventory entry for '$title', found $match_count."
+              exit 1
+            fi
+            printf '%s\\n' "$matches" >> "$pending_list"
+          done < "$pending_titles"
+          pending_count=$(wc -l < "$pending_list" | tr -d ' ')
+          if [[ "$pending_count" -ne "$expected" ]]; then
+            echo "::error::Expected exactly $expected isolated test-list entries, found $pending_count."
+            exit 1
+          fi
+
+          # Exclude all 36 from the shard inventory before executing the preflight,
+          # so a failure here cannot cause the same tests to stop a later shard.
+          before_count=$(wc -l < "$test_list" | tr -d ' ')
+          grep -F -x -v -f "$pending_list" "$test_list" > "$test_list.without-shard8-remainder"
+          after_count=$(wc -l < "$test_list.without-shard8-remainder" | tr -d ' ')
+          removed_count=$((before_count - after_count))
+          if [[ "$removed_count" -ne "$expected" ]]; then
+            echo "::error::Expected to remove exactly $expected shard-8 remainder tests, removed $removed_count."
+            exit 1
+          fi
+          mv "$test_list.without-shard8-remainder" "$test_list"
+          echo "Isolated $pending_count tests; shard inventory reduced from $before_count to $after_count."
+
+          preflight_status=0
+          npx playwright test --test-list "$pending_list" --workers=4 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+          summary=$(grep 'Test summary:' "$preflight_log" | tail -n 1 || true)
+          start_count=$(grep -F -c 'START extension-chromium' "$preflight_log" || true)
+          echo "Shard-8 remainder preflight exit=$preflight_status starts=$start_count summary=${summary:-missing}"
+          if [[ "$preflight_status" -ne 0 || "$start_count" -ne "$expected" || "$summary" != *"36/36 completed"* || "$summary" != *"36 passed, 0 failed, 0 skipped"* ]]; then
+            echo "::error::The 36-test shard-8 remainder preflight did not pass every isolated test; the remaining shards will still run."
+            exit 1
+          fi
+
       - name: Restore dedicated browser-shard checkpoint
         id: browser_shard_restore
         if: ${{ steps.browser_prepare.outcome == 'success' }}
@@ -902,6 +1000,7 @@ jobs:
           MULTIVERSE_PREFLIGHT: ${{ steps.multiverse_preflight.outcome }}
           SERVICE_WORKER_PREFLIGHT: ${{ steps.service_worker_preflight.outcome }}
           STUDY_HISTORY_PREFLIGHT: ${{ steps.study_history_preflight.outcome }}
+          SHARD8_REMAINDER_PREFLIGHT: ${{ steps.shard8_remainder_preflight.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
           SELECTION: ${{ steps.selection.outcome }}
@@ -936,6 +1035,7 @@ jobs:
             echo "| MultiVerse clipboard preflight (also excluded from shards) | $MULTIVERSE_PREFLIGHT |"
             echo "| Service-worker selection wake preflight (excluded from shards) | $SERVICE_WORKER_PREFLIGHT |"
             echo "| Study-history startup phase profiler preflight (excluded from shards) | $STUDY_HISTORY_PREFLIGHT |"
+            echo "| 36 previously incomplete shard-8 tests (excluded from shards) | $SHARD8_REMAINDER_PREFLIGHT |"
             echo "| All remaining Playwright browser specs | $BROWSER |"
             echo "| Regression package | $PACKAGE |"
             echo "| Regression resolver | $RESOLVER |"
@@ -944,7 +1044,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=0
-          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$SERVICE_WORKER_PREFLIGHT" "$STUDY_HISTORY_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
+          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$SERVICE_WORKER_PREFLIGHT" "$STUDY_HISTORY_PREFLIGHT" "$SHARD8_REMAINDER_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
             if [[ "$result" != "success" ]]; then failed=1; fi
           done
           if [[ "$AST_REQUIRED" == "true" && ( "$AST" != "success" || "$AST_CONCURRENCY" != "success" ) ]]; then
