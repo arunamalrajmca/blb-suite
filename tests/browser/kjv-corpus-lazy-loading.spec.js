@@ -857,6 +857,57 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(destination.activateExisting).toBe(true);
   });
 
+  test('Show on BLB preserves different-verse OR clauses and retains unique-phrase direct opening', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalOpen = openBlbDestination;
+      const originalMultiVerse = openBlbMultiVerseRefs;
+      const destinations = [];
+      const multiVerseCalls = [];
+      openBlbDestination = async (url, activeIfNew, activateExisting) => {
+        destinations.push({ url, activeIfNew, activateExisting });
+      };
+      openBlbMultiVerseRefs = async (...args) => {
+        multiVerseCalls.push(args);
+        return { ok:true };
+      };
+      const differentVerseQuery = '"Eutychus" OR "all scripture is given by inspiration of God"';
+      const sameVerseQuery = '"all scripture is given" OR "by inspiration of God"';
+      const uniquePhrase = 'For God so loved';
+      try {
+        await openSelectedPdfBibleRefs(differentVerseQuery, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        await openSelectedPdfBibleRefs(sameVerseQuery, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        await openSelectedPdfBibleRefs(uniquePhrase, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        return { destinations, multiVerseCalls };
+      } finally {
+        openBlbDestination = originalOpen;
+        openBlbMultiVerseRefs = originalMultiVerse;
+      }
+    });
+
+    expect(result.multiVerseCalls).toHaveLength(0);
+    expect(result.destinations).toHaveLength(3);
+    expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+    const differentVerseCriteria = decodeURIComponent(
+      result.destinations[0].url.split('Criteria=')[1].split('&')[0].replace(/\\+/g, ' ')
+    );
+    expect(differentVerseCriteria).toBe('"Eutychus" OR "all scripture is given by inspiration of God"');
+    expect(result.destinations[1].url).toContain('/kjv/2ti/3/16/');
+    // Preserve the established unique-phrase behavior confirmed by manual test 5.
+    expect(result.destinations[2].url).toContain('/kjv/jhn/3/16/');
+    expect(result.destinations.every(item =>
+      item.activeIfNew === true && item.activateExisting === true
+    )).toBe(true);
+  });
+
   test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const originalOpen = openBlbDestination;
