@@ -809,6 +809,7 @@ jobs:
             test-results/shared-kjv-relevance-profile.json
             test-results/kjv-corpus-cold-load-profile.json
             test-results/kjv-word-index-json-representation-profile.json
+            test-results/kjv-verse-corpus-format-ab-profile.json
             test-results/kjv-corpus-initialization-phase-profile.json
             test-results/legacy-criteria-qualification-attribution.json
             test-results/legacy-criteria-qualification-cold-workers.json
