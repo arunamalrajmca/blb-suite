@@ -273,6 +273,27 @@ jobs:
             exit 1
           fi
 
+      # Run the single service-worker selection wake regression before the browser shards.
+      # It is intentionally isolated and excluded from the shard inventory until fixed.
+      - name: Preflight service-worker selection wake regression
+        id: service_worker_preflight
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          preflight_log="$RUNNER_TEMP/blb-service-worker-preflight.log"
+          preflight_status=0
+          npx playwright test tests/browser/service-worker-lifecycle.spec.js \
+            --grep "a real MV3 service-worker termination is recovered by a content-script selection request" \
+            --workers=1 --max-failures=1 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+          summary=$(grep -E '^[[:space:]]*1 passed([[:space:]]|$)' "$preflight_log" | tail -n 1 || true)
+          title_count=$(grep -F -c 'a real MV3 service-worker termination is recovered by a content-script selection request' "$preflight_log" || true)
+          echo "Service-worker preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
+          if [[ "$preflight_status" -ne 0 || -z "$summary" || "$title_count" -lt 1 ]]; then
+            echo "::error::Service-worker selection wake preflight failed; the test is excluded from all browser shards."
+            exit 1
+          fi
+
       # Recheck both historically failing cases in one Playwright invocation.
       # Separate workers retain per-test browser isolation while avoiding a second
       # Playwright startup. Assert the exact two-test inventory and full success.
@@ -374,6 +395,7 @@ jobs:
           SCRIPTS: ${{ steps.scripts.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           ISOLATED_BROWSER_FAILURES: ${{ steps.isolated_browser_failures.outcome }}
+          SERVICE_WORKER_PREFLIGHT: ${{ steps.service_worker_preflight.outcome }}
           CORPUS: ${{ steps.corpus.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
@@ -382,7 +404,7 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for name in INVENTORY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
+          for name in INVENTORY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES SERVICE_WORKER_PREFLIGHT CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
             value="${!name}"
             echo "$name=$value"
             if [[ "$value" != "success" ]]; then failed=1; fi
@@ -480,6 +502,16 @@ jobs:
               echo "::error::Expected one each of Alt+B, _self prerender, _blank prerender, native PDF context-menu, native permission prompt, original performance, and batched performance; found $alt_count/$prerender_self_count/$prerender_blank_count/$native_pdf_menu_count/$native_permission_prompt_count/$performance_count/$performance_batch_count."
               exit 1
             fi
+            # The service-worker selection wake regression runs in its own pre-shard
+            # preflight. Keep it out of every shard until its isolated run passes.
+            service_worker_preflight_count=$(grep -F -c "› a real MV3 service-worker termination is recovered by a content-script selection request" "$test_list" || true)
+            if [[ "$service_worker_preflight_count" -ne 1 ]]; then
+              echo "::error::Expected exactly one service-worker selection wake regression in the browser inventory, found $service_worker_preflight_count."
+              exit 1
+            fi
+            awk 'index($0, "› a real MV3 service-worker termination is recovered by a content-script selection request") == 0' "$test_list" > "$test_list.without-service-worker-preflight"
+            mv "$test_list.without-service-worker-preflight" "$test_list"
+
             # The MultiVerse clipboard regression already ran in the dedicated
             # preflight step above. Exclude exactly that one test from the eight
             # shards so it is not run twice and cannot stop a shard prematurely.
@@ -837,6 +869,7 @@ jobs:
           BROWSER: ${{ steps.browser.outcome }}
           ISOLATED_BROWSER_FAILURES: ${{ steps.isolated_browser_failures.outcome }}
           MULTIVERSE_PREFLIGHT: ${{ steps.multiverse_preflight.outcome }}
+          SERVICE_WORKER_PREFLIGHT: ${{ steps.service_worker_preflight.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
           SELECTION: ${{ steps.selection.outcome }}
@@ -869,6 +902,7 @@ jobs:
             echo "| KJV corpus integrity | $CORPUS |"
             echo "| Prior failures rerun independently | $ISOLATED_BROWSER_FAILURES |"
             echo "| MultiVerse clipboard preflight (also excluded from shards) | $MULTIVERSE_PREFLIGHT |"
+            echo "| Service-worker selection wake preflight (excluded from shards) | $SERVICE_WORKER_PREFLIGHT |"
             echo "| All remaining Playwright browser specs | $BROWSER |"
             echo "| Regression package | $PACKAGE |"
             echo "| Regression resolver | $RESOLVER |"
@@ -877,7 +911,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           failed=0
-          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
+          for result in "$INVENTORY" "$BUILD" "$SELECTOR" "$SCRIPTS" "$PYTHON" "$CORPUS" "$ISOLATED_BROWSER_FAILURES" "$MULTIVERSE_PREFLIGHT" "$SERVICE_WORKER_PREFLIGHT" "$BROWSER" "$PACKAGE" "$RESOLVER" "$SELECTION" "$FEATURES"; do
             if [[ "$result" != "success" ]]; then failed=1; fi
           done
           if [[ "$AST_REQUIRED" == "true" && ( "$AST" != "success" || "$AST_CONCURRENCY" != "success" ) ]]; then
