@@ -213,6 +213,7 @@ export const featureSpecs = [
 
 
 export const mappedSpecs = new Set([
+  "tests/browser/criteria-validation-yield-policy.spec.js",
   "tests/browser/shared-kjv-relevance-context-profile.spec.js",
   "tests/browser/double-click-reference-routing.spec.js","tests/browser/conditional-content-script-registration.spec.js", "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/audit-defect-regressions.spec.js",

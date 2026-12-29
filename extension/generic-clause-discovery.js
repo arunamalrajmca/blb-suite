@@ -243,7 +243,9 @@
         const verseWords = indexedContext.getVerseWords(verseIndex);
         const verse = kjvVerses[verseIndex];
         if (!verse || !verseWords.length) continue;
-        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
+        // Small candidate sets complete quickly; avoid a timer yield whose background-worker delay can dwarf the scan itself.
+        // Keep periodic yielding for larger posting lists so long validations remain cooperative.
+        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
         for (const anchorOffset of anchorOffsets) {
           for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {
             if (verseWords[verseStart] !== anchorWord) continue;
