@@ -69,7 +69,8 @@ const test = base.extend({
         'anchor posting attribution'
       );
       replaceOnce(
-        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
+        '        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        __validationWork.inspectedVerseCount++;\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
         '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
         'inspected verse attribution'
       );
