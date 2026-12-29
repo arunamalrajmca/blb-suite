@@ -21,7 +21,7 @@ permissions:
   statuses: write
 
 concurrency:
-  group: full-test-audit-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || github.event.action || 'dispatch' }}
+  group: full-test-audit-${{ github.event.pull_request.number || github.ref }}-${{ inputs.browser_shard8_remainder_only == true && 'shard8-remainder' || github.event.label.name || github.event.action || 'dispatch' }}
   cancel-in-progress: true
 
 jobs:
@@ -1180,7 +1180,7 @@ jobs:
           set -uo pipefail
           log="$RUNNER_TEMP/shard8-remainder-run.log"
           status=0
-          npx playwright test --test-list "$RUNNER_TEMP/shard8-remainder-test-list.txt" --workers=4 --reporter=line 2>&1 | tee "$log" || status=$?
+          npx playwright test --test-list "$RUNNER_TEMP/shard8-remainder-test-list.txt" --workers=4 --max-failures=0 --reporter=line 2>&1 | tee "$log" || status=$?
           summary=$(grep -E '^[[:space:]]*36 passed([[:space:]]|$)' "$log" | tail -n 1 || true)
           echo "Remainder run exit=$status; summary=${summary:-missing}"
           if [[ "$status" -ne 0 || -z "$summary" ]]; then
