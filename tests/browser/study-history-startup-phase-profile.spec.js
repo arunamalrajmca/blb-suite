@@ -110,11 +110,11 @@ const test = base.extend({
     const mainListenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
     if (background.split(mainListenerStart).length !== 2) throw new Error('Unable to mark Study message listener registration');
     background = background.replace(mainListenerStart,
-      "chrome.runtime.onMessage.addListener((message, sender) => {\\n" +
-      "  if (message?.type === 'blbSuiteGetStudyUiState') (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({phase:'pre-handler', senderUrl:sender?.url || ''});\\n" +
-      "  return false;\\n" +
-      "});\\n" +
-      "globalThis.__BLB_STUDY_HISTORY_PROFILE__.listenerRegistrationReached = true;\\n" +
+      "chrome.runtime.onMessage.addListener((message, sender) => {\n" +
+      "  if (message?.type === 'blbSuiteGetStudyUiState') (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({phase:'pre-handler', senderUrl:sender?.url || ''});\n" +
+      "  return false;\n" +
+      "});\n" +
+      "globalThis.__BLB_STUDY_HISTORY_PROFILE__.listenerRegistrationReached = true;\n" +
       mainListenerStart);
     fs.writeFileSync(backgroundPath, background);
 
