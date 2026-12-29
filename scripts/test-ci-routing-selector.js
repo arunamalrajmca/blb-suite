@@ -324,6 +324,7 @@ try {
     'tests/browser/criteria-validation-yield-policy.spec.js',
     'tests/browser/shared-kjv-relevance-context-profile.spec.js',
     'tests/browser/criteria-end-to-end-profile.spec.js',
+    'tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js',
     'tests/browser/test-' + 'only.spec.js'
   ];
   for (const file of fixtures) write(file);
