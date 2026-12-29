@@ -941,6 +941,9 @@ let studyRefreshSerial = 0;
 
 async function refreshStudyState({includeAutoStopMinutes = false} = {}) {
   const serial = ++studyRefreshSerial;
+  // The Study panel is not usable while the master gate is OFF. Invalidate any
+  // in-flight response and avoid waking the service worker for hidden UI state.
+  if (document.getElementById('master')?.checked === false) return false;
   let response;
   let selectedData;
   try {
@@ -1969,10 +1972,12 @@ document.addEventListener('click', event => {
   let isSensitivePopup = false;
   let initialSelectedTopic = '';
   let hasInitialSelectedTopicSnapshot = false;
+  let initialMasterEnabled = true;
   const initialSelectedTopicGeneration = selectedTopicLoadGeneration;
   const initialSettingsGeneration = popupSettingsRefreshGeneration;
   try {
     const initialState = await getState({includeSelectedTopic:true});
+    initialMasterEnabled = initialState.master;
     initialSelectedTopic = initialState.selectedTopic;
     hasInitialSelectedTopicSnapshot = true;
     // A storage/permission event may have completed a newer settings refresh
@@ -1998,6 +2003,7 @@ document.addEventListener('click', event => {
         }),
         chrome.tabs.query({active:true, currentWindow:true}).catch(() => [])
       ]);
+      initialMasterEnabled = saved.masterEnabled !== false;
       initialSelectedTopic = saved[SELECTED_TOPIC_STORAGE_KEY] || '';
       hasInitialSelectedTopicSnapshot = true;
       const url = String(tabs[0]?.url || '');
@@ -2022,7 +2028,7 @@ document.addEventListener('click', event => {
   } finally {
     document.body.classList.remove('popup-loading');
   }
-  if (isSensitivePopup) return;
+  if (isSensitivePopup || !initialMasterEnabled) return;
   if (hasInitialSelectedTopicSnapshot) {
     await loadSelectedTopic(initialSelectedTopic, {
       alreadyRead:true,
