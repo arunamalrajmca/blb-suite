@@ -20,6 +20,12 @@ The dedicated background-startup profiling workflow runs four focused profiles a
 
 Raw JSONL artifacts are retained for independent review. These are fresh-worker startup measurements; they do not represent steady-state event-dispatch latency or long-lived worker memory.
 
+## Dedicated current-main baseline capture
+
+The profiles are enabled by a pull request whose title begins with `[Performance] Background startup profiling`. A normal test-only PR does not run these jobs merely because it contains profiling tests. This dedicated capture uses the exact current-main commit as its PR base and keeps the candidate's shipped extension code unchanged, so the results describe the present baseline rather than claiming an optimization.
+
+Review all four uploaded profile artifacts before proposing any production change. In particular, compare the import-batching A/B and book-alias A/B as paired measurements; the attribution-only profiles identify costs but do not establish that changing those costs is safe or worthwhile.
+
 ## Interpretation and decision rule
 
 - Compare paired deltas and medians, not isolated fastest samples.
