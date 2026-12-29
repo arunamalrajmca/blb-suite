@@ -276,7 +276,7 @@ if (!importMatch) {
   const caseSensitiveFallbackStart = background.indexOf('if (!shouldUseCaseSensitiveRouting(parsed.query)) {');
   const caseSensitiveFallbackEnd = caseSensitiveFallbackStart < 0
     ? -1
-    : background.indexOf('\\n    }', caseSensitiveFallbackStart);
+    : background.indexOf('\n    }', caseSensitiveFallbackStart);
   const caseSensitiveFallback = caseSensitiveFallbackStart < 0 || caseSensitiveFallbackEnd < 0
     ? ''
     : background.slice(caseSensitiveFallbackStart, caseSensitiveFallbackEnd);
