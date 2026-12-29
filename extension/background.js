@@ -6649,6 +6649,23 @@ async function classifySelectionForBlb(selectionText) {
   // citations go to MultiVerse and the KJV wording goes to Criteria Search.
   const extractedRefs = extractBibleRefsFromSelectedTextUncached(source);
 
+  // An explicit BLB Boolean expression is already a complete Criteria query.
+  // Do not let a substantial KJV clause inside one OR branch short-circuit
+  // the other branches through contiguous-passage detection. The shared
+  // Criteria destination resolver will direct-open only when the full
+  // expression resolves uniquely to one verse.
+  if (!extractedRefs.length && hasUnquotedBooleanOperator(source)) {
+    const explicitCriteriaQuery = quoteBlbCriteriaClauses(source);
+    if (explicitCriteriaQuery) {
+      return {
+        valid:true,
+        type:'KJV_PASSAGE',
+        text:explicitCriteriaQuery,
+        kjvPassageQuery:explicitCriteriaQuery
+      };
+    }
+  }
+
   // When there are explicit references, do not let the contiguous KJV-range
   // resolver collapse the entire mixed selection into a single verse. The
   // explicit citations are authoritative, and the remaining selected wording
