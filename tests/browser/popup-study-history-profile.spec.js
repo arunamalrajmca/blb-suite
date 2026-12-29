@@ -19,6 +19,7 @@ test('profile popup startup with empty versus populated Study history', async ({
   })));
   const common={masterEnabled:true,pageSelectionButtonSites:{},doubleClickBlbSites:{},redirectEnabled:false,popupTheme:'dark',currentStudySessionId:null,studyAutoStopMinutes:15,studyPausedTopic:'',studyPauseReason:''};
   const datasets={
+    closed:{...common,masterEnabled:false,studyTopics:[],studySessions:[],studySelectedTopic:''},
     empty:{...common,studyTopics:[],studySessions:[],studySelectedTopic:''},
     populated:{...common,studyTopics:topics,studySessions:sessions,studySelectedTopic:topics[0]}
   };
@@ -31,35 +32,44 @@ test('profile popup startup with empty versus populated Study history', async ({
     try{
       await page.goto(url,{waitUntil:'domcontentloaded'});
       await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
-      await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
-      await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
+      await expect(page.locator('#master')).toBeVisible({timeout:15000});
+      if(scenario==='closed'){
+        await expect(page.locator('#master')).not.toBeChecked();
+        await expect(page.locator('#studyPanel')).not.toBeVisible({timeout:15000});
+      }else{
+        await expect(page.locator('#master')).toBeChecked();
+        await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
+        await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
+      }
       const timing=await page.evaluate(()=>{
         const nav=performance.getEntriesByType('navigation')[0];
         return {domContentLoadedMs:nav?Number(nav.domContentLoadedEventEnd.toFixed(3)):null,
           loadEventMs:nav?Number(nav.loadEventEnd.toFixed(3)):null,
           studyControlsReadyMs:Number(performance.now().toFixed(3)),
-          primaryControlsPresent:Boolean(document.querySelector('#master')&&document.querySelector('#pageButton')&&document.querySelector('#doubleClick')&&document.querySelector('#redirectEnabled')&&document.querySelector('#studyTopic')),
+          studyPanelVisible:Boolean(document.querySelector('#studyPanel')?.getClientRects().length),
+          primaryControlsPresent:Boolean(document.querySelector('#master')&&document.querySelector('#pageButton')&&document.querySelector('#doubleClick')&&document.querySelector('#redirectEnabled')),
           loadingClassRemoved:!document.body.classList.contains('popup-loading')};
       });
       expect(timing.primaryControlsPresent).toBe(true); expect(timing.loadingClassRemoved).toBe(true);
+      expect(timing.studyPanelVisible).toBe(scenario!=='closed');
       const row={sample,scenario,storedSessionCount:datasets[scenario].studySessions.length,storedTopicCount:datasets[scenario].studyTopics.length,wallClockToStudyControlsReadyMs:Date.now()-started,...timing};
       measurements.push(row); fs.appendFileSync(outputPath,JSON.stringify(row)+'\n'); console.log('BLB_POPUP_STUDY_HISTORY_SAMPLE '+JSON.stringify(row));
     }finally{await page.close();}
   };
   for(let sample=1;sample<=sampleCount;sample++){
-    const order=sample%2===0?['populated','empty']:['empty','populated'];
+    const order=sample%2===0?['populated','closed','empty']:['empty','closed','populated'];
     for(const scenario of order) await measure(sample,scenario);
   }
   const summaries={};
-  for(const scenario of ['empty','populated']){
+  for(const scenario of ['closed','empty','populated']){
     const rows=measurements.filter(row=>row.scenario===scenario);
     summaries[scenario]={samples:rows.length,sessions:datasets[scenario].studySessions.length,topics:datasets[scenario].studyTopics.length,
       medianDomContentLoadedMs:Number(median(rows.map(r=>r.domContentLoadedMs)).toFixed(3)),
       medianStudyControlsReadyMs:Number(median(rows.map(r=>r.studyControlsReadyMs)).toFixed(3)),
       medianWallClockToStudyControlsReadyMs:Number(median(rows.map(r=>r.wallClockToStudyControlsReadyMs)).toFixed(3))};
   }
-  const summary={scenario:'interleaved fresh popup documents; persistent Chromium context and worker; empty versus 100 Study sessions',
-    order:'31 paired repetitions with alternating scenario order',samplesPerVariant:sampleCount,
+  const summary={scenario:'interleaved fresh popup documents; persistent Chromium context and worker; Study panel hidden (master OFF) versus empty history versus 100 Study sessions',
+    order:'31 repetitions per variant with rotating scenario order',samplesPerVariant:sampleCount,
     datasetShape:{populatedTopics:topics.length,populatedSessions:sessions.length,refsPerSession:5,strongsPerSession:5,searchTermsPerSession:5,notesPerSession:3},
     summaries,populatedMinusEmptyMedianDelta:{
       domContentLoadedMs:Number((summaries.populated.medianDomContentLoadedMs-summaries.empty.medianDomContentLoadedMs).toFixed(3)),
@@ -67,5 +77,5 @@ test('profile popup startup with empty versus populated Study history', async ({
       wallClockToStudyControlsReadyMs:Number((summaries.populated.medianWallClockToStudyControlsReadyMs-summaries.empty.medianWallClockToStudyControlsReadyMs).toFixed(3))}};
   console.log('BLB_POPUP_STUDY_HISTORY_SUMMARY '+JSON.stringify(summary));
   fs.appendFileSync(outputPath,JSON.stringify({summary})+'\n');
-  expect(measurements).toHaveLength(sampleCount*2);
+  expect(measurements).toHaveLength(sampleCount*3);
 });
