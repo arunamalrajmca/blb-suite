@@ -6683,24 +6683,24 @@ async function classifySelectionForBlb(selectionText) {
       })
     : source;
 
+  // Quoted material is editorially supplied text, not independent paragraph
+  // prose. Remove it before loading cited-verse data: a selection containing
+  // only references and quoted Scripture has no residual text to qualify.
+  remainingText = removeQuotedTextFromSelection(remainingText);
+  const hasResidualWords = /[A-Za-z0-9]/.test(remainingText);
+
   // When a selection contains explicit references, the cited verse text is
   // already represented by those references and must NOT be searched again.
-  // Remove only wording that belongs to the extracted references; unrelated
-  // paragraph text remains eligible for the normal Criteria retrieval.
-  if (extractedRefs.length) await ensureKjvVerseCorpusLoaded();
-  const excludedVerseTexts = extractedRefs.length ? extractedRefs
+  // Removing that wording needs only normalized verse entries; the larger
+  // word-to-verse index is deferred until the residual is long enough for
+  // Criteria qualification below.
+  if (extractedRefs.length && hasResidualWords) await ensureKjvVerseEntriesLoaded();
+  const excludedVerseTexts = extractedRefs.length && hasResidualWords ? extractedRefs
     .map(ref => getKjvVerseTextForSelectionRef(ref))
     .filter(Boolean) : [];
-  if (extractedRefs.length) {
+  if (extractedRefs.length && hasResidualWords) {
     remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
   }
-
-  // Quoted material is editorially supplied text, not independent paragraph
-  // prose. Exclude every quoted segment before Criteria extraction so a quoted
-  // Scripture phrase cannot become a Criteria term merely because it is valid
-  // KJV wording. Unquoted prose remains eligible for generic corpus-derived
-  // term retrieval.
-  remainingText = removeQuotedTextFromSelection(remainingText);
   if (extractedRefs.length) {
     remainingText = normalizeMixedReferenceResidualText(remainingText);
   }
