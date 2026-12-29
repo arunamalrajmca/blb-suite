@@ -655,25 +655,37 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       const singleWord = await findSingleKjvCriteriaQueryMatch('Eutychus');
       const single = await findSingleKjvCriteriaQueryMatch('all scripture is given by inspiration of God');
       const sameVerseOr = await findSingleKjvCriteriaQueryMatch('"all scripture is given" OR "by inspiration of God"');
+      const differentVerseOr = await findSingleKjvCriteriaQueryMatch('"Eutychus" OR "all scripture is given by inspiration of God"');
       const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
+      const resolverCorpusState = {
+        verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX,
+        phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
+      };
+      // A later indexed phrase classification must still load its required word index.
+      const indexedPhrase = await classifySelectionForBlb('For God so loved');
       return {
         singleWord: singleWord?.slice(0, 3) || null,
         single: single?.slice(0, 3) || null,
         sameVerseOr: sameVerseOr?.slice(0, 3) || null,
+        differentVerseOr: differentVerseOr?.slice(0, 3) || null,
         ambiguous: ambiguous?.slice(0, 3) || null,
-        corpusState: {
-          verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-          wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX,
-          phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
-        }
+        resolverCorpusState,
+        indexedPhraseType: indexedPhrase.type,
+        indexedPhraseWordIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX,
+        indexedPhrasePhraseIndexLoaded: !!KJV_CORPUS_PHRASE_INDEX
       };
     });
 
     expect(result.singleWord).toEqual([44, 20, 9]);
     expect(result.single).toEqual([55, 3, 16]);
     expect(result.sameVerseOr).toEqual([55, 3, 16]);
+    expect(result.differentVerseOr).toBeNull();
     expect(result.ambiguous).toBeNull();
-    expect(result.corpusState).toEqual({verseEntriesLoaded:true, wordVerseIndexLoaded:false, phraseIndexLoaded:false});
+    expect(result.resolverCorpusState).toEqual({verseEntriesLoaded:true, wordVerseIndexLoaded:false, phraseIndexLoaded:false});
+    expect(result.indexedPhraseType).toBe('KJV_REFERENCE_RANGE');
+    expect(result.indexedPhraseWordIndexLoaded).toBe(true);
+    expect(result.indexedPhrasePhraseIndexLoaded).toBe(false);
   });
 
   test('actual selection routing sends a paragraph with separate KJV quotations to Criteria Search', async ({ extensionWorker }) => {
