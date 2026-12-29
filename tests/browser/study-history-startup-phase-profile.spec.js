@@ -176,7 +176,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        const workerAtAssertion=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerAtAssertion)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
+        const workerAtAssertion=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null); const activeWorkerDiagnostics=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(error=>({error:String(error)}))}))); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerAtAssertion)+'; activeWorkers='+JSON.stringify(activeWorkerDiagnostics)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
