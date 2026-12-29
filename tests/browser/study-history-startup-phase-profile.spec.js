@@ -183,12 +183,16 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
         expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
+        expect(popupMetrics.refreshSelectedTopicSnapshotReused).toBe(true);
+        expect(popupMetrics.refreshSelectedTopicStorageReadMs).toBe(0);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
           startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
+          refreshSelectedTopicSnapshotReused:popupMetrics.refreshSelectedTopicSnapshotReused,
+          refreshSelectedTopicStorageReadMs:popupMetrics.refreshSelectedTopicStorageReadMs,
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
@@ -199,7 +203,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','startupIifeTotalMs','refreshSelectedTopicStorageReadMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
