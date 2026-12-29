@@ -103,11 +103,11 @@ test('profile popup startup with empty versus populated Study history', async ({
   expect(measurements).toHaveLength(sampleCount*4);
 });
 
-test('load Study state when another popup enables the master switch', async ({context,extensionId,extensionWorker}) => {
+test('load Study state when a second popup enables the master switch', async ({context,extensionId,extensionWorker}) => {
   const topic='Externally Enabled Study Topic';
-  const persisted=await extensionWorker.evaluate(async topic => {
+  await extensionWorker.evaluate(async topic => {
     await chrome.storage.local.set({
-      masterEnabled:false,
+      masterEnabled:true,
       pageSelectionButtonSites:{},
       doubleClickBlbSites:{},
       redirectEnabled:false,
@@ -120,23 +120,36 @@ test('load Study state when another popup enables the master switch', async ({co
       studyPausedTopic:'',
       studyPauseReason:''
     });
-    return await chrome.storage.local.get({masterEnabled:true});
   },topic);
-  expect(persisted.masterEnabled).toBe(false);
-  const page=await context.newPage();
+  const observer=await context.newPage();
+  const controller=await context.newPage();
   try{
-    await page.goto('chrome-extension://'+extensionId+'/popup.html',{waitUntil:'domcontentloaded'});
-    await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
-    await expect(page.locator('#master')).not.toBeChecked();
-    await expect(page.locator('#studyPanel')).not.toBeVisible();
-    expect(await page.evaluate(()=>globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.studyUiStateMessageCount)).toBe(0);
+    await observer.goto('chrome-extension://'+extensionId+'/popup.html',{waitUntil:'domcontentloaded'});
+    await expect(observer.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
+    await expect(observer.locator('#master')).toBeChecked();
+    await expect(observer.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
 
-    await extensionWorker.evaluate(async()=>chrome.storage.local.set({masterEnabled:true}));
-    await expect(page.locator('#master')).toBeChecked({timeout:15000});
-    await expect(page.locator('#studyPanel')).toBeVisible({timeout:15000});
-    await expect(page.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
-    await page.waitForFunction(()=>globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.studyUiStateMessageCount>0,null,{timeout:15000});
+    await observer.locator('#master').click();
+    await expect(observer.locator('#master')).not.toBeChecked({timeout:15000});
+    await expect(observer.locator('#studyPanel')).not.toBeVisible({timeout:15000});
+    await observer.evaluate(()=>{globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.studyUiStateMessageCount=0;});
+
+    await controller.goto('chrome-extension://'+extensionId+'/popup.html',{waitUntil:'domcontentloaded'});
+    await expect(controller.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
+    await expect(controller.locator('#master')).not.toBeChecked();
+    await expect(controller.locator('#studyPanel')).not.toBeVisible();
+
+    await controller.locator('#master').click();
+    await expect(controller.locator('#master')).toBeChecked({timeout:15000});
+    await expect(controller.locator('#studyPanel')).toBeVisible({timeout:15000});
+    await expect(controller.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
+
+    await expect(observer.locator('#master')).toBeChecked({timeout:15000});
+    await expect(observer.locator('#studyPanel')).toBeVisible({timeout:15000});
+    await expect(observer.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
+    await observer.waitForFunction(()=>globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.studyUiStateMessageCount>0,null,{timeout:15000});
   }finally{
-    await page.close();
+    await observer.close();
+    await controller.close();
   }
 });
