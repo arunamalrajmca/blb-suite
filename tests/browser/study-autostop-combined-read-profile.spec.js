@@ -26,10 +26,9 @@ const test = base.extend({
       "async function getStudyUiStateUnlocked() {\n  const data = await getStudySessions();",
       'Study UI state builder'
     );
-    const uiReturnAnchor = "    ok:true,\n      ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),\n      pausedTopic:data.pausedTopic,";
-    const uiReturnReplacement = "    ok:true,\n      autoStopMinutes:data.autoStopMinutes,\n      pausedTopic:data.pausedTopic,";
-    if (service.split(uiReturnAnchor).length !== 2) throw new Error('Unable to instrument both Study UI state return paths');
-    service = service.replaceAll(uiReturnAnchor, uiReturnReplacement);
+    const autoStopReturnAnchor = "...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),";
+    if (service.split(autoStopReturnAnchor).length !== 3) throw new Error('Unable to instrument both Study UI state return paths');
+    service = service.replaceAll(autoStopReturnAnchor, "autoStopMinutes:data.autoStopMinutes,");
     replaceService(
       "async function getStudyAutoStopMinutes() {\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});",
       "async function getStudyAutoStopMinutes() {\n  const __blbAutoStopStartedAt = performance.now();\n  const __blbAutoStopStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});\n  (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__?.autoStopCalls || (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.autoStopCalls=[])).push({storageReadMs:performance.now()-__blbAutoStopStorageStartedAt,totalMs:performance.now()-__blbAutoStopStartedAt});",
