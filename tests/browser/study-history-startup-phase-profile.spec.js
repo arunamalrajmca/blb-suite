@@ -83,6 +83,7 @@ const test = base.extend({
       'popup startup IIFE completion'
     );
     replacePopup(
+      "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const serial = ++studyRefreshSerial;",
       "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
