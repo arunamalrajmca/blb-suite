@@ -426,7 +426,7 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
 });
 
 
-test('profile indexed MultiVerse exclusion construction against the current full-corpus scan', async ({extensionWorker}, testInfo) => {
+test('profile one-pass MultiVerse exclusion construction against the current per-reference corpus scan', async ({extensionWorker}, testInfo) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const corpus = KJV_CORPUS_VERSES;
@@ -441,85 +441,75 @@ test('profile indexed MultiVerse exclusion construction against the current full
       {bookNumber:45, chapter:8, from:1, to:39},
       {bookNumber:1, chapter:1}
     ];
+    const normalizeRef = ref => {
+      const book = Number(ref?.bookNumber);
+      const chapter = Number(ref?.chapter);
+      const from = ref?.from == null ? 1 : Number(ref.from);
+      const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
+      if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
+          !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) return null;
+      return {book, chapter, from, to};
+    };
     const buildCurrent = () => {
       const ids = new Set();
       let comparisons = 0;
       for (const ref of refs) {
-        const book = Number(ref?.bookNumber);
-        const chapter = Number(ref?.chapter);
-        const from = ref?.from == null ? 1 : Number(ref.from);
-        const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
-        if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
-            !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
         for (const verse of corpus) {
           comparisons++;
-          if (Number(verse?.[0]) === book && Number(verse?.[1]) === chapter &&
-              Number(verse?.[2]) >= from && Number(verse?.[2]) <= to) {
+          if (Number(verse?.[0]) === normalized.book && Number(verse?.[1]) === normalized.chapter &&
+              Number(verse?.[2]) >= normalized.from && Number(verse?.[2]) <= normalized.to) {
             ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
           }
         }
       }
       return {ids, comparisons};
     };
-    const buildIndexed = () => {
+    const buildOnePass = () => {
       const ids = new Set();
-      let binarySearchComparisons = 0;
-      let visitedVerses = 0;
-      const lowerBoundChapter = (book, chapter) => {
-        let low = 0, high = corpus.length;
-        while (low < high) {
-          const mid = (low + high) >>> 1;
-          const entry = corpus[mid];
-          binarySearchComparisons++;
-          const before = Number(entry?.[0]) < book ||
-            (Number(entry?.[0]) === book && Number(entry?.[1]) < chapter);
-          if (before) low = mid + 1;
-          else high = mid;
-        }
-        return low;
-      };
+      const rangesByChapter = new Map();
+      let rangeComparisons = 0;
       for (const ref of refs) {
-        const book = Number(ref?.bookNumber);
-        const chapter = Number(ref?.chapter);
-        const from = ref?.from == null ? 1 : Number(ref.from);
-        const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
-        if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
-            !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
-        for (let i = lowerBoundChapter(book, chapter); i < corpus.length; i++) {
-          const verse = corpus[i];
-          const verseBook = Number(verse?.[0]);
-          const verseChapter = Number(verse?.[1]);
-          if (verseBook !== book || verseChapter !== chapter) break;
-          visitedVerses++;
-          const verseNumber = Number(verse?.[2]);
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
+        const key = normalized.book + ':' + normalized.chapter;
+        let ranges = rangesByChapter.get(key);
+        if (!ranges) { ranges = []; rangesByChapter.set(key, ranges); }
+        ranges.push([normalized.from, normalized.to]);
+      }
+      let corpusEntriesVisited = 0;
+      for (const verse of corpus) {
+        corpusEntriesVisited++;
+        const key = Number(verse?.[0]) + ':' + Number(verse?.[1]);
+        const ranges = rangesByChapter.get(key);
+        if (!ranges) continue;
+        const verseNumber = Number(verse?.[2]);
+        for (const [from, to] of ranges) {
+          rangeComparisons++;
           if (verseNumber >= from && verseNumber <= to) {
             ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+            break;
           }
         }
       }
-      return {ids, comparisons:binarySearchComparisons + visitedVerses, binarySearchComparisons, visitedVerses};
+      return {ids, comparisons:corpusEntriesVisited + rangeComparisons, corpusEntriesVisited, rangeComparisons};
     };
-    const sorted = corpus.every((entry, i) => i === 0 ||
-      Number(corpus[i-1]?.[0]) < Number(entry?.[0]) ||
-      (Number(corpus[i-1]?.[0]) === Number(entry?.[0]) &&
-        (Number(corpus[i-1]?.[1]) < Number(entry?.[1]) ||
-          (Number(corpus[i-1]?.[1]) === Number(entry?.[1]) &&
-            Number(corpus[i-1]?.[2]) <= Number(entry?.[2])))));
     const baselineSamples = [];
-    const indexedSamples = [];
+    const onePassSamples = [];
     for (let sample = 0; sample < 21; sample++) {
       if (sample % 2 === 0) {
         let start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
-        start = performance.now(); indexedSamples.push({ ...buildIndexed(), elapsedMs:performance.now()-start });
+        start = performance.now(); onePassSamples.push({ ...buildOnePass(), elapsedMs:performance.now()-start });
       } else {
-        let start = performance.now(); indexedSamples.push({ ...buildIndexed(), elapsedMs:performance.now()-start });
+        let start = performance.now(); onePassSamples.push({ ...buildOnePass(), elapsedMs:performance.now()-start });
         start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
       }
     }
     const baselineIds = buildCurrent().ids;
-    const indexedResult = buildIndexed();
-    const sameSet = baselineIds.size === indexedResult.ids.size &&
-      [...baselineIds].every(id => indexedResult.ids.has(id));
+    const onePassResult = buildOnePass();
+    const sameSet = baselineIds.size === onePassResult.ids.size &&
+      [...baselineIds].every(id => onePassResult.ids.has(id));
     const median = values => {
       const sortedValues = [...values].sort((a,b)=>a-b);
       return sortedValues[Math.floor(sortedValues.length/2)];
@@ -528,33 +518,32 @@ test('profile indexed MultiVerse exclusion construction against the current full
     const residual = 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.';
     const context = discovery.__createIndexedRelevanceContext(corpus, index);
     const baselineLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, baselineIds);
-    const indexedLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, indexedResult.ids);
+    const onePassLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, onePassResult.ids);
     const baselineGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, baselineIds);
-    const indexedGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, indexedResult.ids);
+    const onePassGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, onePassResult.ids);
     return {
-      sortedCorpus:sorted,
       sameExcludedVerseSet:sameSet,
       excludedVerseCount:baselineIds.size,
       validReferenceCount:refs.length,
+      corpusVerseCount:corpus.length,
       baseline:{
         medianMs:Number(median(baselineSamples.map(item=>item.elapsedMs)).toFixed(3)),
         medianFullCorpusComparisons:median(baselineSamples.map(item=>item.comparisons))
       },
-      indexed:{
-        medianMs:Number(median(indexedSamples.map(item=>item.elapsedMs)).toFixed(3)),
-        medianTotalComparisons:median(indexedSamples.map(item=>item.comparisons)),
-        medianBinarySearchComparisons:median(indexedSamples.map(item=>item.binarySearchComparisons)),
-        medianVisitedVerses:median(indexedSamples.map(item=>item.visitedVerses))
+      onePass:{
+        medianMs:Number(median(onePassSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianTotalComparisons:median(onePassSamples.map(item=>item.comparisons)),
+        medianCorpusEntriesVisited:median(onePassSamples.map(item=>item.corpusEntriesVisited)),
+        medianRangeComparisons:median(onePassSamples.map(item=>item.rangeComparisons))
       },
-      legacyOutputEquivalent:JSON.stringify(baselineLegacy) === JSON.stringify(indexedLegacy),
-      genericOutputEquivalent:JSON.stringify(baselineGeneric) === JSON.stringify(indexedGeneric),
+      legacyOutputEquivalent:JSON.stringify(baselineLegacy) === JSON.stringify(onePassLegacy),
+      genericOutputEquivalent:JSON.stringify(baselineGeneric) === JSON.stringify(onePassGeneric),
       legacyQualifiedCount:baselineLegacy.length,
       genericCandidateCount:baselineGeneric.candidates.length
     };
   });
-  expect(result.sortedCorpus).toBe(true);
   expect(result.sameExcludedVerseSet).toBe(true);
-  expect(result.indexed.medianTotalComparisons).toBeLessThan(result.baseline.medianFullCorpusComparisons);
+  expect(result.onePass.medianTotalComparisons).toBeLessThan(result.baseline.medianFullCorpusComparisons);
   expect(result.legacyOutputEquivalent).toBe(true);
   expect(result.genericOutputEquivalent).toBe(true);
   const report = JSON.stringify(result, null, 2);
