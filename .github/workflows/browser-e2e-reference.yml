@@ -807,6 +807,8 @@ jobs:
             test-results/selection-action-timing.json
             test-results/generic-clause-evaluation.json
             test-results/shared-kjv-relevance-profile.json
+            test-results/legacy-criteria-qualification-attribution.json
+            test-results/legacy-criteria-qualification-cold-workers.json
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14
