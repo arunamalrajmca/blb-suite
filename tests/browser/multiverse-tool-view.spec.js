@@ -161,54 +161,20 @@ test('MultiVerse clipboard enhancement resumes on the same page after the master
   // refresh message, so that setup tested injection absence rather than the
   // same-page toggle behavior this regression is intended to cover.
   await extensionStorage.set({masterEnabled:false});
-  await expect.poll(async () => extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
-    if (!tab?.id) return null;
-    const [injected] = await chrome.scripting.executeScript({
-      target:{tabId:tab.id}, world:'ISOLATED',
-      func:() => ({
-        suiteEnabled:typeof suiteEnabled === 'boolean' ? suiteEnabled : null,
-        settingsReady:typeof suiteSettingsReady === 'boolean' ? suiteSettingsReady : null,
-        effectiveEnabled:typeof isSuiteEffectivelyEnabledNow === 'function'
-          ? isSuiteEffectivelyEnabledNow() : null
-      })
-    });
-    return injected?.result || null;
-  }), {timeout:10000}).toMatchObject({suiteEnabled:false,settingsReady:true,effectiveEnabled:false});
-
-  await page.locator('#copyButton').click();
+  // Verify the setting transition through the actual clipboard behavior.
+  // content.js keeps its settings state inside an async initializer, so a
+  // separately injected function cannot read those lexical bindings.
+  await expect.poll(async () => {
+    await page.locator('#copyButton').click();
+    return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === false);
+  }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
   const whileOff = await page.evaluate(() => window.__multiVerseCopyResult);
   expect(whileOff.prevented).toBe(false);
   expect(whileOff.html).toBe('');
 
   await extensionStorage.set({masterEnabled:true});
-  // Read the authoritative feature state from the content script's isolated
-  // world before testing the clipboard event. This distinguishes a storage
-  // propagation failure from a copy-listener/event-routing failure.
-  const enabledState = await expect.poll(async () => extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
-    if (!tab?.id) return null;
-    const [injected] = await chrome.scripting.executeScript({
-      target:{tabId:tab.id},
-      world:'ISOLATED',
-      func:() => ({
-        suiteEnabled:typeof suiteEnabled === 'boolean' ? suiteEnabled : null,
-        settingsReady:typeof suiteSettingsReady === 'boolean' ? suiteSettingsReady : null,
-        effectiveEnabled:typeof isSuiteEffectivelyEnabledNow === 'function'
-          ? isSuiteEffectivelyEnabledNow() : null,
-        copyCleanupInstalled:typeof globalThis.__blbMultiVerseCopyCleanup === 'function'
-      })
-    });
-    return injected?.result || null;
-  }), {timeout:10000}).toMatchObject({
-    suiteEnabled:true,
-    settingsReady:true,
-    effectiveEnabled:true,
-    copyCleanupInstalled:true
-  });
-  expect(enabledState).toBeTruthy();
-  // Wait on observable behavior instead of assuming storage.onChanged has
-  // propagated within a fixed sleep. Each poll makes a fresh native Copy attempt.
+  // Wait on observable behavior instead of inspecting lexical state inside
+  // content.js. Each poll makes a fresh native Copy attempt.
   try {
     await expect.poll(async () => {
       await page.locator('#copyButton').click();
