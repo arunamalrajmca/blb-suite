@@ -278,6 +278,142 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   if (outputPath) fs.writeFileSync(outputPath, output + '\n');
 });
 
+test('attributes cold KJV corpus and word-index initialization phases', async ({ extensionWorker }, testInfo) => {
+  test.setTimeout(120000);
+  const profile = await extensionWorker.evaluate(async () => {
+    const before = {
+      verseEntriesLoaded: Array.isArray(self.KJV_CORPUS_VERSES),
+      wordVerseIndexLoaded: !!self.KJV_CORPUS_WORD_VERSE_INDEX
+    };
+    const originals = new Map();
+    const loaderMetrics = {};
+    for (const name of ['fetchPackagedGzipJson', 'ensureKjvVerseEntriesLoaded', 'ensureKjvWordVerseIndexLoaded']) {
+      const original = globalThis[name];
+      if (typeof original !== 'function') continue;
+      originals.set(name, original);
+      globalThis[name] = async function (...args) {
+        const started = performance.now();
+        try { return await original.apply(this, args); }
+        finally {
+          const item = loaderMetrics[name] || {calls:0,totalMs:0};
+          item.calls++;
+          item.totalMs += performance.now() - started;
+          loaderMetrics[name] = item;
+        }
+      };
+    }
+    const median = values => {
+      const sorted = [...values].sort((a,b)=>a-b);
+      return sorted[Math.floor(sorted.length/2)];
+    };
+    const round = value => Number(value.toFixed(3));
+    const componentProfiles = {};
+    try {
+      if (before.verseEntriesLoaded || before.wordVerseIndexLoaded) {
+        throw new Error('Cold-load attribution requires an initially unloaded corpus and word index');
+      }
+      const coldStarted = performance.now();
+      await Promise.all([ensureKjvVerseEntriesLoaded(), ensureKjvWordVerseIndexLoaded()]);
+      const actualColdLoaderMs = performance.now() - coldStarted;
+
+      for (const filename of ['kjv-corpus-verses.json.gz','kjv-corpus-word-verse-index.json.gz']) {
+        const url = chrome.runtime.getURL(filename);
+        const fetchSamples = [];
+        const decompressSamples = [];
+        const parseSamples = [];
+        const constructSamples = [];
+        let canonicalText = '';
+        let canonicalParsed;
+        let compressedByteCount = 0;
+        for (let repetition=0; repetition<9; repetition++) {
+          const fetchStarted = performance.now();
+          const response = await fetch(url, {cache:'no-store'});
+          if (!response.ok) throw new Error('Unable to fetch ' + filename + ': HTTP ' + response.status);
+          const compressed = await response.arrayBuffer();
+          fetchSamples.push(performance.now()-fetchStarted);
+          compressedByteCount = compressed.byteLength;
+
+          const decompressStarted = performance.now();
+          const text = await new Response(
+            new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
+          ).text();
+          decompressSamples.push(performance.now()-decompressStarted);
+
+          const parseStarted = performance.now();
+          const parsed = JSON.parse(text);
+          parseSamples.push(performance.now()-parseStarted);
+
+          let constructMs = 0;
+          let constructed = parsed;
+          if (filename === 'kjv-corpus-word-verse-index.json.gz') {
+            const constructStarted = performance.now();
+            constructed = Object.fromEntries(parsed);
+            constructMs = performance.now()-constructStarted;
+          }
+          constructSamples.push(constructMs);
+          if (repetition === 0) {
+            canonicalText = text;
+            canonicalParsed = parsed;
+          } else if (filename === 'kjv-corpus-verses.json.gz') {
+            if (parsed.length !== canonicalParsed.length) throw new Error('Corpus parse repeat changed entry count');
+          } else if (Object.keys(constructed).length !== Object.keys(self.KJV_CORPUS_WORD_VERSE_INDEX).length) {
+            throw new Error('Word-index construction repeat changed key count');
+          }
+        }
+        componentProfiles[filename] = {
+          compressedBytes:compressedByteCount,
+          decompressedUtf8Bytes:new TextEncoder().encode(canonicalText).byteLength,
+          parsedEntryCount:Array.isArray(canonicalParsed)?canonicalParsed.length:Object.keys(canonicalParsed).length,
+          medianFetchAndBufferMs:round(median(fetchSamples)),
+          medianDecompressAndDecodeTextMs:round(median(decompressSamples)),
+          medianJsonParseMs:round(median(parseSamples)),
+          medianObjectConstructionMs:round(median(constructSamples)),
+          samples:fetchSamples.map((_,i)=>({
+            repetition:i+1,
+            fetchAndBufferMs:round(fetchSamples[i]),
+            decompressAndDecodeTextMs:round(decompressSamples[i]),
+            jsonParseMs:round(parseSamples[i]),
+            objectConstructionMs:round(constructSamples[i])
+          }))
+        };
+      }
+      return {
+        scenario:'fresh extension worker; first production loader invocation plus nine isolated asset phase samples',
+        before,
+        after:{
+          verseEntriesLoaded:Array.isArray(self.KJV_CORPUS_VERSES),
+          wordVerseIndexLoaded:!!self.KJV_CORPUS_WORD_VERSE_INDEX,
+          verseCount:Array.isArray(self.KJV_CORPUS_VERSES)?self.KJV_CORPUS_VERSES.length:0,
+          wordCount:self.KJV_CORPUS_WORD_VERSE_INDEX?Object.keys(self.KJV_CORPUS_WORD_VERSE_INDEX).length:0
+        },
+        actualColdLoaderMs:round(actualColdLoaderMs),
+        loaderMetrics:Object.fromEntries(Object.entries(loaderMetrics).map(([name,item])=>[name,{
+          calls:item.calls,totalMs:round(item.totalMs)
+        }])),
+        components:componentProfiles
+      };
+    } finally {
+      for (const [name,original] of originals) globalThis[name]=original;
+    }
+  });
+  expect(profile.before.verseEntriesLoaded).toBe(false);
+  expect(profile.before.wordVerseIndexLoaded).toBe(false);
+  expect(profile.after.verseCount).toBe(31102);
+  expect(profile.after.wordCount).toBeGreaterThan(10000);
+  expect(profile.loaderMetrics.ensureKjvVerseEntriesLoaded.calls).toBe(1);
+  expect(profile.loaderMetrics.ensureKjvWordVerseIndexLoaded.calls).toBe(1);
+  expect(profile.components['kjv-corpus-verses.json.gz'].medianJsonParseMs).toBeGreaterThan(0);
+  expect(profile.components['kjv-corpus-word-verse-index.json.gz'].medianObjectConstructionMs).toBeGreaterThan(0);
+  const output=JSON.stringify(profile,null,2);
+  const profilePath=path.resolve(process.cwd(),'test-results/kjv-corpus-initialization-phase-profile.json');
+  fs.mkdirSync(path.dirname(profilePath),{recursive:true});
+  fs.writeFileSync(profilePath,output+'\n');
+  expect(JSON.parse(fs.readFileSync(profilePath,'utf8'))).toEqual(profile);
+  await testInfo.attach('kjv-corpus-initialization-phase-profile.json',{
+    body:Buffer.from(output),contentType:'application/json'
+  });
+});
+
 test('profiles KJV word-index array versus object JSON representation', async ({ extensionWorker }, testInfo) => {
   test.setTimeout(90000);
   const profile = await extensionWorker.evaluate(async () => {
