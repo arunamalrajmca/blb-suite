@@ -184,20 +184,24 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           popup = popup.replace(before, after);
         };
         popup = "globalThis.__BLB_POPUP_STARTUP_PROFILE__ = { scriptStart: performance.now() };\n" + popup;
-        replaceOnce('async function getState() {',
-          "async function getState() {\n  const __blbGetStateStartedAt = performance.now();", 'getState start');
+        replaceOnce('async function getState({includeSelectedTopic = false} = {}) {',
+          "async function getState({includeSelectedTopic = false} = {}) {\n  const __blbGetStateStartedAt = performance.now();", 'getState start');
         replaceOnce('  return {\n    master: data.masterEnabled !== false,',
           "  globalThis.__BLB_POPUP_STARTUP_PROFILE__.getStateMs = performance.now() - __blbGetStateStartedAt;\n  return {\n    master: data.masterEnabled !== false,", 'getState end');
-        replaceOnce('    const initialState = await getState();',
-          "      const __blbInitialStateStartedAt = performance.now();\n      const initialState = await getState();\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialGetStateMs = performance.now() - __blbInitialStateStartedAt;", 'initial getState');
+        replaceOnce('    const initialState = await getState({includeSelectedTopic:true});',
+          "      const __blbInitialStateStartedAt = performance.now();\n      const initialState = await getState({includeSelectedTopic:true});\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialGetStateMs = performance.now() - __blbInitialStateStartedAt;", 'initial getState');
         replaceOnce('    if (initialSettingsGeneration === popupSettingsRefreshGeneration) render(initialState);',
           "    if (initialSettingsGeneration === popupSettingsRefreshGeneration) {\n      const __blbRenderStartedAt = performance.now();\n      render(initialState);\n      globalThis.__BLB_POPUP_STARTUP_PROFILE__.initialRenderMs = performance.now() - __blbRenderStartedAt;\n    }", 'initial render');
         replaceOnce("    document.body.classList.remove('popup-loading');",
           "    document.body.classList.remove('popup-loading');\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.primaryUiReadyAt = performance.now();", 'primary UI ready');
-        replaceOnce('  await loadSelectedTopic();\n  await refreshStudyState();\n  await refreshStudyAutoStop();',
-          "  let __blbStudyPhaseStartedAt = performance.now();\n  await loadSelectedTopic();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.loadSelectedTopicMs = performance.now() - __blbStudyPhaseStartedAt;\n  __blbStudyPhaseStartedAt = performance.now();\n  await refreshStudyState();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMs = performance.now() - __blbStudyPhaseStartedAt;\n  __blbStudyPhaseStartedAt = performance.now();\n  await refreshStudyAutoStop();\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyAutoStopMs = performance.now() - __blbStudyPhaseStartedAt;\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.studyInitializationCompleteAt = performance.now();", 'study initialization');
-        replaceOnce("  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});",
-          "  const __blbStudyStateMessageStartedAt = performance.now();\n  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;", 'Study state message round trip');
+        replaceOnce("  if (document.getElementById('master')?.checked) {\n    if (hasInitialSelectedTopicSnapshot) {",
+          "  if (document.getElementById('master')?.checked) {\n    let __blbStudyPhaseStartedAt = performance.now();\n    if (hasInitialSelectedTopicSnapshot) {", 'study initialization start');
+        replaceOnce("    }\n    await refreshStudyState({\n      includeAutoStopMinutes:true,",
+          "    }\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.loadSelectedTopicMs = performance.now() - __blbStudyPhaseStartedAt;\n    __blbStudyPhaseStartedAt = performance.now();\n    await refreshStudyState({\n      includeAutoStopMinutes:true,", 'selected-topic initialization');
+        replaceOnce("    });\n  }\n})();",
+          "    });\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMs = performance.now() - __blbStudyPhaseStartedAt;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyAutoStopMs = 0;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.studyInitializationCompleteAt = performance.now();\n  }\n})();", 'Study initialization completion');
+        replaceOnce("    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
+          "    const __blbStudyStateMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;", 'Study state message round trip');
         replaceOnce("  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {",
           "  const __blbThemeReadStartedAt = performance.now();\n  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;", 'theme storage read');
         replaceOnce("  }).catch(() => {\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\n  });",
@@ -205,71 +209,8 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
         popup += "\nglobalThis.__BLB_POPUP_STARTUP_PROFILE__.scriptEvalEnd = performance.now();\n";
         fs.writeFileSync(popupPath, popup);
 
-        // Instrument Study-state work only in the temporary Playwright extension.
-        // This separates storage loading from per-topic aggregation without
-        // adding timing code or retained state to the shipped extension.
-        const backgroundPath = path.join(extensionPath, 'background.js');
-        let background = fs.readFileSync(backgroundPath, 'utf8');
-        const replaceBackgroundOnce = (before, after, label) => {
-          if (background.split(before).length !== 2) {
-            throw new Error('Unable to instrument Study-state phase: ' + label);
-          }
-          background = background.replace(before, after);
-        };
-        replaceBackgroundOnce(
-          `async function getStudySessions() {
-  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
-  const cleaned = sanitizeStudySessions(data.studySessions);`,
-          `async function getStudySessions() {
-  const __blbStudyReadProfile = globalThis.__BLB_STUDY_UI_PROFILE__ || null;
-  const __blbStudyStorageGetStartedAt = performance.now();
-  const data = await chrome.storage.local.get({studySessions:[], studyTopics:[], currentStudySessionId:null});
-  if (__blbStudyReadProfile) __blbStudyReadProfile.storageGetMs = performance.now() - __blbStudyStorageGetStartedAt;
-  const __blbStudySanitizeStartedAt = performance.now();
-  const cleaned = sanitizeStudySessions(data.studySessions);
-  if (__blbStudyReadProfile) __blbStudyReadProfile.sanitizeMs = performance.now() - __blbStudySanitizeStartedAt;`,
-          'Study storage retrieval and sanitization'
-        );
-        replaceBackgroundOnce(
-          `async function getStudyUiState() {
-  const data = await getStudySessions();`,
-          `async function getStudyUiState() {
-  const __blbStudyUiStartedAt = performance.now();
-  const __blbStudyUiProfile = {};
-  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;
-  const __blbStudyStorageStartedAt = performance.now();
-  const __blbStudyPauseProfileMode = globalThis.__BLB_STUDY_PAUSE_PROFILE_MODE__ || 'sequential';
-  const __blbStudyPauseRequestStartedAt = performance.now();
-  const __blbStudyPausePromise = __blbStudyPauseProfileMode === 'parallel'
-    ? chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''}).then(value => {
-        __blbStudyUiProfile.pauseStorageRequestMs = performance.now() - __blbStudyPauseRequestStartedAt;
-        return value;
-      })
-    : null;
-  const data = await getStudySessions();
-  __blbStudyUiProfile.storageLoadMs = performance.now() - __blbStudyStorageStartedAt;
-  __blbStudyUiProfile.sessionCount = data.sessions.length;
-  __blbStudyUiProfile.savedTopicCount = data.savedTopics.length;`,
-          'Study state and storage load'
-        );
-        replaceBackgroundOnce(
-          "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});",
-          `  __blbStudyUiProfile.aggregationMs = performance.now() - __blbStudyStorageStartedAt - __blbStudyUiProfile.storageLoadMs;
-  const __blbStudyPauseReadStartedAt = performance.now();
-  const pauseData = __blbStudyPausePromise
-    ? await __blbStudyPausePromise
-    : await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
-  __blbStudyUiProfile.pauseStorageReadMs = performance.now() - __blbStudyPauseReadStartedAt;
-  if (!__blbStudyPausePromise) {
-    __blbStudyUiProfile.pauseStorageRequestMs = __blbStudyUiProfile.pauseStorageReadMs;
-  }
-  __blbStudyUiProfile.pauseProfileMode = __blbStudyPauseProfileMode;
-  __blbStudyUiProfile.totalMs = performance.now() - __blbStudyUiStartedAt;
-  __blbStudyUiProfile.topicCount = topics.length;
-  globalThis.__BLB_STUDY_UI_PROFILE__ = __blbStudyUiProfile;`,
-          'Study aggregation and pause-state read'
-        );
-        fs.writeFileSync(backgroundPath, background);
+        // Study-state phase profiling has its own dedicated test and fixture.
+        // Keep this popup-only profiler independent of background implementation details.
       }
       // Generate the compressed search sidecars from the authoritative source
       // datasets before launching the unpacked test extension.
