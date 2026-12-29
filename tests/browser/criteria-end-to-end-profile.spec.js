@@ -1,4 +1,5 @@
-const {test, expect, chromium} = require('./fixtures');
+const {test, expect} = require('./fixtures');
+const {chromium} = require('@playwright/test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
