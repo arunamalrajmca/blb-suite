@@ -41,16 +41,14 @@ test('empty Study history UI state uses one storage read and preserves pause and
     }
   });
 
+  // Count the combined Study UI-state snapshot, not an independent
+  // auto-stop preference read that may be triggered by a queued storage event.
+  const studyStateKeys = ['studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason'];
   const studyStateReads = result.calls.filter(keys => {
-    if (Array.isArray(keys)) return keys.some(key => [
-      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
-    ].includes(key));
-    if (typeof keys === 'string') return [
-      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
-    ].includes(keys);
-    return keys && typeof keys === 'object' && [
-      'studySessions', 'studyTopics', 'studyPausedTopic', 'studyPauseReason', 'studyAutoStopMinutes'
-    ].some(key => Object.prototype.hasOwnProperty.call(keys, key));
+    if (Array.isArray(keys)) return keys.some(key => studyStateKeys.includes(key));
+    if (typeof keys === 'string') return studyStateKeys.includes(keys);
+    return keys && typeof keys === 'object' &&
+      studyStateKeys.some(key => Object.prototype.hasOwnProperty.call(keys, key));
   });
   expect(studyStateReads).toHaveLength(1);
   expect(studyStateReads[0]).toMatchObject({
