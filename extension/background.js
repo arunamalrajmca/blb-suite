@@ -934,7 +934,8 @@ function findSingleKjvPhraseMatch(value) {
 }
 
 async function findSingleKjvCriteriaQueryMatch(value) {
-  await ensureKjvVerseCorpusLoaded();
+  // This resolver scans only normalized verse text; the word→verse postings are not needed.
+  await ensureKjvVerseEntriesLoaded();
   const source = String(value || '').trim();
   if (!source || !Array.isArray(KJV_CORPUS_VERSES)) return null;
 
