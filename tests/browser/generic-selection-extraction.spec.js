@@ -1970,3 +1970,32 @@ test('PDF multiple-reference handoff waits for MultiVerse opening before residua
     activateExisting:false
   });
 });
+
+
+test('content-word anchoring preserves every exact KJV match for a stopword-heavy phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return {
+      diagnostics:discovery.diagnostics,
+      candidates:discovery.candidates.map(candidate => ({
+        phrase:candidate.phrase,
+        criteriaQuery:candidate.criteriaQuery,
+        matchingVerseIds:candidate.matchingVerses.map(verse => verse.id).sort()
+      }))
+    };
+  });
+
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.diagnostics.multiVerseClauseCount).toBe(1);
+  expect(result.candidates).toEqual([{
+    phrase:'The just shall live by faith',
+    criteriaQuery:'"the just shall live by faith"',
+    matchingVerseIds:['45:1:17','48:3:11','58:10:38']
+  }]);
+});

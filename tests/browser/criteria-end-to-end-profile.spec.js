@@ -11,12 +11,14 @@ test('profile cold and warm end-to-end Criteria classification in fresh service 
     {
       id:'mixed-reference-residual',
       source:'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.',
-      expectedReferenceCount:2
+      expectedReferenceCount:2,
+      expectedQuery:'"the free gift" OR "through christ"'
     },
     {
       id:'single-reference-residual',
       source:'The article cites John 3:16. The just shall live by faith.',
-      expectedReferenceCount:1
+      expectedReferenceCount:1,
+      expectedQuery:'"the just shall live by faith" OR "live by faith"'
     }
   ];
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-criteria-e2e-profile-'));
@@ -112,6 +114,8 @@ test('profile cold and warm end-to-end Criteria classification in fresh service 
           expect(record.warm.summary.valid, scenario.id + ' warm classification must be valid').toBe(true);
           expect(record.cold.summary.referenceCount, scenario.id + ' reference count').toBe(scenario.expectedReferenceCount);
           expect(record.warm.summary.referenceCount, scenario.id + ' warm reference count').toBe(scenario.expectedReferenceCount);
+          expect(record.cold.summary.kjvPassageQuery, scenario.id + ' exact Criteria query').toBe(scenario.expectedQuery);
+          expect(record.warm.summary.kjvPassageQuery, scenario.id + ' warm exact Criteria query').toBe(scenario.expectedQuery);
           expect(record.cold.summary).toEqual(record.warm.summary);
           expect(record.after.verseEntriesLoaded).toBe(true);
           expect(record.after.wordVerseIndexLoaded).toBe(true);
