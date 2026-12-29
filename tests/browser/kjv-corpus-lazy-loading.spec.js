@@ -663,7 +663,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         ambiguous: ambiguous?.slice(0, 3) || null,
         corpusState: {
           verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-          wordVerseIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX,
+          wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX,
           phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
         }
       };
