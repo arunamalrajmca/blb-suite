@@ -106,7 +106,10 @@ const test = base.extend({
     // production listener itself so this test cannot change its dispatch path.
     const backgroundPath = path.join(extensionPath, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
-    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\n" + background;
+    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\n" +
+      "self.addEventListener('error', event => { (globalThis.__BLB_STUDY_HISTORY_PROFILE__.workerErrors ||= []).push({message:event.message || '', filename:event.filename || '', lineno:event.lineno || 0, colno:event.colno || 0, error:String(event.error?.stack || event.error || '')}); });\n" +
+      "self.addEventListener('unhandledrejection', event => { (globalThis.__BLB_STUDY_HISTORY_PROFILE__.workerRejections ||= []).push({reason:String(event.reason?.stack || event.reason || '')}); });\n" +
+      background;
     const mainListenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
     if (background.split(mainListenerStart).length !== 2) throw new Error('Unable to mark Study message listener registration');
     background = background.replace(mainListenerStart,
