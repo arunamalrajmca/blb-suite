@@ -1617,7 +1617,10 @@ async function refreshPopupSettingsFromStorage({refreshStudyWhenEnabled = false}
     const state = await getState();
     if (generation === popupSettingsRefreshGeneration) {
       render(state);
-      if (refreshStudyWhenEnabled && state.master) await refreshStudyState();
+      if (refreshStudyWhenEnabled) {
+        if (state.master) await refreshStudyState();
+        else ++studyRefreshSerial;
+      }
     }
   } catch (_) {}
 }
