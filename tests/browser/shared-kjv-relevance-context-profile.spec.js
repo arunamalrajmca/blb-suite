@@ -18,7 +18,7 @@ const test = base.extend({
         source = source.replace(before, after);
       };
 
-      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0, qualificationMs:0, contextBuildMs:0, excludedBuildMs:0, termTimings:[], inputTermCount:0};\n" + source;
+      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0};\nglobalThis.__BLB_CRITERIA_ATTRIBUTION__ = {qualificationMs:0, contextBuildMs:0, excludedBuildMs:0, termTimings:[], inputTermCount:0};\n" + source;
       replaceOnce(
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex) {',
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex, sharedCaches = null) {\n    if (globalThis.__BLB_RELEVANCE_PROFILE__) globalThis.__BLB_RELEVANCE_PROFILE__.contexts++;',
@@ -49,7 +49,7 @@ const test = base.extend({
       );
       replaceOnce(
         'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
-        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const __profile = globalThis.__BLB_RELEVANCE_PROFILE__;\n    const __qualificationStarted = performance.now();\n    if (__profile) __profile.inputTermCount = Array.isArray(terms) ? terms.length : 0;\n    const __contextStarted = performance.now();\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    if (__profile) __profile.contextBuildMs += performance.now() - __contextStarted;\n    const __excludedStarted = performance.now();\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);\n    if (__profile) __profile.excludedBuildMs += performance.now() - __excludedStarted;',
+        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const __profile = globalThis.__BLB_CRITERIA_ATTRIBUTION__;\n    const __qualificationStarted = performance.now();\n    if (__profile) __profile.inputTermCount = Array.isArray(terms) ? terms.length : 0;\n    const __contextStarted = performance.now();\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    if (__profile) __profile.contextBuildMs += performance.now() - __contextStarted;\n    const __excludedStarted = performance.now();\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);\n    if (__profile) __profile.excludedBuildMs += performance.now() - __excludedStarted;',
         'qualification phase timing'
       );
       replaceOnce(
@@ -207,7 +207,7 @@ test('shared KJV relevance context preserves exact Criteria results while avoidi
 test('attribute real legacy Criteria qualification workload from mixed-reference selection', async ({extensionWorker}, testInfo) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    const profile = globalThis.__BLB_RELEVANCE_PROFILE__;
+    const profile = globalThis.__BLB_CRITERIA_ATTRIBUTION__;
     const source = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
     const samples = [];
     for (let sample = 0; sample < 11; sample++) {
@@ -226,7 +226,7 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
         contextBuildMs:Number(profile.contextBuildMs.toFixed(3)),
         excludedBuildMs:Number(profile.excludedBuildMs.toFixed(3)),
         inputTermCount:profile.inputTermCount,
-        uniqueTermCount:profile.termTimings.length,
+        validationCount:profile.termTimings.length,
         termWordCounts:profile.termTimings.map(item => item.wordCount),
         termTimings:profile.termTimings,
         elapsedMs:Number((performance.now() - started).toFixed(3))
@@ -242,7 +242,7 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
       summary:{
         medianQualificationMs:Number(median(samples.map(item=>item.qualificationMs)).toFixed(3)),
         medianInputTermCount:median(samples.map(item=>item.inputTermCount)),
-        medianUniqueTermCount:median(samples.map(item=>item.uniqueTermCount)),
+        medianValidationCount:median(samples.map(item=>item.validationCount)),
         medianContextBuildMs:Number(median(samples.map(item=>item.contextBuildMs)).toFixed(3)),
         medianExcludedBuildMs:Number(median(samples.map(item=>item.excludedBuildMs)).toFixed(3)),
         stableCandidateInventory:samples.every(item=>item.inputTermCount===samples[0].inputTermCount && JSON.stringify(item.termWordCounts)===JSON.stringify(samples[0].termWordCounts)),
