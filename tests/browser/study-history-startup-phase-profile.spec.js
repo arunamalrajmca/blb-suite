@@ -18,18 +18,18 @@ const test = base.extend({
       'Study auto-stop storage read'
     );
     replaceService(
+      "async function getStudySessions({includeAutoStopMinutes = false, includePauseMetadata = false} = {}) {\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  if (includePauseMetadata) Object.assign(defaults, {studyPausedTopic:'', studyPauseReason:''});\n  const data = await chrome.storage.local.get(defaults);\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
       "async function getStudySessions({includeAutoStopMinutes = false, includePauseMetadata = false} = {}) {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  if (includePauseMetadata) Object.assign(defaults, {studyPausedTopic:'', studyPauseReason:''});\n  const data = await chrome.storage.local.get(defaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
-      "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       'Study storage read and normalization'
     );
     replaceService(
-      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
+      "  return {\n    sessions:cleaned.sessions,",
       "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
       'Study session result'
     );
     replaceService(
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes, includePauseMetadata:true});",
       "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes, includePauseMetadata:true});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
-      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
       'Study UI state start'
     );
     replaceService(
