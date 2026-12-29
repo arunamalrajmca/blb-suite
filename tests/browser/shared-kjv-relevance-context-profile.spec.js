@@ -55,7 +55,7 @@ const test = base.extend({
       );
       replaceOnce(
         '    const statementWords=words(statement);',
-        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
+        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0, yieldCount:0, yieldWaitMs:0};',
         'validation work initialization'
       );
       replaceOnce(
@@ -69,8 +69,8 @@ const test = base.extend({
         'anchor posting attribution'
       );
       replaceOnce(
-        '        if (!verse || !verseWords.length) continue;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
-        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        if (!verse || !verseWords.length) continue;\n        // Small candidate sets complete quickly; avoid a timer yield whose background-worker delay can dwarf the scan itself.\n        // Keep periodic yielding for larger posting lists so long validations remain cooperative.\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        // Small candidate sets complete quickly; avoid a timer yield whose background-worker delay can dwarf the scan itself.\n        // Keep periodic yielding for larger posting lists so long validations remain cooperative.\n        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) {\n          __validationWork.yieldCount++;\n          const __yieldStarted = performance.now();\n          await yieldToBackgroundEvents();\n          __validationWork.yieldWaitMs += performance.now() - __yieldStarted;\n        }',
         'inspected verse attribution'
       );
       replaceOnce(
