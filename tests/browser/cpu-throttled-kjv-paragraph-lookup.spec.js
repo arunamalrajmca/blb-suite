@@ -231,7 +231,7 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
     expect(results.every(item => item.summary.resultStableAcrossFreshWorkers && item.summary.everySampleStartedWithColdKjvAssets)).toBe(true);
 
     const output = JSON.stringify(report, null, 2);
-    const outputPath = path.resolve(process.cwd(), 'test-results/cpu-throttled-kjv-paragraph-lookup.json');
+    const outputPath = process.env.BLB_CPU_THROTTLED_KJV_OUTPUT || path.resolve(process.cwd(), 'test-results/cpu-throttled-kjv-paragraph-lookup.json');
     fs.mkdirSync(path.dirname(outputPath), {recursive:true});
     fs.writeFileSync(outputPath, output + '\n');
     await testInfo.attach('cpu-throttled-kjv-paragraph-lookup.json', {
