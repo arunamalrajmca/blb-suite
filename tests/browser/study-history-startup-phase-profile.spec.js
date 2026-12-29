@@ -124,6 +124,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
   for (const worker of context.serviceWorkers()) observeServiceWorker(worker);
   const installWorkerMessageObserver = worker => worker.evaluate(() => {
     globalThis.__BLB_STUDY_HISTORY_PROFILE__ ||= {getStudySessions:[],uiState:[]};
+    globalThis.__BLB_STUDY_HISTORY_PROFILE__.runtimeObserverInstalled = true;
     chrome.runtime.onMessage.addListener((message, sender) => {
       if (message?.type === 'blbSuiteGetStudyUiState') {
         (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({
@@ -184,7 +185,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        const workerAtAssertion=await extensionWorker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),runtimeId:chrome.runtime.id})); const activeWorkerDiagnostics=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),runtimeId:chrome.runtime.id})).catch(error=>({error:String(error)}))}))); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerAtAssertion)+'; activeWorkers='+JSON.stringify(activeWorkerDiagnostics)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
+        const popupRuntime=await page.evaluate(()=>({runtimeId:chrome.runtime.id,url:location.href,sendMessageType:typeof chrome.runtime.sendMessage})); const workerAtAssertion=await extensionWorker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),runtimeId:chrome.runtime.id})); const activeWorkerDiagnostics=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),runtimeId:chrome.runtime.id})).catch(error=>({error:String(error)}))}))); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; popupRuntime='+JSON.stringify(popupRuntime)+'; worker='+JSON.stringify(workerAtAssertion)+'; activeWorkers='+JSON.stringify(activeWorkerDiagnostics)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
