@@ -79,11 +79,86 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
       'normalizeKjvPassageWords'
     ];
     const originals = new Map();
+    const originalFetch = globalThis.fetch;
+    const originalDecompressionStream = globalThis.DecompressionStream;
+    const originalResponseJson = Response.prototype.json;
     let metrics = {};
+    let loadAttribution = {};
     const resetMetrics = () => {
       metrics = Object.fromEntries(targetNames.map(name => [name, {
         calls: 0, totalMs: 0, maxMs: 0, byAsset: {}
       }]));
+      loadAttribution = {
+        fetches: [],
+        decompression: {calls: 0, totalMs: 0, outputBytes: 0},
+        responseJsonCalls: 0,
+        responseJsonMs: 0
+      };
+    };
+
+    globalThis.fetch = async function (...args) {
+      const input = args[0];
+      const url = typeof input === 'string' ? input : String(input?.url || input || '');
+      const filename = url.split('/').pop().split('?')[0];
+      const started = performance.now();
+      try {
+        const response = await originalFetch.apply(this, args);
+        if (filename.endsWith('.json.gz')) {
+          loadAttribution.fetches.push({
+            filename,
+            fetchToHeadersMs: Number((performance.now() - started).toFixed(3)),
+            contentLength: Number(response.headers.get('content-length')) || null,
+            ok: response.ok
+          });
+        }
+        return response;
+      } catch (error) {
+        if (filename.endsWith('.json.gz')) {
+          loadAttribution.fetches.push({
+            filename,
+            fetchToHeadersMs: Number((performance.now() - started).toFixed(3)),
+            failed: true
+          });
+        }
+        throw error;
+      }
+    };
+
+    if (typeof originalDecompressionStream === 'function') {
+      globalThis.DecompressionStream = function (format) {
+        const transform = new originalDecompressionStream(format);
+        const reader = transform.readable.getReader();
+        let readStartedAt = null;
+        let outputBytes = 0;
+        const readable = new ReadableStream({
+          async pull(controller) {
+            if (readStartedAt === null) readStartedAt = performance.now();
+            const {value, done} = await reader.read();
+            if (done) {
+              loadAttribution.decompression.calls++;
+              loadAttribution.decompression.totalMs += performance.now() - readStartedAt;
+              loadAttribution.decompression.outputBytes += outputBytes;
+              controller.close();
+            } else {
+              outputBytes += value?.byteLength || 0;
+              controller.enqueue(value);
+            }
+          },
+          async cancel(reason) {
+            await reader.cancel(reason);
+          }
+        });
+        return {readable, writable: transform.writable};
+      };
+    }
+
+    Response.prototype.json = function (...args) {
+      const started = performance.now();
+      const result = originalResponseJson.apply(this, args);
+      return result.finally(() => {
+        loadAttribution.responseJsonCalls++;
+        loadAttribution.responseJsonMs += performance.now() - started;
+      });
     };
     const record = (name, started, args) => {
       const item = metrics[name];
@@ -144,6 +219,7 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
           hasKjvPassageQuery: !!result?.kjvPassageQuery
         },
         metrics: JSON.parse(JSON.stringify(metrics)),
+        loadAttribution: JSON.parse(JSON.stringify(loadAttribution)),
         corpusState: corpusState()
       };
     };
@@ -155,6 +231,9 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
       return {selectionText:source, before, cold, warm, wrappedFunctions:[...originals.keys()]};
     } finally {
       for (const [name, original] of originals) globalThis[name] = original;
+      globalThis.fetch = originalFetch;
+      globalThis.DecompressionStream = originalDecompressionStream;
+      Response.prototype.json = originalResponseJson;
     }
   }, selectionText);
 
@@ -167,8 +246,24 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   expect(profile.cold.corpusState.wordVerseIndexLoaded).toBe(true);
   // Explicit-reference residual classification must not load the phrase index.
   expect(profile.cold.corpusState.phraseIndexLoaded).toBe(false);
+  expect(profile.cold.loadAttribution.fetches.map(item => item.filename).sort()).toEqual([
+    'kjv-corpus-verses.json.gz',
+    'kjv-corpus-word-verse-index.json.gz'
+  ]);
+  expect(profile.cold.loadAttribution.decompression.calls).toBe(2);
+  expect(profile.cold.loadAttribution.decompression.outputBytes).toBeGreaterThan(0);
+  expect(profile.cold.loadAttribution.responseJsonCalls).toBe(2);
+  expect(profile.warm.loadAttribution.fetches).toHaveLength(0);
+  expect(profile.warm.loadAttribution.decompression.calls).toBe(0);
   expect(profile.warm.result.valid).toBe(true);
 
+  for (const sample of [profile.cold, profile.warm]) {
+    const load = sample.loadAttribution;
+    load.approximateJsonParseAndResponseMs = Number(Math.max(
+      0,
+      load.responseJsonMs - load.decompression.totalMs
+    ).toFixed(3));
+  }
   const output = JSON.stringify(profile, null, 2);
   const profilePath = path.resolve(process.cwd(), 'test-results/kjv-corpus-cold-load-profile.json');
   fs.mkdirSync(path.dirname(profilePath), {recursive:true});
