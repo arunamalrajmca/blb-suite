@@ -95,6 +95,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/source-page-button-redirect-separation.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/blb-verse-link-navigation.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/criteria-search-navigation.spec.js", "import { test } from '@playwright/test';\n");
+  put(root, "tests/browser/criteria-end-to-end-profile.spec.js", "const {test, expect} = require('./fixtures');\n");
   put(root, "tests/browser/feature-lifecycle-regressions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/extension-reference-actions.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/extension-lifecycle.spec.js", "import { test } from '@playwright/test';\n");

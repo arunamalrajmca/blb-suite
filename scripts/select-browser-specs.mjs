@@ -172,6 +172,12 @@ for (const path of changed) {
     specs.add(path);
     continue;
   }
+  if (path === "tests/browser/criteria-end-to-end-profile.spec.js" && existingBrowserSpecs.has(path) && hasAddedSpecLines(path)) {
+    // Route this test-only profiler through the changed-spec shard so it runs
+    // without widening ordinary feature coverage.
+    changedBrowserSpecs.push(path);
+    continue;
+  }
   if (browserSpecPattern.test(path)) {
     // This regression is deliberately matrix-managed, but test-only edits to
     // it must still execute its focused reference-matrix job. Otherwise a
