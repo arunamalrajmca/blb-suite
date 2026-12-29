@@ -94,7 +94,7 @@ const test = base.extend({
     );
     replacePopup(
       "    selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
-      "    const __blbSelectedTopicReadStartedAt = performance.now();\n    if (selectedTopicSnapshot !== null && selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = 0;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = true;\n    } else {\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = performance.now() - __blbSelectedTopicReadStartedAt;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = false;\n    }",
+      "    const __blbSelectedTopicReadStartedAt = performance.now();\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotSupplied = selectedTopicSnapshot !== null;\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicGenerationMatches = selectedTopicGeneration === selectedTopicLoadGeneration;\n    if (selectedTopicSnapshot !== null && selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = 0;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = true;\n    } else {\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = performance.now() - __blbSelectedTopicReadStartedAt;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = false;\n    }",
       'startup selected Study topic snapshot reuse'
     );
     replacePopup(
@@ -184,7 +184,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(popupMetrics.loadSelectedTopicStorageMs).toBe(0);
-        expect(popupMetrics.refreshSelectedTopicSnapshotReused).toBe(true);
+        expect(popupMetrics.refreshSelectedTopicSnapshotReused, JSON.stringify(popupMetrics)).toBe(true);
         expect(popupMetrics.refreshSelectedTopicStorageReadMs).toBe(0);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
