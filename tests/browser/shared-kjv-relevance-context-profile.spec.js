@@ -375,7 +375,7 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
       profile.contextBuildMs = 0;
       profile.excludedBuildMs = 0;
       profile.termTimings = [];
-            profile.validationWork = [];
+      profile.validationWork = [];
       profile.inputTermCount = 0;
       const started = performance.now();
       const classification = await classifySelectionForBlb(source);
