@@ -86,6 +86,16 @@ const test = base.extend({
       'popup message round trip'
     );
     replacePopup(
+      "  } catch (_) {\n    // The popup can outlive a service-worker restart. A failed refresh must",
+      "  } catch (__blbRefreshError) {\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateOutcome = 'exception';\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateError = String(__blbRefreshError?.stack || __blbRefreshError);\n    // The popup can outlive a service-worker restart. A failed refresh must",
+      'Study refresh exception details'
+    );
+    replacePopup(
+      "  if (serial !== studyRefreshSerial) return false;\n  if (!response?.ok) return false;",
+      "  if (serial !== studyRefreshSerial) { globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateOutcome = 'stale-after-storage'; return false; }\n  if (!response?.ok) { globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateOutcome = 'response-not-ok'; globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateResponse = response ?? null; return false; }",
+      'Study refresh unsuccessful response'
+    );
+    replacePopup(
       "  populateTopics();\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  return true;",
       "  const __blbPopulateStartedAt = performance.now();\n  populateTopics();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.populateTopicsMs = performance.now() - __blbPopulateStartedAt;\n  // Never auto-select a topic from the stored recording/current-topic state.\n  // Topic selection must always come from an explicit user action.\n  updateStudyButtons();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbRefreshStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateResult = true;\n  return true;",
       'popup Study render'
