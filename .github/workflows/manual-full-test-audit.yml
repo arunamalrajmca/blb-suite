@@ -1164,7 +1164,7 @@ jobs:
               echo "::error::Expected exactly one discovered test for '$title'; found $match_count."
               exit 1
             fi
-            match_count=$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
+            printf '%s\n' "$matches" >> "$selected"
           done < "$titles"
           selected_count=$(wc -l < "$selected" | tr -d ' ')
           if [[ "$selected_count" -ne 36 ]]; then
