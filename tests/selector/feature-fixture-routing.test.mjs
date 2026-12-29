@@ -83,9 +83,10 @@ test("Criteria end-to-end profile edits select the focused browser runner", () =
       env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" }
     });
     assert.match(output, /full_browser_suite=false/);
-    assert.match(output, /changed_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
+    assert.match(output, /changed_browser_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
+    assert.match(output, /group_a_changed_browser_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
     assert.match(output, /group_a_required=true/);
-    assert.match(output, /unmapped_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
+    assert.match(output, /unmapped_specs=\n/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
