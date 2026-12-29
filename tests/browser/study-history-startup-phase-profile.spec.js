@@ -78,12 +78,12 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n})();",
+      "  await refreshStudyState({\n    includeAutoStopMinutes:true,\n    ...(hasInitialSelectedTopicSnapshot ? {\n      selectedTopicSnapshot:initialSelectedTopic,\n      selectedTopicGeneration:initialSelectedTopicGeneration\n    } : {})\n  });\n})();",
       "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
-      "async function refreshStudyState({includeAutoStopMinutes = false, selectedTopicSnapshot = null, selectedTopicGeneration = null} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
     replacePopup(
