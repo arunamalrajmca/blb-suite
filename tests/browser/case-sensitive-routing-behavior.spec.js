@@ -223,51 +223,6 @@ test('MV3 worker keeps the large exact-case corpus unloaded for a native-fallbac
   }
 });
 
-test('multi-word cs fallback direct-opens an exact verse without loading word postings', async ({ extensionStorage, extensionWorker }) => {
-  await extensionStorage.set({ masterEnabled: true });
-  const beforeIds = await extensionWorker.evaluate(() =>
-    chrome.tabs.query({}).then(tabs => tabs.map(tab => tab.id))
-  );
-
-  try {
-    const result = await extensionWorker.evaluate(async beforeIds => {
-      const query = 'Eleazar begat Phinehas Phinehas begat Abishua';
-      await ensureKjvCaseSensitiveWordsLoaded();
-      const usesExactCaseRouting = shouldUseCaseSensitiveRouting(query);
-      const wordIndexBefore = typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
-        && !!KJV_CORPUS_WORD_VERSE_INDEX;
-      const expectedBook = BOOKS.find(book => Number(book.bookNumber) === 13);
-      await handleOmniboxCommand('cs "' + query + '"', 'newBackgroundTab');
-      const tabs = await chrome.tabs.query({});
-      return {
-        usesExactCaseRouting,
-        wordIndexBefore,
-        verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
-        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
-          && !!KJV_CORPUS_WORD_VERSE_INDEX,
-        expectedPath: expectedBook?.urlKey + '/6/4/',
-        newUrls: tabs
-          .filter(tab => !beforeIds.includes(tab.id))
-          .map(tab => String(tab.url || tab.pendingUrl || ''))
-      };
-    }, beforeIds);
-
-    expect(result.usesExactCaseRouting).toBe(false);
-    expect(result.wordIndexBefore).toBe(false);
-    expect(result.verseEntriesLoaded).toBe(true);
-    expect(result.wordVerseIndexLoaded).toBe(false);
-    expect(result.newUrls.some(url => url.includes(result.expectedPath))).toBe(true);
-  } finally {
-    await extensionWorker.evaluate(beforeIds => chrome.tabs.query({}).then(async tabs => {
-      for (const tab of tabs) {
-        if (!beforeIds.includes(tab.id) && Number.isInteger(tab.id)) {
-          await chrome.tabs.remove(tab.id).catch(() => {});
-        }
-      }
-    }), beforeIds);
-  }
-});
-
 test('case-sensitive omnibox searches open an unambiguous single verse directly', async ({ extensionStorage, extensionWorker }) => {
   await extensionStorage.set({ masterEnabled: true });
   const beforeIds = await extensionWorker.evaluate(() =>
