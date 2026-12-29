@@ -18,73 +18,16 @@ function percentile(values, fraction) {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
 }
 
-async function setWorkerCpuThrottling(browser, worker, rate) {
-  const root = await browser.newBrowserCDPSession();
-  let sessionId;
-  let nextMessageId = 0;
-  const pending = new Map();
-
-  const onMessage = event => {
-    if (!sessionId || event.sessionId !== sessionId) return;
-    let message;
-    try { message = JSON.parse(event.message); }
-    catch { return; }
-    const request = pending.get(message.id);
-    if (!request) return;
-    pending.delete(message.id);
-    if (message.error) request.reject(new Error(message.error.message || 'CDP worker command failed'));
-    else request.resolve(message.result || {});
-  };
-
-  try {
-    await root.send('Target.setDiscoverTargets', {discover:true});
-    const {targetInfos} = await root.send('Target.getTargets');
-    const target = targetInfos.find(item =>
-      item.type === 'service_worker' &&
-      item.url === worker.url()
-    );
-    if (!target) throw new Error('Could not find the extension service-worker CDP target: ' + worker.url());
-
-    ({sessionId} = await root.send('Target.attachToTarget', {
-      targetId:target.targetId,
-      flatten:false
-    }));
-    root.on('Target.receivedMessageFromTarget', onMessage);
-
-    const sendToWorker = async (method, params = {}) => {
-      const id = ++nextMessageId;
-      const response = new Promise((resolve, reject) => pending.set(id, {resolve, reject}));
-      await root.send('Target.sendMessageToTarget', {
-        sessionId,
-        message:JSON.stringify({id, method, params})
-      });
-      return response;
-    };
-
-    await sendToWorker('Emulation.setCPUThrottlingRate', {rate});
-    return {
-      async close() {
-        root.off('Target.receivedMessageFromTarget', onMessage);
-        try { await root.send('Target.detachFromTarget', {sessionId}); } catch {}
-        await root.detach();
-      }
-    };
-  } catch (error) {
-    root.off('Target.receivedMessageFromTarget', onMessage);
-    try { if (sessionId) await root.send('Target.detachFromTarget', {sessionId}); } catch {}
-    await root.detach();
-    throw new Error('Unable to apply ' + rate + '× CPU throttling to the extension worker: ' + error.message);
-  }
-}
-
 test('profiles first and repeated KJV paragraph lookup under CPU throttling', async ({extensionPath}, testInfo) => {
   const sampleCount = Math.max(5, Number(process.env.BLB_CPU_THROTTLED_KJV_SAMPLES) || 15);
+  const rate = Number(process.env.BLB_CPU_THROTTLING_RATE || 1);
+  if (![1, 4, 8].includes(rate)) throw new Error('BLB_CPU_THROTTLING_RATE must be 1, 4, or 8');
   test.setTimeout(25 * 60 * 1000);
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-cpu-throttled-kjv-'));
   const results = [];
 
   try {
-    for (const rate of CPU_RATES) {
+    {
       const samples = [];
       for (let sample = 1; sample <= sampleCount; sample++) {
         const context = await chromium.launchPersistentContext(
@@ -105,8 +48,6 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
         try {
           let [worker] = context.serviceWorkers();
           if (!worker) worker = await context.waitForEvent('serviceworker', {timeout:20000});
-          throttle = await setWorkerCpuThrottling(context.browser(), worker, rate);
-
           const record = await worker.evaluate(async ({source, expectedQuery}) => {
             const corpusState = () => ({
               verseEntriesLoaded:Array.isArray(globalThis.KJV_CORPUS_VERSES),
@@ -190,7 +131,6 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
           expect(record.originalDiscoveryMethodsPresent).toBe(true);
           samples.push({sample, ...record});
         } finally {
-          if (throttle) await throttle.close();
           await context.close();
         }
       }
@@ -201,6 +141,7 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
       expect(samples.every(item => JSON.stringify(item.first.summary) === JSON.stringify(referenceSummary))).toBe(true);
       results.push({
         cpuThrottlingRate:rate,
+        approximateCpuQuotaPercent:rate === 1 ? null : 100 / rate,
         sampleCount,
         samples,
         summary:{
@@ -218,16 +159,17 @@ test('profiles first and repeated KJV paragraph lookup under CPU throttling', as
     }
 
     const report = {
-      scenario:'First and immediate repeated classifySelectionForBlb paragraph lookup in a fresh extension service worker, with worker-target CPU throttling applied before lookup.',
+      scenario:'First and immediate repeated classifySelectionForBlb paragraph lookup in a fresh extension service worker, with Linux cgroup CPU quota applied to the browser/test process tree before lookup.',
       browser:'Chromium headless extension service worker',
       selectionText:SELECTION_TEXT,
       expectedCriteriaQuery:EXPECTED_QUERY,
-      cpuThrottlingRates:CPU_RATES,
-      samplesPerRate:sampleCount,
-      interpretation:'CPU throttling emulates relative CPU slowdown in Chromium. It does not reproduce a particular older device, its memory pressure, storage, thermal behavior, or CPU architecture.',
+      cpuThrottlingRate:rate,
+      approximateCpuQuotaPercent:rate === 1 ? null : 100 / rate,
+      samplesAtThisRate:sampleCount,
+      interpretation:'CPU quota limits the Linux browser/test process tree. It does not reproduce a particular older device, its memory pressure, storage, thermal behavior, or CPU architecture.',
       results
     };
-    expect(results).toHaveLength(CPU_RATES.length);
+    expect(results).toHaveLength(1);
     expect(results.every(item => item.summary.resultStableAcrossFreshWorkers && item.summary.everySampleStartedWithColdKjvAssets)).toBe(true);
 
     const output = JSON.stringify(report, null, 2);
