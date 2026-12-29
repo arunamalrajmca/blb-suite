@@ -424,3 +424,146 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
   });
   console.log('BLB_LEGACY_CRITERIA_QUALIFICATION_ATTRIBUTION ' + JSON.stringify(result));
 });
+
+
+test('profile indexed MultiVerse exclusion construction against the current full-corpus scan', async ({extensionWorker}, testInfo) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const corpus = KJV_CORPUS_VERSES;
+    const index = self.KJV_CORPUS_WORD_VERSE_INDEX;
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const refs = [
+      {bookNumber:45, chapter:1, from:17, to:17},
+      {bookNumber:43, chapter:3, from:16, to:17},
+      {bookNumber:49, chapter:2, from:8, to:9},
+      {bookNumber:55, chapter:2, from:15, to:15},
+      {bookNumber:43, chapter:3, from:16, to:17},
+      {bookNumber:45, chapter:8, from:1, to:39},
+      {bookNumber:1, chapter:1}
+    ];
+    const buildCurrent = () => {
+      const ids = new Set();
+      let comparisons = 0;
+      for (const ref of refs) {
+        const book = Number(ref?.bookNumber);
+        const chapter = Number(ref?.chapter);
+        const from = ref?.from == null ? 1 : Number(ref.from);
+        const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
+        if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
+            !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
+        for (const verse of corpus) {
+          comparisons++;
+          if (Number(verse?.[0]) === book && Number(verse?.[1]) === chapter &&
+              Number(verse?.[2]) >= from && Number(verse?.[2]) <= to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+          }
+        }
+      }
+      return {ids, comparisons};
+    };
+    const buildIndexed = () => {
+      const ids = new Set();
+      let binarySearchComparisons = 0;
+      let visitedVerses = 0;
+      const lowerBoundChapter = (book, chapter) => {
+        let low = 0, high = corpus.length;
+        while (low < high) {
+          const mid = (low + high) >>> 1;
+          const entry = corpus[mid];
+          binarySearchComparisons++;
+          const before = Number(entry?.[0]) < book ||
+            (Number(entry?.[0]) === book && Number(entry?.[1]) < chapter);
+          if (before) low = mid + 1;
+          else high = mid;
+        }
+        return low;
+      };
+      for (const ref of refs) {
+        const book = Number(ref?.bookNumber);
+        const chapter = Number(ref?.chapter);
+        const from = ref?.from == null ? 1 : Number(ref.from);
+        const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
+        if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
+            !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
+        for (let i = lowerBoundChapter(book, chapter); i < corpus.length; i++) {
+          const verse = corpus[i];
+          const verseBook = Number(verse?.[0]);
+          const verseChapter = Number(verse?.[1]);
+          if (verseBook !== book || verseChapter !== chapter) break;
+          visitedVerses++;
+          const verseNumber = Number(verse?.[2]);
+          if (verseNumber >= from && verseNumber <= to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+          }
+        }
+      }
+      return {ids, comparisons:binarySearchComparisons + visitedVerses, binarySearchComparisons, visitedVerses};
+    };
+    const sorted = corpus.every((entry, i) => i === 0 ||
+      Number(corpus[i-1]?.[0]) < Number(entry?.[0]) ||
+      (Number(corpus[i-1]?.[0]) === Number(entry?.[0]) &&
+        (Number(corpus[i-1]?.[1]) < Number(entry?.[1]) ||
+          (Number(corpus[i-1]?.[1]) === Number(entry?.[1]) &&
+            Number(corpus[i-1]?.[2]) <= Number(entry?.[2])))));
+    const baselineSamples = [];
+    const indexedSamples = [];
+    for (let sample = 0; sample < 21; sample++) {
+      if (sample % 2 === 0) {
+        let start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
+        start = performance.now(); indexedSamples.push({ ...buildIndexed(), elapsedMs:performance.now()-start });
+      } else {
+        let start = performance.now(); indexedSamples.push({ ...buildIndexed(), elapsedMs:performance.now()-start });
+        start = performance.now(); baselineSamples.push({ ...buildCurrent(), elapsedMs:performance.now()-start });
+      }
+    }
+    const baselineIds = buildCurrent().ids;
+    const indexedResult = buildIndexed();
+    const sameSet = baselineIds.size === indexedResult.ids.size &&
+      [...baselineIds].every(id => indexedResult.ids.has(id));
+    const median = values => {
+      const sortedValues = [...values].sort((a,b)=>a-b);
+      return sortedValues[Math.floor(sortedValues.length/2)];
+    };
+    const terms = ['the free gift', 'the word of God'];
+    const residual = 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.';
+    const context = discovery.__createIndexedRelevanceContext(corpus, index);
+    const baselineLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, baselineIds);
+    const indexedLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, indexedResult.ids);
+    const baselineGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, baselineIds);
+    const indexedGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, indexedResult.ids);
+    return {
+      sortedCorpus:sorted,
+      sameExcludedVerseSet:sameSet,
+      excludedVerseCount:baselineIds.size,
+      validReferenceCount:refs.length,
+      baseline:{
+        medianMs:Number(median(baselineSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianFullCorpusComparisons:median(baselineSamples.map(item=>item.comparisons))
+      },
+      indexed:{
+        medianMs:Number(median(indexedSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianTotalComparisons:median(indexedSamples.map(item=>item.comparisons)),
+        medianBinarySearchComparisons:median(indexedSamples.map(item=>item.binarySearchComparisons)),
+        medianVisitedVerses:median(indexedSamples.map(item=>item.visitedVerses))
+      },
+      legacyOutputEquivalent:JSON.stringify(baselineLegacy) === JSON.stringify(indexedLegacy),
+      genericOutputEquivalent:JSON.stringify(baselineGeneric) === JSON.stringify(indexedGeneric),
+      legacyQualifiedCount:baselineLegacy.length,
+      genericCandidateCount:baselineGeneric.candidates.length
+    };
+  });
+  expect(result.sortedCorpus).toBe(true);
+  expect(result.sameExcludedVerseSet).toBe(true);
+  expect(result.indexed.medianTotalComparisons).toBeLessThan(result.baseline.medianFullCorpusComparisons);
+  expect(result.legacyOutputEquivalent).toBe(true);
+  expect(result.genericOutputEquivalent).toBe(true);
+  const report = JSON.stringify(result, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/multiverse-exclusion-index-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, report);
+  await testInfo.attach('multiverse-exclusion-index-profile.json', {
+    body:Buffer.from(report),
+    contentType:'application/json'
+  });
+  console.log('BLB_MULTIVERSE_EXCLUSION_INDEX_PROFILE ' + JSON.stringify(result));
+});
