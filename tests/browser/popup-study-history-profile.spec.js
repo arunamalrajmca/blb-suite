@@ -133,7 +133,7 @@ test('load Study state when another popup enables the master switch', async ({co
     await expect(page.locator('#master')).toBeChecked({timeout:15000});
     await expect(page.locator('#studyPanel')).toBeVisible({timeout:15000});
     await expect(page.locator('#studyTopic')).toHaveValue(topic,{timeout:15000});
-    await page.waitForFunction(()=>globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.studyUiStateMessageCount>0,{timeout:15000});
+    await page.waitForFunction(()=>globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.studyUiStateMessageCount>0,null,{timeout:15000});
   }finally{
     await page.close();
   }
