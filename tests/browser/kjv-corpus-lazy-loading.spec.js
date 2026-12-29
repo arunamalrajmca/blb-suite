@@ -3557,3 +3557,154 @@ test('profile 31 fresh-worker cold and warm paragraph classification samples', a
   }finally{fs.rmSync(tempRoot,{recursive:true,force:true});}
 });
 
+
+
+test('profiles normalized KJV verse corpus JSON versus compact TSV representation', async ({ extensionWorker }, testInfo) => {
+  test.setTimeout(120000);
+  const profile = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseEntriesLoaded();
+    const corpus = self.KJV_CORPUS_VERSES;
+    if (!Array.isArray(corpus) || corpus.length !== 31102) {
+      throw new Error('Expected the complete normalized KJV verse corpus before format comparison');
+    }
+    const baselineText = JSON.stringify(corpus);
+    const candidateText = corpus.map(entry => entry.join('\t')).join('\n') + '\n';
+    if (candidateText.includes('\r')) throw new Error('TSV candidate unexpectedly contains carriage returns');
+    for (const entry of corpus) {
+      if (String(entry[3]).includes('\t') || String(entry[3]).includes('\n')) {
+        throw new Error('A normalized verse contains a TSV delimiter');
+      }
+    }
+
+    const compress = async text => new Response(
+      new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+    ).arrayBuffer();
+    const baselineCompressed = await compress(baselineText);
+    const candidateCompressed = await compress(candidateText);
+
+    const decode = async compressed => new Response(
+      new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).text();
+    const parseJson = text => JSON.parse(text);
+    const parseTsv = text => {
+      const entries = [];
+      let offset = 0;
+      while (offset < text.length) {
+        const lineEnd = text.indexOf('\n', offset);
+        if (lineEnd < 0) throw new Error('TSV corpus ended without a terminating newline');
+        const first = text.indexOf('\t', offset);
+        const second = text.indexOf('\t', first + 1);
+        const third = text.indexOf('\t', second + 1);
+        if (first < 0 || second < 0 || third < 0 || third >= lineEnd) {
+          throw new Error('Malformed TSV verse record at entry ' + entries.length);
+        }
+        entries.push([
+          Number(text.slice(offset, first)),
+          Number(text.slice(first + 1, second)),
+          Number(text.slice(second + 1, third)),
+          text.slice(third + 1, lineEnd)
+        ]);
+        offset = lineEnd + 1;
+      }
+      return entries;
+    };
+    const assertEquivalent = (actual, label) => {
+      if (!Array.isArray(actual) || actual.length !== corpus.length) {
+        throw new Error(label + ' produced an unexpected verse count');
+      }
+      for (let index = 0; index < corpus.length; index++) {
+        const expected = corpus[index], found = actual[index];
+        if (!Array.isArray(found) || found.length !== 4 ||
+            found[0] !== expected[0] || found[1] !== expected[1] ||
+            found[2] !== expected[2] || found[3] !== expected[3]) {
+          throw new Error(label + ' differs from canonical verse entry ' + index);
+        }
+      }
+    };
+
+    // Warm both code paths before alternating paired observations.
+    for (let i = 0; i < 2; i++) {
+      parseJson(await decode(baselineCompressed));
+      parseTsv(await decode(candidateCompressed));
+    }
+    const samples = [];
+    for (let repetition = 1; repetition <= 15; repetition++) {
+      const run = async (format, compressed) => {
+        const started = performance.now();
+        const decodeStarted = performance.now();
+        const text = await decode(compressed);
+        const decodeMs = performance.now() - decodeStarted;
+        const parseStarted = performance.now();
+        const entries = format === 'json' ? parseJson(text) : parseTsv(text);
+        const parseMs = performance.now() - parseStarted;
+        const totalMs = performance.now() - started;
+        assertEquivalent(entries, format);
+        return {
+          totalMs,
+          decompressAndDecodeMs: decodeMs,
+          parseAndConstructMs: parseMs
+        };
+      };
+      const jsonFirst = repetition % 2 === 1;
+      const first = jsonFirst
+        ? await run('json', baselineCompressed)
+        : await run('tsv', candidateCompressed);
+      const second = jsonFirst
+        ? await run('tsv', candidateCompressed)
+        : await run('json', baselineCompressed);
+      samples.push({
+        repetition,
+        json: jsonFirst ? first : second,
+        tsv: jsonFirst ? second : first
+      });
+    }
+    const median = values => {
+      const sorted = [...values].sort((a,b) => a-b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    const summarize = key => ({
+      medianTotalMs: Number(median(samples.map(x => x[key].totalMs)).toFixed(3)),
+      medianDecompressAndDecodeMs: Number(median(samples.map(x => x[key].decompressAndDecodeMs)).toFixed(3)),
+      medianParseAndConstructMs: Number(median(samples.map(x => x[key].parseAndConstructMs)).toFixed(3))
+    });
+    return {
+      scenario: 'Chromium extension service worker; in-memory generated representations; 2 warmups + 15 alternating paired samples',
+      verseCount: corpus.length,
+      canonicalEntryShape: '[bookNumber, chapter, verse, normalizedText]',
+      formats: {
+        json: {
+          rawUtf8Bytes: new TextEncoder().encode(baselineText).byteLength,
+          gzipBytes: baselineCompressed.byteLength,
+          ...summarize('json')
+        },
+        tsv: {
+          rawUtf8Bytes: new TextEncoder().encode(candidateText).byteLength,
+          gzipBytes: candidateCompressed.byteLength,
+          ...summarize('tsv')
+        }
+      },
+      exactEntryEquality: true,
+      samples,
+      limitations: [
+        'Compression time is not included in load timings; gzip sizes are measured from CompressionStream output.',
+        'The TSV candidate is reconstructed into the exact existing four-element array shape before comparison.',
+        'This is a Chromium CI representation experiment, not a production-device or JavaScript heap-memory benchmark.',
+        'No packaged asset, runtime loader, KJV data, or production behavior is changed.'
+      ]
+    };
+  });
+
+  expect(profile.verseCount).toBe(31102);
+  expect(profile.exactEntryEquality).toBe(true);
+  expect(profile.formats.json.gzipBytes).toBeGreaterThan(0);
+  expect(profile.formats.tsv.gzipBytes).toBeGreaterThan(0);
+  const output = JSON.stringify(profile, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/kjv-verse-corpus-format-ab-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, output + '\n');
+  expect(JSON.parse(fs.readFileSync(profilePath, 'utf8'))).toEqual(profile);
+  await testInfo.attach('kjv-verse-corpus-format-ab-profile.json', {
+    body:Buffer.from(output),
+    contentType:'application/json'
+  });
+});
