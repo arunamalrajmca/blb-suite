@@ -21,7 +21,7 @@ permissions:
   statuses: write
 
 concurrency:
-  group: full-test-audit-${{ github.event.pull_request.number || github.ref }}-${{ inputs.browser_shard8_remainder_only == true && 'shard8-remainder' || github.event.label.name || github.event.action || 'dispatch' }}
+  group: full-test-audit-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || github.event.action || 'dispatch' }}${{ inputs.browser_shard8_remainder_only == true && '-shard8-remainder' || '' }}
   cancel-in-progress: true
 
 jobs:
