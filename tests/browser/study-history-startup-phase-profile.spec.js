@@ -18,24 +18,29 @@ const test = base.extend({
       'Study auto-stop storage read'
     );
     replaceService(
-      "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
+      "async function getStudySessions({includeAutoStopMinutes = false, includePauseMetadata = false} = {}) {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  if (includePauseMetadata) Object.assign(defaults, {studyPausedTopic:'', studyPauseReason:''});\n  const data = await chrome.storage.local.get(defaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const __blbProfile = globalThis.__BLB_STUDY_HISTORY_PROFILE__;\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       'Study storage read and normalization'
     );
     replaceService(
-      "  return {\n    sessions:cleaned.sessions,",
+      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
       "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
       'Study session result'
     );
     replaceService(
-      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes});",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes, includePauseMetadata:true});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
       "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const __blbUiStartedAt = performance.now();\n  const data = await getStudySessions({includeAutoStopMinutes});\n  const __blbGetSessionsMs = performance.now() - __blbUiStartedAt;\n  const __blbAggregateStartedAt = performance.now();",
       'Study UI state start'
     );
     replaceService(
-      "  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});\n  return {",
-      "  const __blbPauseReadStartedAt = performance.now();\n  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});\n  const __blbPauseReadMs = performance.now() - __blbPauseReadStartedAt;\n  if (globalThis.__BLB_STUDY_HISTORY_PROFILE__) globalThis.__BLB_STUDY_HISTORY_PROFILE__.uiState.push({getStudySessionsMs:__blbGetSessionsMs, aggregateMs:performance.now()-__blbAggregateStartedAt-__blbPauseReadMs, pauseStorageReadMs:__blbPauseReadMs, totalMs:performance.now()-__blbUiStartedAt, topicCount:topics.length, sessionCount:data.sessions.length});\n  return {",
-      'Study UI aggregation result'
+      "  if (data.sessions.length === 0 && data.savedTopics.length === 0) {\n    return {",
+      "  if (data.sessions.length === 0 && data.savedTopics.length === 0) {\n    if (globalThis.__BLB_STUDY_HISTORY_PROFILE__) globalThis.__BLB_STUDY_HISTORY_PROFILE__.uiState.push({getStudySessionsMs:__blbGetSessionsMs, aggregateMs:0, pauseStorageReadMs:0, totalMs:performance.now()-__blbUiStartedAt, topicCount:0, sessionCount:0});\n    return {",
+      'empty Study UI fast path'
+    );
+    replaceService(
+      "  return {\n    ok:true,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),\n    pausedTopic:data.pausedTopic,",
+      "  if (globalThis.__BLB_STUDY_HISTORY_PROFILE__) globalThis.__BLB_STUDY_HISTORY_PROFILE__.uiState.push({getStudySessionsMs:__blbGetSessionsMs, aggregateMs:performance.now()-__blbAggregateStartedAt, pauseStorageReadMs:0, totalMs:performance.now()-__blbUiStartedAt, topicCount:topics.length, sessionCount:data.sessions.length});\n  return {\n    ok:true,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),\n    pausedTopic:data.pausedTopic,",
+      'populated Study UI aggregation result'
     );
     fs.writeFileSync(servicePath, service);
     execFileSync(process.execPath, ['--check', servicePath], {stdio:'pipe'});
