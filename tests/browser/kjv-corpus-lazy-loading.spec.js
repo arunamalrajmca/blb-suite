@@ -3637,9 +3637,10 @@ test('profiles normalized KJV verse corpus JSON versus compact TSV representatio
         const parseStarted = performance.now();
         const entries = format === 'json' ? parseJson(text) : parseTsv(text);
         const parseMs = performance.now() - parseStarted;
+        const totalMs = performance.now() - started;
         assertEquivalent(entries, format);
         return {
-          totalMs: performance.now() - started,
+          totalMs,
           decompressAndDecodeMs: decodeMs,
           parseAndConstructMs: parseMs
         };
