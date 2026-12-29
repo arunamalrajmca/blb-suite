@@ -22,14 +22,32 @@ test('a real MV3 service-worker termination is recovered by a content-script sel
       target:{tabId:id},
       world:'ISOLATED',
       func:() => {
-        window.addEventListener('blb-suite-test-wake-worker', async () => {
-          const response = await safeRuntimeSendMessage({
-            type:'blbSuiteOpenSelectionText',
-            requestId:'e2e-real-worker-wake-john-3-16',
-            text:'John 3:16',
-            contextualReferenceResolved:true
-          });
-          document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify(response ?? null);
+        document.addEventListener('blb-suite-test-wake-worker', async () => {
+          document.documentElement.dataset.blbServiceWorkerWakeEvent = 'received';
+          try {
+            const response = await Promise.race([
+              new Promise((resolve, reject) => {
+                chrome.runtime.sendMessage({
+                  type:'blbSuiteOpenSelectionText',
+                  requestId:'e2e-real-worker-wake-john-3-16',
+                  text:'John 3:16',
+                  contextualReferenceResolved:true
+                }, result => {
+                  if (chrome.runtime.lastError) {
+                    reject(new Error(chrome.runtime.lastError.message));
+                    return;
+                  }
+                  resolve(result ?? null);
+                });
+              }),
+              new Promise(resolve => setTimeout(() => resolve({__timeout:true}), 8000))
+            ]);
+            document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify(response ?? null);
+          } catch (error) {
+            document.documentElement.dataset.blbServiceWorkerWakeResult = JSON.stringify({
+              __error:String(error?.stack || error)
+            });
+          }
         }, {once:true});
       }
     });
@@ -55,7 +73,10 @@ test('a real MV3 service-worker termination is recovered by a content-script sel
       return currentTargets.some(target => target.targetId === workerTarget.targetId);
     }, {timeout:5000}).toBe(false);
 
-    await page.evaluate(() => window.dispatchEvent(new Event('blb-suite-test-wake-worker')));
+    await page.evaluate(() => document.dispatchEvent(new Event('blb-suite-test-wake-worker')));
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.blbServiceWorkerWakeEvent === 'received'
+    , null, {timeout:3000});
 
     await page.waitForFunction(() => {
       return Object.prototype.hasOwnProperty.call(
@@ -863,6 +884,7 @@ test('asynchronous content-script handlers keep sendResponse open until delayed 
         func:() => {
           void chrome.runtime.sendMessage({
             type:'blbSuiteCaptureStudyRefs',
+            sessionId:'async-response-session',
             refs:[{book:'John',chapter:3,from:16,to:16}]
           }).then(response => {
             document.documentElement.dataset.blbAsyncResponseResult = JSON.stringify(response);
@@ -882,7 +904,7 @@ test('asynchronous content-script handlers keep sendResponse open until delayed 
 
     await extensionWorker.evaluate(() => globalThis.__blbAsyncResponseTest.release());
     await expect.poll(() => page.locator('html').getAttribute('data-blb-async-response-result'))
-      .toBe(JSON.stringify({ok:true,added:1}));
+      .toEqual(JSON.stringify({ok:true,added:1,stale:false}));
   } finally {
     await extensionWorker.evaluate(() => {
       const state = globalThis.__blbAsyncResponseTest;
@@ -3429,6 +3451,10 @@ test('BLB destination activation is retried after an overlapping same-origin act
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
       contentScriptInjectionLocks.delete(id);
+      // The destination recovery must run with the tab's real permission state.
+      // The temporary denial above only keeps the outgoing activation stale;
+      // leaving it in place would make the follow-up retry correctly refuse injection.
+      hasHostAccessForTab = state.originalHostAccess;
       state.release();
     }, tabId);
 

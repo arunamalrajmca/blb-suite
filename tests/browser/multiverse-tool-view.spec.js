@@ -136,23 +136,66 @@ async function installMultiVerseCopyFixture(context) {
 }
 
 test('MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled', async ({
-  page, context, extensionStorage
+  page, context, extensionStorage, extensionWorker
 }) => {
   await extensionStorage.clear();
-  await extensionStorage.set({masterEnabled:false});
+  // Keep Master ON during navigation so the resident content script is
+  // definitely initialized before this test exercises the OFF -> ON transition.
+  await extensionStorage.set({masterEnabled:true});
   await installMultiVerseCopyFixture(context);
   await page.goto(TOOL_URL, {waitUntil:'domcontentloaded'});
-  await page.waitForTimeout(500);
+  // Wait until content.js has completed its startup handshake before toggling.
+  await expect.poll(async () => extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) return false;
+    try {
+      const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+      return response?.ok === true;
+    } catch (_) {
+      return false;
+    }
+  }), {timeout:10000}).toBe(true);
 
-  await page.locator('#copyButton').click();
+  // Toggle OFF in the already-initialized document. Starting the navigation
+  // with Master OFF can leave no resident content script to acknowledge the
+  // refresh message, so that setup tested injection absence rather than the
+  // same-page toggle behavior this regression is intended to cover.
+  await extensionStorage.set({masterEnabled:false});
+  // Verify the setting transition through the actual clipboard behavior.
+  // content.js keeps its settings state inside an async initializer, so a
+  // separately injected function cannot read those lexical bindings.
+  await expect.poll(async () => {
+    await page.locator('#copyButton').click();
+    return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === false);
+  }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
   const whileOff = await page.evaluate(() => window.__multiVerseCopyResult);
   expect(whileOff.prevented).toBe(false);
   expect(whileOff.html).toBe('');
 
   await extensionStorage.set({masterEnabled:true});
-  await page.waitForTimeout(150);
-
-  await page.locator('#copyButton').click();
+  // Wait on observable behavior instead of inspecting lexical state inside
+  // content.js. Each poll makes a fresh native Copy attempt.
+  try {
+    await expect.poll(async () => {
+      await page.locator('#copyButton').click();
+      return await page.evaluate(() => window.__multiVerseCopyResult?.prevented === true);
+    }, {timeout:10000, intervals:[50,100,250]}).toBe(true);
+  } catch (error) {
+    // Preserve the failed storage.onChanged observation, then capture whether
+    // an explicit refresh can recover the same document for diagnosis.
+    const diagnostic = await extensionWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+      const settings = await chrome.storage.local.get({masterEnabled:false});
+      if (!tab?.id) return {settings, tabFound:false};
+      try {
+        const response = await chrome.tabs.sendMessage(tab.id,{type:'blbSuiteRefreshSiteFeatures'});
+        return {settings, tabFound:true, refreshResponse:response};
+      } catch (refreshError) {
+        return {settings, tabFound:true, refreshError:String(refreshError)};
+      }
+    });
+    throw new Error(error.message + '\\nMaster re-enable diagnostic: ' + JSON.stringify(diagnostic));
+  }
   const afterReenable = await page.evaluate(() => window.__multiVerseCopyResult);
   expect(afterReenable.prevented).toBe(true);
   expect(afterReenable.plain).toBe('(John 3:16)');

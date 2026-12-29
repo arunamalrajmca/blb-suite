@@ -147,6 +147,17 @@ test('profile feature-specific content-script activation paths and retained rend
         // Verify the registration transition while the existing tab is still
         // open; only then reload to measure the new document's actual activation.
         if (scenario.registrationOverride) {
+          // Storage changes also start asynchronous production registration
+          // reconciliation and existing-tab activation. Drain both paths
+          // before replacing the production registration with this test-only
+          // candidate, otherwise a late production activation can recreate
+          // the full bundle beside the reduced registration.
+          await extensionWorker.evaluate(async () => {
+            await runtimeContentScriptReconciliationQueue;
+            await injectConfiguredTabsAfterExtensionUpdate();
+            await runtimeContentScriptReconciliationQueue;
+          });
+
           // The reduced set is deliberately registered only by this test. The
           // production selector remains unchanged and is first verified to
           // request the full bundle for the same enabled preference.

@@ -2133,7 +2133,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             return url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && (url.searchParams.get('Criteria') || '').toLowerCase() === expected.toLowerCase();
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"');
           } catch (_) {
             return false;
           }
@@ -2146,7 +2146,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             if (url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && (url.searchParams.get('Criteria') || '').toLowerCase() === expected.toLowerCase()
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"')
               && tab.id != null) {
               await chrome.tabs.remove(tab.id);
             }
@@ -2805,7 +2805,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             return url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && url.searchParams.get('Criteria') === expected;
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"');
           } catch (_) { return false; }
         })
       ), item.name), { timeout: 10000 }).toBe(true);
@@ -2815,7 +2815,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             if (url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && url.searchParams.get('Criteria') === expected
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"')
               && tab.id != null) await chrome.tabs.remove(tab.id);
           } catch (_) {}
         }
@@ -2986,7 +2986,7 @@ test.describe('core user-visible E2E', () => {
                 const url = new URL(String(tab.url || tab.pendingUrl || ''));
                 return url.hostname === 'www.blueletterbible.org'
                   && url.pathname === '/search/search.cfm'
-                  && (url.searchParams.get('Criteria') || '').toLowerCase() === expected.toLowerCase();
+                  && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"');
               } catch (_) { return false; }
             })
           ), word), { timeout: 10000 }).toBe(true);
@@ -3005,7 +3005,7 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(String(tab.url || tab.pendingUrl || ''));
             if (url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && (url.searchParams.get('Criteria') || '').toLowerCase() === expected.toLowerCase()
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === ('"' + expected.toLowerCase() + '"')
               && tab.id != null) await chrome.tabs.remove(tab.id);
           } catch (_) {}
         }
@@ -3409,7 +3409,7 @@ test.describe('core user-visible E2E', () => {
               const url = new URL(candidate.pendingUrl || candidate.url);
               return url.hostname === 'www.blueletterbible.org'
                 && url.pathname === '/search/search.cfm'
-                && url.searchParams.get('Criteria') === 'Timothy';
+                && (url.searchParams.get('Criteria') || '').toLowerCase() === '"timothy"';
             } catch (_) { return false; }
           });
           return tab ? { id: tab.id, url: tab.pendingUrl || tab.url } : null;
@@ -3421,14 +3421,14 @@ test.describe('core user-visible E2E', () => {
             const url = new URL(candidate.pendingUrl || candidate.url);
             return url.hostname === 'www.blueletterbible.org'
               && url.pathname === '/search/search.cfm'
-              && url.searchParams.get('Criteria') === 'Timothy';
+              && (url.searchParams.get('Criteria') || '').toLowerCase() === '"timothy"';
           } catch (_) { return false; }
         });
         return tab ? { id: tab.id, url: tab.pendingUrl || tab.url } : null;
       }));
       expect(resultTab).not.toBeNull();
       const resultUrl = new URL(resultTab.url);
-      expect(resultUrl.searchParams.get('Criteria'), action + ' must search the selected KJV word only').toBe('Timothy');
+      expect(resultUrl.searchParams.get('Criteria'), action + ' must search the selected KJV word only').toBe('"Timothy"');
       expect(resultUrl.pathname, action + ' must not navigate to a guessed numbered-book passage').toBe('/search/search.cfm');
 
       const incorrectTabs = await extensionWorker.evaluate(() => chrome.tabs.query({}).then(tabs => tabs.filter(tab => {
