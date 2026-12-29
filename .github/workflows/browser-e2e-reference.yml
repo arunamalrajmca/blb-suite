@@ -806,6 +806,7 @@ jobs:
           path: |
             test-results/selection-action-timing.json
             test-results/generic-clause-evaluation.json
+            test-results/shared-kjv-relevance-profile.json
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14
