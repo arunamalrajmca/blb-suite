@@ -1,6 +1,7 @@
 const { test: base, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 
 const test = base.extend({
   extensionPath: [async ({extensionPath}, use) => {
@@ -23,7 +24,7 @@ const test = base.extend({
     );
     replaceService(
       "  return {\n    sessions:cleaned.sessions,",
-      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
+      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
       'Study session result'
     );
     replaceService(
@@ -37,6 +38,7 @@ const test = base.extend({
       'Study UI aggregation result'
     );
     fs.writeFileSync(servicePath, service);
+    execFileSync(process.execPath, ['--check', servicePath], {stdio:'pipe'});
 
     const popupPath = path.join(extensionPath, 'popup.js');
     let popup = fs.readFileSync(popupPath, 'utf8');
@@ -101,6 +103,7 @@ const test = base.extend({
       'popup Study render'
     );
     fs.writeFileSync(popupPath, popup);
+    execFileSync(process.execPath, ['--check', popupPath], {stdio:'pipe'});
 
     // The live worker gets a separate observer below; avoid patching the
     // production listener itself so this test cannot change its dispatch path.
@@ -121,6 +124,7 @@ const test = base.extend({
       "globalThis.__BLB_STUDY_LISTENER_REGISTERED__ = true;\n" +
       mainListenerStart);
     fs.writeFileSync(backgroundPath, background);
+    execFileSync(process.execPath, ['--check', backgroundPath], {stdio:'pipe'});
 
     await use(extensionPath);
   }, {scope:'worker'}]
