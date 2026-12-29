@@ -1490,7 +1490,7 @@ jobs:
 
   study-history-profiler-isolation:
     name: Isolated Study-history profiler worker lifecycle
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] Isolate Study-history profiler worker lifecycle') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diagnose/study-history-profiler-worker-lifecycle' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
