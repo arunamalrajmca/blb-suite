@@ -67,13 +67,13 @@ test("Criteria end-to-end profile edits select the focused browser runner", () =
     writeFileSync(registryPath, registrySource);
     const policyPath = join(root, "scripts/ci-change-policy.mjs");
     writeFileSync(policyPath, policySource);
-    writeFileSync(specPath, "const baseline = true;\\n");
+    writeFileSync(specPath, "const baseline = true;\n");
     git(root, "init", "-q");
     git(root, "config", "user.email", "routing-test@example.invalid");
     git(root, "config", "user.name", "Routing test");
     git(root, "add", ".");
     git(root, "commit", "-qm", "baseline");
-    writeFileSync(specPath, "const baseline = true;\\nconst profile = true;\\n");
+    writeFileSync(specPath, "const baseline = true;\nconst profile = true;\n");
     git(root, "add", ".");
     git(root, "commit", "-qm", "Criteria profile spec change");
     const base = git(root, "rev-parse", "HEAD~1");
@@ -83,9 +83,9 @@ test("Criteria end-to-end profile edits select the focused browser runner", () =
       env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" }
     });
     assert.match(output, /full_browser_suite=false/);
-    assert.match(output, /changed_specs=tests\\/browser\\/criteria-end-to-end-profile\\.spec\\.js/);
+    assert.match(output, /changed_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
     assert.match(output, /group_a_required=true/);
-    assert.match(output, /unmapped_specs=tests\\/browser\\/criteria-end-to-end-profile\\.spec\\.js/);
+    assert.match(output, /unmapped_specs=tests\/browser\/criteria-end-to-end-profile\.spec\.js/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
