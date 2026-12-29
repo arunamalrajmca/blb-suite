@@ -232,6 +232,7 @@ if (!importMatch) {
       || !criteriaUniqueMatchResolver
       || !criteriaUniqueMatchResolver[1].includes('await ensureKjvVerseEntriesLoaded();')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvVerseCorpusLoaded(')
+      || criteriaUniqueMatchResolver[1].includes('ensureKjvWordVerseIndexLoaded(')
       || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {\n  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);')
       ) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
