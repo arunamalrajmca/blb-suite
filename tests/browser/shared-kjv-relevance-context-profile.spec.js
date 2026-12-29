@@ -77,9 +77,27 @@ test('shared KJV relevance context preserves exact Criteria results while avoidi
     const discovery = globalThis.BLBGenericClauseDiscovery;
     const corpus = KJV_CORPUS_VERSES;
     const index = self.KJV_CORPUS_WORD_VERSE_INDEX;
-    const terms = ['the just shall live by faith'];
-    const residual = 'The just shall live by faith.';
-    const excludedRefs = [{bookNumber:43, chapter:3, from:16, to:16}];
+    // Use several exact KJV phrases from distinct passages, plus one
+    // deliberately unsearchable term to exercise qualification rejection.
+    const terms = [
+      'the just shall live by faith',
+      'for we walk by faith, not by sight',
+      'the word of God is not bound',
+      'charity suffereth long',
+      'the wording is ordinary prose'
+    ];
+    // Actual KJV wording from 1 Corinthians 13:4. The generic path must
+    // discover and qualify multiple clauses without collapsing into the
+    // legacy term-extraction path.
+    const residual = 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.';
+    // Several unrelated MultiVerse exclusions exercise the repeated corpus
+    // scan while leaving the selected KJV phrases eligible.
+    const excludedRefs = [
+      {bookNumber:45, chapter:1, from:17, to:17},
+      {bookNumber:43, chapter:3, from:16, to:17},
+      {bookNumber:49, chapter:2, from:8, to:9},
+      {bookNumber:55, chapter:2, from:15, to:15}
+    ];
     const profile = globalThis.__BLB_RELEVANCE_PROFILE__;
     const resetProfile = () => {
       profile.contexts = 0;
