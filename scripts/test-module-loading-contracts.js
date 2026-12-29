@@ -221,6 +221,7 @@ if (!importMatch) {
     && residualCriteriaBranchIndex > corpusRangeCallIndex
     && deferredPhraseIndexLoadIndex > residualCriteriaBranchIndex;
   const sharedCriteriaDestinationCallCount = (background.match(/await openKjvCriteriaQueryDestination\(cleanedText, tabBehavior\);/g) || []).length;
+  const criteriaUniqueMatchResolver = background.match(/async function findSingleKjvCriteriaQueryMatch\(value\) \{([\s\S]*?)\n\}/);
   if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
@@ -228,7 +229,10 @@ if (!importMatch) {
       || !background.includes('const corpusRange = findKjvVerseRangeForSelection(source)')
       || !phraseIndexLoadsAfterRangeCheck
       || sharedCriteriaDestinationCallCount < 3
-      || !background.includes('async function findSingleKjvCriteriaQueryMatch(value) {\n  await ensureKjvVerseCorpusLoaded();')
+      || !criteriaUniqueMatchResolver
+      || !criteriaUniqueMatchResolver[1].includes('await ensureKjvVerseEntriesLoaded();')
+      || criteriaUniqueMatchResolver[1].includes('ensureKjvVerseCorpusLoaded(')
+      || criteriaUniqueMatchResolver[1].includes('ensureKjvWordVerseIndexLoaded(')
       || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {\n  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);')
       ) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
