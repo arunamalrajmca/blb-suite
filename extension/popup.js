@@ -143,10 +143,16 @@ async function inspectActivePageLanguage(tab, hasHostAccess) {
   }
 }
 
-async function getState() {
+async function getState({includeSelectedTopic = false} = {}) {
   const [tabs, data] = await Promise.all([
     chrome.tabs.query({active:true, currentWindow:true}),
-    chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false})
+    chrome.storage.local.get({
+      masterEnabled:true,
+      pageSelectionButtonSites:{},
+      doubleClickBlbSites:{},
+      redirectEnabled:false,
+      ...(includeSelectedTopic ? {[SELECTED_TOPIC_STORAGE_KEY]: ''} : {})
+    })
   ]);
   const activeTab = tabs[0] || null;
   const pageTitle = activeTab?.title || '';
@@ -204,7 +210,8 @@ async function getState() {
     isBlbSite,
     isSensitiveSite,
     isNonEnglishPage: pageLanguage === true,
-    isPdfContext
+    isPdfContext,
+    ...(includeSelectedTopic ? {selectedTopic:data[SELECTED_TOPIC_STORAGE_KEY] || ''} : {})
   };
 }
 
@@ -560,9 +567,14 @@ async function syncSelectedTopic(topic) {
 }
 
 let selectedTopicLoadGeneration = 0;
-async function loadSelectedTopic() {
-  const generation = ++selectedTopicLoadGeneration;
-  const data = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+async function loadSelectedTopic(savedTopic, {alreadyRead = false, expectedGeneration = null} = {}) {
+  const generation = expectedGeneration === null
+    ? ++selectedTopicLoadGeneration
+    : expectedGeneration;
+  if (generation !== selectedTopicLoadGeneration || topicInputEdited) return;
+  const data = alreadyRead
+    ? {[SELECTED_TOPIC_STORAGE_KEY]:savedTopic}
+    : await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
   if (generation !== selectedTopicLoadGeneration || topicInputEdited) return;
   topicInput.value = titleCase(data[SELECTED_TOPIC_STORAGE_KEY] || '');
 }
@@ -1955,9 +1967,14 @@ document.addEventListener('click', event => {
   // Sensitive pages get a minimal explanation instead of any extension controls.
   // Keep the normal popup available if initialization fails on an ordinary page.
   let isSensitivePopup = false;
+  let initialSelectedTopic = '';
+  let hasInitialSelectedTopicSnapshot = false;
+  const initialSelectedTopicGeneration = selectedTopicLoadGeneration;
   const initialSettingsGeneration = popupSettingsRefreshGeneration;
   try {
-    const initialState = await getState();
+    const initialState = await getState({includeSelectedTopic:true});
+    initialSelectedTopic = initialState.selectedTopic;
+    hasInitialSelectedTopicSnapshot = true;
     // A storage/permission event may have completed a newer settings refresh
     // while the initial tab/permission inspection was pending. Do not let the
     // initial snapshot overwrite that newer render.
@@ -1972,9 +1989,17 @@ document.addEventListener('click', event => {
     // presenting unchecked HTML defaults as if every saved toggle was turned off.
     try {
       const [saved, tabs] = await Promise.all([
-        chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}, doubleClickBlbSites:{}, redirectEnabled:false}),
+        chrome.storage.local.get({
+          masterEnabled:true,
+          pageSelectionButtonSites:{},
+          doubleClickBlbSites:{},
+          redirectEnabled:false,
+          [SELECTED_TOPIC_STORAGE_KEY]:''
+        }),
         chrome.tabs.query({active:true, currentWindow:true}).catch(() => [])
       ]);
+      initialSelectedTopic = saved[SELECTED_TOPIC_STORAGE_KEY] || '';
+      hasInitialSelectedTopicSnapshot = true;
       const url = String(tabs[0]?.url || '');
       isSensitivePopup = isSensitiveSiteUrl(url);
       if (isSensitivePopup) {
@@ -1998,7 +2023,14 @@ document.addEventListener('click', event => {
     document.body.classList.remove('popup-loading');
   }
   if (isSensitivePopup) return;
-  await loadSelectedTopic();
+  if (hasInitialSelectedTopicSnapshot) {
+    await loadSelectedTopic(initialSelectedTopic, {
+      alreadyRead:true,
+      expectedGeneration:initialSelectedTopicGeneration
+    });
+  } else {
+    await loadSelectedTopic();
+  }
   await refreshStudyState({includeAutoStopMinutes:true});
 })();
 
