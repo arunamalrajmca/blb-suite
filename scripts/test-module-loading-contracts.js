@@ -222,6 +222,24 @@ if (!importMatch) {
     && deferredPhraseIndexLoadIndex > residualCriteriaBranchIndex;
   const sharedCriteriaDestinationCallCount = (background.match(/await openKjvCriteriaQueryDestination\(cleanedText, tabBehavior\);/g) || []).length;
   const criteriaUniqueMatchResolver = background.match(/async function findSingleKjvCriteriaQueryMatch\(value\) \{([\s\S]*?)\n\}/);
+  const mixedReferenceResidualStart = background.indexOf('let remainingText = extractedRefs.length');
+  const mixedReferenceResidualEnd = mixedReferenceResidualStart < 0
+    ? -1
+    : background.indexOf('if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS)', mixedReferenceResidualStart);
+  const mixedReferenceResidual = mixedReferenceResidualStart < 0 || mixedReferenceResidualEnd < 0
+    ? ''
+    : background.slice(mixedReferenceResidualStart, mixedReferenceResidualEnd);
+  const mixedReferenceQualificationEnd = mixedReferenceResidualEnd < 0
+    ? -1
+    : background.indexOf('let passageQuery;', mixedReferenceResidualEnd);
+  const mixedReferenceQualification = mixedReferenceResidualEnd < 0 || mixedReferenceQualificationEnd < 0
+    ? ''
+    : background.slice(mixedReferenceResidualEnd, mixedReferenceQualificationEnd);
+  const mixedReferenceLoadOrderIsDeferred =
+    mixedReferenceResidual.includes('remainingText = removeQuotedTextFromSelection(remainingText);')
+    && mixedReferenceResidual.includes('await ensureKjvVerseEntriesLoaded();')
+    && !mixedReferenceResidual.includes('ensureKjvVerseCorpusLoaded(')
+    && mixedReferenceQualification.includes('await ensureKjvVerseCorpusLoaded();');
   if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
@@ -230,6 +248,7 @@ if (!importMatch) {
       || !phraseIndexLoadsAfterRangeCheck
       || sharedCriteriaDestinationCallCount < 3
       || !criteriaUniqueMatchResolver
+      || !mixedReferenceLoadOrderIsDeferred
       || !criteriaUniqueMatchResolver[1].includes('await ensureKjvVerseEntriesLoaded();')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvVerseCorpusLoaded(')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvWordVerseIndexLoaded(')
