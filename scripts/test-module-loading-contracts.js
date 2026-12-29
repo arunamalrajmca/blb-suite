@@ -273,6 +273,22 @@ if (!importMatch) {
   } else {
     pass('case-sensitive routing words have a guarded, promise-deduplicated loader');
   }
+  const caseSensitiveFallbackStart = background.indexOf('if (!shouldUseCaseSensitiveRouting(parsed.query)) {');
+  const caseSensitiveFallbackEnd = caseSensitiveFallbackStart < 0
+    ? -1
+    : background.indexOf('\n    }', caseSensitiveFallbackStart);
+  const caseSensitiveFallback = caseSensitiveFallbackStart < 0 || caseSensitiveFallbackEnd < 0
+    ? ''
+    : background.slice(caseSensitiveFallbackStart, caseSensitiveFallbackEnd);
+  const caseSensitivePhraseLookupIndex = caseSensitiveFallback.indexOf('findSingleKjvPhraseMatch(parsed.query)');
+  const caseSensitivePostingsLoadIndex = caseSensitiveFallback.indexOf('await ensureKjvWordVerseIndexLoaded();');
+  if (!caseSensitiveFallback.includes('await ensureKjvVerseEntriesLoaded();')
+      || caseSensitivePhraseLookupIndex < 0
+      || caseSensitivePostingsLoadIndex <= caseSensitivePhraseLookupIndex) {
+    fail('case-sensitive multi-word exact matching defers word postings until intersection fallback');
+  } else {
+    pass('case-sensitive multi-word exact matching defers word postings until intersection fallback');
+  }
   const lazyCorpusLoader = background.match(/async function ensureKjvOriginalCaseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
   if (!lazyCorpusLoader
       || !lazyCorpusLoader[1].includes("typeof KJV_CORPUS_ORIGINAL_CASE !== 'undefined'")
