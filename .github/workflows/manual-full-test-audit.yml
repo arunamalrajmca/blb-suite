@@ -3,6 +3,12 @@ run-name: Full Test Audit — ${{ github.ref_name }} — Run ${{ github.run_numb
 
 on:
   workflow_dispatch:
+    inputs:
+      browser_shard8_remainder_only:
+        description: "Run only the 36 unverified tests from shard 8 of Run 2446"
+        required: false
+        type: boolean
+        default: false
   pull_request:
     branches: [ main ]
     # Start the expensive full audit only when explicitly requested by
@@ -20,7 +26,7 @@ concurrency:
 
 jobs:
   full-test-audit:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.browser_shard8_remainder_only != true) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit')) }}
     name: Run every repository test suite
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -1074,3 +1080,107 @@ jobs:
             echo "One or more audit suites failed; see the individual step logs above."
             exit 1
           fi
+
+  shard8-remainder-only:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.browser_shard8_remainder_only == true }}
+    name: Run only the 36 unverified shard-8 tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout selected ref
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Select and validate the exact 36-test remainder
+        id: remainder
+        shell: bash
+        run: |
+          set -euo pipefail
+          titles="$RUNNER_TEMP/shard8-remainder-titles.txt"
+          listing="$RUNNER_TEMP/shard8-remainder-listing.txt"
+          cat > "$titles" <<'TITLES'
+          BibleProject common homepage aliases remain excluded while nested pages show the button
+          every specialized source-page collector has dedicated button-rendering regression coverage
+          The King's Bible dictionary and concordance pages render the BLB references button
+          Webster's 1828 dictionary entries render the exact BLB references button
+          registered source-page collector remains available regardless of redirect preference
+          Open Bible References in BLB remains visible across redirect changes and follows SUITE master
+          same-tab redirect re-enable restores source-page buttons on every registered host
+          source Bible redirect activates on the same page when the Suite master switch is re-enabled
+          BibleProject homepage stays excluded while nested pages expose Open Bible References in BLB
+          Suite master opt-out removes both registered worlds for guarded source hosts and re-enable restores them
+          SagacityWeb and Rediscover Bible reference clicks reuse the existing BLB destination tab
+          Christianity.com passage click falls back to the source link when the background request fails
+          Christianity.com delayed fallback does not override a newer click
+          The King's Bible passage link falls back when opening the BLB destination fails
+          The King's Bible multi-reference link falls back when its background request fails
+          Study export: rejects empty data, malformed dates, and topics without content without downloading
+          Study Sessions auto-stop reports a rejected save and restores the persisted value
+          Study Sessions topic blur reports when the topic could not be saved
+          Study Sessions retries clearing an orphaned auto-stop alarm after recording stops
+          Study Sessions restores the previous recording when the new recording alarm fails
+          Study Sessions restores the saved auto-stop value when alarm refresh fails
+          Study recording actions and state refresh handle service-worker messaging failures
+          popup rejects the reserved Uncategorized topic without creating a session
+          Ctrl+Enter followed by blur saves a Study note only once
+          deleting a selected topic cannot overwrite a newer selection from another popup
+          clear all cannot overwrite a newer topic selection from another popup
+          manual Stop preserves a newer topic selection made from another popup
+          clearing the topic field preserves a newer topic selection from another popup
+          Start does not begin an outdated topic after another popup selects a newer topic
+          a stale second popup cannot switch an active Study recording to another topic
+          clearing an idle topic field reloads a newer selection from another popup
+          a stale popup Stop button cannot stop a recording started in another popup
+          deleting a recording topic does not remove a replacement recording started during the Stop-to-delete gap
+          Study export: selected Study Topic exports a PDF containing its saved reference and note
+          every shared-registry page-button host shows the exact button on content pages and excludes homepages
+          compare separate versus combined Study auto-stop startup read
+          TITLES
+          test_count=$(wc -l < "$titles" | tr -d ' ')
+          if [[ "$test_count" -ne 36 ]]; then
+            echo "::error::Expected exactly 36 saved remainder titles; found $test_count."
+            exit 1
+          fi
+          npx playwright test --list --reporter=line > "$listing"
+          while IFS= read -r title; do
+            matches=$(grep -F -c "$title" "$listing" || true)
+            if [[ "$matches" -ne 1 ]]; then
+              echo "::error::Expected exactly one discovered test for '$title'; found $matches."
+              exit 1
+            fi
+          done < "$titles"
+          pattern=$(node -e 'const fs=require("fs"); const q=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); process.stdout.write(fs.readFileSync(process.argv[1],"utf8").trimEnd().split("\n").map(q).join("|"))' "$titles")
+          echo "grep_pattern=$pattern" >> "$GITHUB_OUTPUT"
+          echo "Validated all 36 remainder titles against Playwright discovery."
+      - name: Run the 36 shard-8 remainder tests
+        id: run_remainder
+        shell: bash
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/shard8-remainder-run.log"
+          status=0
+          npx playwright test --grep "${{ steps.remainder.outputs.grep_pattern }}" --workers=4 --reporter=line 2>&1 | tee "$log" || status=$?
+          started=$(grep -E -c '^[[:space:]]*[0-9]+\)' "$log" || true)
+          summary=$(grep -E '^[[:space:]]*36 passed([[:space:]]|$)' "$log" | tail -n 1 || true)
+          echo "Remainder run exit=$status; reported starts=$started; summary=${summary:-missing}"
+          if [[ "$status" -ne 0 || -z "$summary" ]]; then
+            echo "::error::The 36-test remainder did not finish with all 36 passing."
+            exit 1
+          fi
+      - name: Upload remainder-run log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard8-remainder-only-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shard8-remainder-run.log
+          if-no-files-found: ignore
+          retention-days: 14
