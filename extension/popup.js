@@ -939,14 +939,29 @@ async function saveStudyAutoStop() {
 
 let studyRefreshSerial = 0;
 
-async function refreshStudyState({includeAutoStopMinutes = false} = {}) {
+async function refreshStudyState({
+  includeAutoStopMinutes = false,
+  selectedTopicSnapshot = null,
+  selectedTopicGeneration = null
+} = {}) {
+  // The Study panel is hidden while the master switch is OFF. Do not fetch,
+  // sanitize, or aggregate Study history until the panel is enabled.
+  if (!document.getElementById('master')?.checked) return false;
   const serial = ++studyRefreshSerial;
   let response;
   let selectedData;
   try {
     response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});
     if (serial !== studyRefreshSerial) return false;
-    selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+    // Startup already read this value with the initial popup settings. Reuse
+    // that snapshot unless a cross-popup storage event superseded it while
+    // Study state was loading; in that case, read the latest committed value.
+    if (selectedTopicSnapshot !== null &&
+        selectedTopicGeneration === selectedTopicLoadGeneration) {
+      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};
+    } else {
+      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+    }
   } catch (_) {
     // The popup can outlive a service-worker restart. A failed refresh must
     // leave the last known UI state intact and must not reject its caller.
@@ -1596,11 +1611,17 @@ chrome.runtime.onMessage.addListener((message) => {
 });
 
 let popupSettingsRefreshGeneration = 0;
-async function refreshPopupSettingsFromStorage() {
+async function refreshPopupSettingsFromStorage({refreshStudyWhenEnabled = false} = {}) {
   const generation = ++popupSettingsRefreshGeneration;
   try {
     const state = await getState();
-    if (generation === popupSettingsRefreshGeneration) render(state);
+    if (generation === popupSettingsRefreshGeneration) {
+      render(state);
+      if (refreshStudyWhenEnabled) {
+        if (state.master) await refreshStudyState();
+        else ++studyRefreshSerial;
+      }
+    }
   } catch (_) {}
 }
 
@@ -1609,7 +1630,9 @@ chrome.permissions.onRemoved.addListener(() => { void refreshPopupSettingsFromSt
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return;
-  if (changes.masterEnabled || changes.redirectEnabled || changes.pageSelectionButtonSites || changes.doubleClickBlbSites) {
+  if (changes.masterEnabled) {
+    void refreshPopupSettingsFromStorage({refreshStudyWhenEnabled:true});
+  } else if (changes.redirectEnabled || changes.pageSelectionButtonSites || changes.doubleClickBlbSites) {
     void refreshPopupSettingsFromStorage();
   }
   if (changes[SELECTED_TOPIC_STORAGE_KEY]) selectedTopicLoadGeneration++;
@@ -1619,7 +1642,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     closeTopicMenu();
     updateStudyButtons();
   }
-  if (changes.studyAutoStopMinutes) void refreshStudyAutoStop();
+  if (changes.studyAutoStopMinutes && document.getElementById('master')?.checked) void refreshStudyAutoStop();
   if (changes.studySessions || changes.studyTopics || changes.currentStudySessionId) {
     refreshStudyState();
   }
@@ -2023,15 +2046,23 @@ document.addEventListener('click', event => {
     document.body.classList.remove('popup-loading');
   }
   if (isSensitivePopup) return;
-  if (hasInitialSelectedTopicSnapshot) {
-    await loadSelectedTopic(initialSelectedTopic, {
-      alreadyRead:true,
-      expectedGeneration:initialSelectedTopicGeneration
+  if (document.getElementById('master')?.checked) {
+    if (hasInitialSelectedTopicSnapshot) {
+      await loadSelectedTopic(initialSelectedTopic, {
+        alreadyRead:true,
+        expectedGeneration:initialSelectedTopicGeneration
+      });
+    } else {
+      await loadSelectedTopic();
+    }
+    await refreshStudyState({
+      includeAutoStopMinutes:true,
+      ...(hasInitialSelectedTopicSnapshot ? {
+        selectedTopicSnapshot:initialSelectedTopic,
+        selectedTopicGeneration:initialSelectedTopicGeneration
+      } : {})
     });
-  } else {
-    await loadSelectedTopic();
   }
-  await refreshStudyState({includeAutoStopMinutes:true});
 })();
 
 

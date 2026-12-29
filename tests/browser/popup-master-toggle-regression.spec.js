@@ -312,7 +312,7 @@ test('service worker serializes master-gate transitions from separate popup inst
 test('open popup instances synchronize global master-setting changes', async ({
   page, extensionId, extensionStorage
 }) => {
-  await extensionStorage.set({masterEnabled:true, redirectEnabled:false});
+  await extensionStorage.set({masterEnabled:true, redirectEnabled:false, studyTopics:[], studySessions:[], studySelectedTopic:''});
   const secondPopup = await page.context().newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   await secondPopup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -323,10 +323,24 @@ test('open popup instances synchronize global master-setting changes', async ({
   await expect(secondPopup.locator('#master')).not.toBeChecked();
   await expect(page.locator('#master')).not.toBeChecked();
   await expect(page.locator('#redirectEnabled')).toBeDisabled();
+  await expect(secondPopup.locator('#studyPanel')).not.toBeVisible();
+
+  const topic='Study data saved while master was OFF';
+  await extensionStorage.set({
+    studyTopics:[topic],
+    studySessions:[],
+    studySelectedTopic:topic,
+    currentStudySessionId:null,
+    studyPausedTopic:'',
+    studyPauseReason:''
+  });
+  await expect.poll(() => secondPopup.evaluate(() => studyState?.topics?.includes('Study data saved while master was OFF'))).toBe(false);
 
   await page.locator('label.master-switch .slider').click();
   await expect(page.locator('#master')).toBeChecked();
   await expect(secondPopup.locator('#master')).toBeChecked();
+  await expect(secondPopup.locator('#studyPanel')).toBeVisible();
+  await expect.poll(() => secondPopup.evaluate(() => studyState?.topics?.includes('Study data saved while master was OFF'))).toBe(true);
   await secondPopup.close();
 });
 
