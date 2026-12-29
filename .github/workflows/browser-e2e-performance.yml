@@ -504,7 +504,7 @@ jobs:
           echo "## Study queue cold vocabulary timing" >> "$GITHUB_STEP_SUMMARY"
           printf '\x60\x60\x60json\n' >> "$GITHUB_STEP_SUMMARY"
           cat "$BLB_STUDY_QUEUE_PERF_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-          printf '\n\x60\x60\x60\\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\x60\x60\x60\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Study queue timing samples
         if: always()
         uses: actions/upload-artifact@v7
@@ -1448,7 +1448,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/study-autostop-combined-read-ab.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const keys=Object.keys(r.pairedMedianDeltas); const lines=['## Combined Study auto-stop startup A/B','','| Measurement | Combined minus baseline paired median |','|---|---:|',...keys.map(key=>'| '+key+' | '+(r.pairedMedianDeltas[key]===null?'n/a':r.pairedMedianDeltas[key]+' ms')+' |'),'','31 paired repetitions with identical 100-session history. The candidate reads auto-stop preference with Study UI state and skips the separate startup message. All changes are test-only temporary-copy instrumentation.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const keys=Object.keys(r.pairedMedianDeltas); const lines=['## Combined Study auto-stop startup A/B','','| Measurement | Combined minus baseline paired median |','|---|---:|',...keys.map(key=>'| '+key+' | '+(r.pairedMedianDeltas[key]===null?'n/a':r.pairedMedianDeltas[key]+' ms')+' |'),'','31 paired repetitions with identical 100-session history. The candidate reads auto-stop preference with Study UI state and skips the separate startup message. All changes are test-only temporary-copy instrumentation.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Publish Study history startup phase summary
         if: always()
@@ -1456,7 +1456,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/study-history-startup-phases.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const keys=Object.keys(r.pairedMedianDeltas); const lines=['## Study history startup phase attribution','','| Phase | Populated minus empty paired median |','|---|---:|',...keys.map(key=>'| '+key+' | '+r.pairedMedianDeltas[key]+' ms |'),'','31 paired repetitions; 100-session populated fixture. Service-worker storage/aggregation and popup rendering timings are instrumented in temporary test copies only.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const keys=Object.keys(r.pairedMedianDeltas); const lines=['## Study history startup phase attribution','','| Phase | Populated minus empty paired median |','|---|---:|',...keys.map(key=>'| '+key+' | '+r.pairedMedianDeltas[key]+' ms |'),'','31 paired repetitions; 100-session populated fixture. Service-worker storage/aggregation and popup rendering timings are instrumented in temporary test copies only.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Publish popup Study history profile summary
         if: always()
@@ -1464,7 +1464,7 @@ jobs:
           PROFILE_PATH: ${{ runner.temp }}/popup-study-history-profile.jsonl
         run: |
           if [[ -f "$PROFILE_PATH" ]]; then
-            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup startup with Study history','','| Variant | Sessions | Topics | Median DOMContentLoaded | Median Study controls ready | Median wall-clock ready |','|---|---:|---:|---:|---:|---:|',...Object.entries(r.summaries).map(([name,v])=>'| '+name+' | '+v.sessions+' | '+v.topics+' | '+v.medianDomContentLoadedMs+' ms | '+v.medianStudyControlsReadyMs+' ms | '+v.medianWallClockToStudyControlsReadyMs+' ms |'),'','Populated minus empty median delta: '+JSON.stringify(r.populatedMinusEmptyMedianDelta),'','31 paired repetitions with alternating scenario order. The populated fixture contains 100 sessions; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n'); console.log(lines.join('\\n')); }"
+            node -e "const fs=require('node:fs'); const rows=fs.readFileSync(process.env.PROFILE_PATH,'utf8').trim().split(/\\r?\n/).filter(Boolean).map(JSON.parse); const item=rows.find(row=>row.summary); if(item) { const r=item.summary; const lines=['## Popup startup with Study history','','| Variant | Sessions | Topics | Median DOMContentLoaded | Median Study controls ready | Median wall-clock ready |','|---|---:|---:|---:|---:|---:|',...Object.entries(r.summaries).map(([name,v])=>'| '+name+' | '+v.sessions+' | '+v.topics+' | '+v.medianDomContentLoadedMs+' ms | '+v.medianStudyControlsReadyMs+' ms | '+v.medianWallClockToStudyControlsReadyMs+' ms |'),'','Populated minus empty median delta: '+JSON.stringify(r.populatedMinusEmptyMedianDelta),'','31 paired repetitions with alternating scenario order. The populated fixture contains 100 sessions; browser context and service worker remain running.']; fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n'); console.log(lines.join('\n')); }"
           fi
       - name: Publish popup startup summary
         if: always()
@@ -1871,9 +1871,9 @@ jobs:
           npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "profile 31 fresh-worker cold and warm paragraph classification samples" --workers=1 --reporter=line
           test -s "$BLB_CLASSIFICATION_REPEAT_OUTPUT"
           echo "## Cold paragraph classification repeatability" >> "$GITHUB_STEP_SUMMARY"
-          printf '\\x60\\x60\\x60json\\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\x60\x60\x60json\n' >> "$GITHUB_STEP_SUMMARY"
           tail -n 1 "$BLB_CLASSIFICATION_REPEAT_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-          printf '\\n\\x60\\x60\\x60\\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\x60\x60\x60\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload paragraph classification measurements
         if: always()
         uses: actions/upload-artifact@v7
