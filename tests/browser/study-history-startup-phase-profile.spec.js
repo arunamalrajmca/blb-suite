@@ -82,7 +82,7 @@ const test = base.extend({
     );
     replacePopup(
       "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
-      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
+      "    const __blbMessageStartedAt = performance.now();\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageSendStartedAt = __blbMessageStartedAt;\n    response = await Promise.race([chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes}).then(value => ({__blbMessageResponse:value})).catch(error => ({__blbMessageError:String(error?.stack || error)})), new Promise(resolve => setTimeout(() => resolve({__blbMessageTimeout:true}), 5000))]);\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;\n    if (response?.__blbMessageError) throw new Error(response.__blbMessageError);\n    if (response?.__blbMessageTimeout) throw new Error('Study UI message timed out after 5000ms');\n    response = response?.__blbMessageResponse;",
       'popup message round trip'
     );
     replacePopup(
@@ -111,6 +111,10 @@ const test = base.extend({
     const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
     if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
     background = background.replace(listenerStart, listenerDiagnostic);
+    background = background.replace(
+      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;",
+      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (message?.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'independent-listener'});\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;"
+    );
     // Initialize diagnostics in every worker incarnation. The original test only
     // initialized this object through a captured Worker handle, which becomes stale
     // if Chromium restarts the MV3 service worker between samples.
