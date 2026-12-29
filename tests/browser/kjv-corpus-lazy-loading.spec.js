@@ -739,6 +739,47 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(state.after).toEqual({ verses: false, wordVerseIndex: false });
   });
 
+  test('quoted-only mixed-reference residual does not load corpus data', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const decision = await classifySelectionForBlb('John 3:16 "For God so loved the world"');
+      return {
+        valid: !!decision.valid,
+        type: decision.type,
+        referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
+        hasKjvPassageQuery: !!decision.kjvPassageQuery,
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined',
+        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+      };
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.type).toBe('REFERENCE');
+    expect(result.referenceCount).toBe(1);
+    expect(result.hasKjvPassageQuery).toBe(false);
+    expect(result.versesLoaded).toBe(false);
+    expect(result.wordVerseIndexLoaded).toBe(false);
+  });
+
+  test('short mixed-reference residual loads verse entries without word postings', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const decision = await classifySelectionForBlb('John 3:16 note');
+      return {
+        valid: !!decision.valid,
+        referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
+        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+          && !!KJV_CORPUS_WORD_VERSE_INDEX,
+        hasKjvPassageQuery: !!decision.kjvPassageQuery
+      };
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.referenceCount).toBe(1);
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordVerseIndexLoaded).toBe(false);
+    expect(result.hasKjvPassageQuery).toBe(false);
+  });
+
   test('first corpus-dependent classification loads both datasets and preserves exact verse matching', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('For God so loved the world');
