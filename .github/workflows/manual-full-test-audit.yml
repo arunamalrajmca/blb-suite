@@ -1098,6 +1098,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --prefer-offline --no-audit --no-fund
+      - name: Grant test-only generic host access
+        run: node -e "const fs=require('fs'); const p='extension/manifest.json'; const m=JSON.parse(fs.readFileSync(p,'utf8')); m.host_permissions=[...(m.host_permissions||[]),'https://example.com/*','https://www.supplyofgrace.com/*','https://supplyofgrace.com/*']; fs.writeFileSync(p, JSON.stringify(m,null,2)+'\\n');"
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Select and validate the exact 36-test remainder
@@ -1107,6 +1109,7 @@ jobs:
           set -euo pipefail
           titles="$RUNNER_TEMP/shard8-remainder-titles.txt"
           listing="$RUNNER_TEMP/shard8-remainder-listing.txt"
+          test_list="$RUNNER_TEMP/shard8-remainder-test-list.txt"
           cat > "$titles" <<'TITLES'
           BibleProject common homepage aliases remain excluded while nested pages show the button
           every specialized source-page collector has dedicated button-rendering regression coverage
