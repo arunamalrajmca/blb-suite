@@ -857,6 +857,50 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(destination.activateExisting).toBe(true);
   });
 
+  test('explicit Boolean selection preserves every OR clause before contiguous KJV range routing', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originalOpen = openBlbDestination;
+      const destinations = [];
+      openBlbDestination = async (url, activeIfNew, activateExisting) => {
+        destinations.push({ url, activeIfNew, activateExisting });
+      };
+      const differentVerseQuery = '"Eutychus" OR "all scripture is given by inspiration of God"';
+      const sameVerseQuery = '"all scripture is given" OR "by inspiration of God"';
+      try {
+        const differentVerseDecision = await classifySelectionForBlb(differentVerseQuery);
+        const sameVerseDecision = await classifySelectionForBlb(sameVerseQuery);
+        await openKjvCriteriaQueryDestination(differentVerseDecision.kjvPassageQuery, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        await openKjvCriteriaQueryDestination(sameVerseDecision.kjvPassageQuery, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        return {
+          differentVerseDecision,
+          sameVerseDecision,
+          destinations
+        };
+      } finally {
+        openBlbDestination = originalOpen;
+      }
+    });
+
+    expect(result.differentVerseDecision.type).toBe('KJV_PASSAGE');
+    expect(result.differentVerseDecision.kjvPassageQuery)
+      .toBe('"Eutychus" OR "all scripture is given by inspiration of God"');
+    expect(result.sameVerseDecision.type).toBe('KJV_PASSAGE');
+    expect(result.sameVerseDecision.kjvPassageQuery)
+      .toBe('"all scripture is given" OR "by inspiration of God"');
+    expect(result.destinations).toHaveLength(2);
+    expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+    expect(result.destinations[1].url).toContain('/kjv/2ti/3/16/');
+    expect(result.destinations.every(item =>
+      item.activeIfNew === true && item.activateExisting === true
+    )).toBe(true);
+  });
+
   test('KJV Criteria routing opens one unique verse and preserves ambiguous, empty, OR, and tab behavior', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const originalOpen = openBlbDestination;
