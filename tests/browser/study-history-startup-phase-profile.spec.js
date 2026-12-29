@@ -217,11 +217,11 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','refreshStudyAutoStopMessageMs','refreshStudyAutoStopTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
-    for(const key of keys) summaries[scenario]['median'+key[0].toUpperCase()+key.slice(1)]=Number(median(selected.map(x=>x[key])).toFixed(3));
+    for(const key of keys) { expect(selected.every(row=>Number.isFinite(row[key])), 'missing profiler metric '+key+' for '+scenario).toBe(true); summaries[scenario]['median'+key[0].toUpperCase()+key.slice(1)]=Number(median(selected.map(x=>x[key])).toFixed(3)); }
   }
   const pairedMedianDeltas={};
   for(const key of keys){
