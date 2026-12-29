@@ -105,7 +105,7 @@ test('profile popup startup with empty versus populated Study history', async ({
 
 test('load Study state when another popup enables the master switch', async ({context,extensionId,extensionWorker}) => {
   const topic='Externally Enabled Study Topic';
-  await extensionWorker.evaluate(async topic => {
+  const persisted=await extensionWorker.evaluate(async topic => {
     await chrome.storage.local.set({
       masterEnabled:false,
       pageSelectionButtonSites:{},
@@ -120,7 +120,9 @@ test('load Study state when another popup enables the master switch', async ({co
       studyPausedTopic:'',
       studyPauseReason:''
     });
+    return await chrome.storage.local.get({masterEnabled:true});
   },topic);
+  expect(persisted.masterEnabled).toBe(false);
   const page=await context.newPage();
   try{
     await page.goto('chrome-extension://'+extensionId+'/popup.html',{waitUntil:'domcontentloaded'});
