@@ -336,6 +336,7 @@
 
   function getExcludedVerseIds(kjvVerses, excludedVerseRefs = []) {
     const ids = new Set();
+    const rangesByChapter = new Map();
     for (const ref of Array.isArray(excludedVerseRefs) ? excludedVerseRefs : []) {
       const book = Number(ref?.bookNumber);
       const chapter = Number(ref?.chapter);
@@ -343,10 +344,27 @@
       const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
       if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
           !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
-      for (const verse of kjvVerses) {
-        if (Number(verse?.[0]) === book && Number(verse?.[1]) === chapter &&
-            Number(verse?.[2]) >= from && Number(verse?.[2]) <= to) {
+      // KJV chapter numbers are all below 1000, so this numeric composite key
+      // is collision-free for the canonical book/chapter pair.
+      const key = book * 1000 + chapter;
+      let ranges = rangesByChapter.get(key);
+      if (!ranges) {
+        ranges = [];
+        rangesByChapter.set(key, ranges);
+      }
+      ranges.push([from, to]);
+    }
+    if (!rangesByChapter.size) return ids;
+    // Scan the corpus once rather than rescanning all 31,102 verses for every
+    // MultiVerse reference. The numeric key avoids per-verse string allocation.
+    for (const verse of kjvVerses) {
+      const ranges = rangesByChapter.get(Number(verse?.[0]) * 1000 + Number(verse?.[1]));
+      if (!ranges) continue;
+      const verseNumber = Number(verse?.[2]);
+      for (const [from, to] of ranges) {
+        if (verseNumber >= from && verseNumber <= to) {
           ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+          break;
         }
       }
     }
