@@ -219,7 +219,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
     pairedMedianDeltas[key]=Number(median(diffs).toFixed(3));
   }
-  const summary={scenario:'31 paired popup starts; empty versus 100 Study sessions; test-only phase instrumentation',
+  const summary={scenario:'31 paired popup starts; empty versus 100 Study sessions; startup selected-topic snapshot reuse asserted; test-only phase instrumentation',
     samplesPerVariant:sampleCount,datasetShape:{topics:20,sessions:100,refs:500,strongs:500,searchTerms:500,notes:300},summaries,pairedMedianDeltas};
   console.log('BLB_STUDY_HISTORY_PHASE_SUMMARY '+JSON.stringify(summary));
   fs.appendFileSync(outputPath,JSON.stringify({summary})+'\n');
