@@ -1639,7 +1639,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     closeTopicMenu();
     updateStudyButtons();
   }
-  if (changes.studyAutoStopMinutes) void refreshStudyAutoStop();
+  if (changes.studyAutoStopMinutes && document.getElementById('master')?.checked) void refreshStudyAutoStop();
   if (changes.studySessions || changes.studyTopics || changes.currentStudySessionId) {
     refreshStudyState();
   }
