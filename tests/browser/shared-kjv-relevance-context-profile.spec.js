@@ -18,7 +18,7 @@ const test = base.extend({
         source = source.replace(before, after);
       };
 
-      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0};\n" + source;
+      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0, qualificationMs:0, contextBuildMs:0, excludedBuildMs:0, termTimings:[], inputTermCount:0};\n" + source;
       replaceOnce(
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex) {',
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex, sharedCaches = null) {\n    if (globalThis.__BLB_RELEVANCE_PROFILE__) globalThis.__BLB_RELEVANCE_PROFILE__.contexts++;',
@@ -46,6 +46,21 @@ const test = base.extend({
         'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {\n    const indexedContext = createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    const excludedIds = getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
         'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
         'legacy optional shared context'
+      );
+      replaceOnce(
+        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
+        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\\n    const __profile = globalThis.__BLB_RELEVANCE_PROFILE__;\\n    const __qualificationStarted = performance.now();\\n    if (__profile) __profile.inputTermCount = Array.isArray(terms) ? terms.length : 0;\\n    const __contextStarted = performance.now();\\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\\n    if (__profile) __profile.contextBuildMs += performance.now() - __contextStarted;\\n    const __excludedStarted = performance.now();\\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);\\n    if (__profile) __profile.excludedBuildMs += performance.now() - __excludedStarted;',
+        'qualification phase timing'
+      );
+      replaceOnce(
+        '      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);',
+        '      const __termStarted = performance.now();\\n      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);\\n      if (__profile) __profile.termTimings.push({wordCount:words(term).length, elapsedMs:Number((performance.now() - __termStarted).toFixed(3)), matchingVerseCount:relevance?.verses?.length || 0});',
+        'per-term timing'
+      );
+      replaceOnce(
+        '    return qualified;\\n  }\\n\\n  async function discoverGenericClauseCandidates',
+        '    if (__profile) __profile.qualificationMs += performance.now() - __qualificationStarted;\\n    return qualified;\\n  }\\n\\n  async function discoverGenericClauseCandidates',
+        'qualification total timing'
       );
       replaceOnce(
         'async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {',
@@ -186,4 +201,65 @@ test('shared KJV relevance context preserves exact Criteria results while avoidi
       '\n## Shared KJV relevance context profile\n\n' + fence + 'json\n' + report + '\n' + fence + '\n');
   }
   console.log('BLB_SHARED_KJV_RELEVANCE_PROFILE ' + JSON.stringify(result));
+});
+
+
+test('attribute real legacy Criteria qualification workload from mixed-reference selection', async ({extensionWorker}, testInfo) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const profile = globalThis.__BLB_RELEVANCE_PROFILE__;
+    const source = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+    const samples = [];
+    for (let sample = 0; sample < 11; sample++) {
+      profile.qualificationMs = 0;
+      profile.contextBuildMs = 0;
+      profile.excludedBuildMs = 0;
+      profile.termTimings = [];
+      profile.inputTermCount = 0;
+      const started = performance.now();
+      const classification = await classifySelectionForBlb(source);
+      samples.push({
+        sample:sample + 1,
+        classificationValid:!!classification?.valid,
+        referenceCount:Array.isArray(classification?.refs) ? classification.refs.length : 0,
+        qualificationMs:Number(profile.qualificationMs.toFixed(3)),
+        contextBuildMs:Number(profile.contextBuildMs.toFixed(3)),
+        excludedBuildMs:Number(profile.excludedBuildMs.toFixed(3)),
+        inputTermCount:profile.inputTermCount,
+        uniqueTermCount:profile.termTimings.length,
+        termWordCounts:profile.termTimings.map(item => item.wordCount),
+        termTimings:profile.termTimings,
+        elapsedMs:Number((performance.now() - started).toFixed(3))
+      });
+    }
+    const median = values => {
+      const sorted = [...values].sort((a,b)=>a-b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    return {
+      scenario:'11 repeated real classifySelectionForBlb calls for the same mixed-reference selection in one loaded service worker',
+      samples,
+      summary:{
+        medianQualificationMs:Number(median(samples.map(item=>item.qualificationMs)).toFixed(3)),
+        medianInputTermCount:median(samples.map(item=>item.inputTermCount)),
+        medianUniqueTermCount:median(samples.map(item=>item.uniqueTermCount)),
+        medianContextBuildMs:Number(median(samples.map(item=>item.contextBuildMs)).toFixed(3)),
+        medianExcludedBuildMs:Number(median(samples.map(item=>item.excludedBuildMs)).toFixed(3)),
+        stableCandidateInventory:samples.every(item=>item.inputTermCount===samples[0].inputTermCount && JSON.stringify(item.termWordCounts)===JSON.stringify(samples[0].termWordCounts)),
+        allClassificationsValid:samples.every(item=>item.classificationValid && item.referenceCount===2)
+      }
+    };
+  });
+  expect(result.summary.allClassificationsValid).toBe(true);
+  expect(result.summary.stableCandidateInventory).toBe(true);
+  expect(result.samples).toHaveLength(11);
+  const report = JSON.stringify(result, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/legacy-criteria-qualification-attribution.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, report);
+  await testInfo.attach('legacy-criteria-qualification-attribution.json', {
+    body:Buffer.from(report),
+    contentType:'application/json'
+  });
+  console.log('BLB_LEGACY_CRITERIA_QUALIFICATION_ATTRIBUTION ' + JSON.stringify(result));
 });
