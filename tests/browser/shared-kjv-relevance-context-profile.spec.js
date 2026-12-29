@@ -55,13 +55,23 @@ const test = base.extend({
       );
       replaceOnce(
         '    const statementWords=words(statement);',
-        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
+        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], postingDecodeMs:0, verseTokenizationMs:0, candidateLoopMs:0, anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
         'validation work initialization'
       );
       replaceOnce(
         '        const postings = indexedContext.decodeVerseIndexes(word);',
-        '        const postings = indexedContext.decodeVerseIndexes(word);\n        __validationWork.decodedPostingCounts.push(postings.length);',
+        '        const __decodeStarted = performance.now();\n        const postings = indexedContext.decodeVerseIndexes(word);\n        __validationWork.postingDecodeMs += performance.now() - __decodeStarted;\n        __validationWork.decodedPostingCounts.push(postings.length);',
         'decoded posting sizes'
+      );
+      replaceOnce(
+        '      for (const verseIndex of anchorPostings) {',
+        '      const __candidateLoopStarted = performance.now();\n      for (const verseIndex of anchorPostings) {',
+        'candidate loop timing start'
+      );
+      replaceOnce(
+        '        const verseWords = indexedContext.getVerseWords(verseIndex);',
+        '        const __tokenizeStarted = performance.now();\n        const verseWords = indexedContext.getVerseWords(verseIndex);\n        __validationWork.verseTokenizationMs += performance.now() - __tokenizeStarted;',
+        'verse tokenization timing'
       );
       replaceOnce(
         '      const anchorOffsets = [];\n      for (let i = 0; i < statementWords.length; i++) if (statementWords[i] === anchorWord) anchorOffsets.push(i);',
@@ -77,6 +87,11 @@ const test = base.extend({
         '          for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {\n            if (verseWords[verseStart] !== anchorWord) continue;',
         '          for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {\n            __validationWork.verseWordPositionsScanned++;\n            if (verseWords[verseStart] !== anchorWord) continue;',
         'verse word scan attribution'
+      );
+      replaceOnce(
+        '    const ranked=[...matchesByText.values()].sort((a,b)=>',
+        '    __validationWork.candidateLoopMs += performance.now() - __candidateLoopStarted;\n    const ranked=[...matchesByText.values()].sort((a,b)=>',
+        'candidate loop timing end'
       );
       replaceOnce(
         '    const ranked=[...matchesByText.values()].sort((a,b)=>',
@@ -333,6 +348,10 @@ test('attribute cold legacy Criteria qualification across fresh service workers'
           medianAnchorPostingCount:median(cold.map(item => item.termTimings[index]?.work?.anchorPostingCount ?? 0)),
           medianInspectedVerseCount:median(cold.map(item => item.termTimings[index]?.work?.inspectedVerseCount ?? 0)),
           medianVerseWordPositionsScanned:median(cold.map(item => item.termTimings[index]?.work?.verseWordPositionsScanned ?? 0)),
+          medianPostingDecodeMs:Number(median(cold.map(item => item.termTimings[index]?.work?.postingDecodeMs ?? 0)).toFixed(3)),
+          medianVerseTokenizationMs:Number(median(cold.map(item => item.termTimings[index]?.work?.verseTokenizationMs ?? 0)).toFixed(3)),
+          medianCandidateLoopRemainderMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.work?.candidateLoopMs ?? 0) - (item.termTimings[index]?.work?.verseTokenizationMs ?? 0))).toFixed(3)),
+          medianUnattributedValidationMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.elapsedMs ?? 0) - (item.termTimings[index]?.work?.postingDecodeMs ?? 0) - (item.termTimings[index]?.work?.candidateLoopMs ?? 0))).toFixed(3)),
           medianDecodedPostingCounts:(cold[0].termTimings[index]?.work?.decodedPostingCounts || []).map((_, postingIndex) =>
             median(cold.map(item => item.termTimings[index]?.work?.decodedPostingCounts?.[postingIndex] ?? 0))
           )
