@@ -146,7 +146,7 @@ test('MV3 worker routes a real exact-case KJV word to its single matching verse'
       count: matches.length,
       text: entry[3],
       url: book
-        ? 'https://www.blueletterbible.org/kjv/' + book.urlKey + '/' + entry[1] + '/' + entry[2] + '/'
+      /blueletterbible\.org\/kjv\/exodus\/3\/14\//i.test(url)
         : null
     };
     });
