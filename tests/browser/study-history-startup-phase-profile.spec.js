@@ -182,6 +182,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
         expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
+        expect(popupMetrics.loadSelectedTopicStorageMs).toBe(0);
         expect(popupMetrics.refreshSelectedTopicSnapshotReused).toBe(true);
         expect(popupMetrics.refreshSelectedTopicStorageReadMs).toBe(0);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
