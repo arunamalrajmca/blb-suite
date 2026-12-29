@@ -79,12 +79,12 @@ const test = base.extend({
     );
     replacePopup(
       "  await refreshStudyState({\n    includeAutoStopMinutes:true,\n    ...(hasInitialSelectedTopicSnapshot ? {\n      selectedTopicSnapshot:initialSelectedTopic,\n      selectedTopicGeneration:initialSelectedTopicGeneration\n    } : {})\n  });\n})();",
-      "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
+      "  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshPending = true;\n  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
       "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const serial = ++studyRefreshSerial;",
-      "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({\n  includeAutoStopMinutes = false,\n  selectedTopicSnapshot = null,\n  selectedTopicGeneration = null\n} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;\n  const __blbRefreshProfileCall = {serial, startup:Boolean(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshPending)};\n  if (__blbRefreshProfileCall.startup) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshPending = false;\n  (globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateCalls ||= []).push(__blbRefreshProfileCall);",
       'popup refresh start'
     );
     replacePopup(
@@ -94,7 +94,7 @@ const test = base.extend({
     );
     replacePopup(
       "    if (selectedTopicSnapshot !== null &&\n        selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n    } else {\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n    }",
-      "    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotSupplied = selectedTopicSnapshot !== null;\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicGenerationMatches = selectedTopicGeneration === selectedTopicLoadGeneration;\n    if (selectedTopicSnapshot !== null && selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = 0;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = true;\n    } else {\n      const __blbSelectedTopicReadStartedAt = performance.now();\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = performance.now() - __blbSelectedTopicReadStartedAt;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = false;\n    }",
+      "    __blbRefreshProfileCall.snapshotSupplied = selectedTopicSnapshot !== null;\n    __blbRefreshProfileCall.generationMatches = selectedTopicGeneration === selectedTopicLoadGeneration;\n    if (selectedTopicSnapshot !== null && selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n      __blbRefreshProfileCall.selectedTopicStorageReadMs = 0;\n      __blbRefreshProfileCall.snapshotReused = true;\n    } else {\n      const __blbSelectedTopicReadStartedAt = performance.now();\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n      __blbRefreshProfileCall.selectedTopicStorageReadMs = performance.now() - __blbSelectedTopicReadStartedAt;\n      __blbRefreshProfileCall.snapshotReused = false;\n    }\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotSupplied = __blbRefreshProfileCall.snapshotSupplied;\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicGenerationMatches = __blbRefreshProfileCall.generationMatches;\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = __blbRefreshProfileCall.selectedTopicStorageReadMs;\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = __blbRefreshProfileCall.snapshotReused;",
       'startup selected Study topic snapshot reuse'
     );
     replacePopup(
@@ -176,7 +176,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
           const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));
           throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));
         });
-        const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
+        const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null, startupRefreshProfile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.refreshStudyStateCalls?.find(call=>call.startup) || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
@@ -184,16 +184,18 @@ test('attribute popup startup cost for empty versus populated Study history', as
         expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(popupMetrics.loadSelectedTopicStorageMs).toBe(0);
-        expect(popupMetrics.refreshSelectedTopicSnapshotReused, JSON.stringify(popupMetrics)).toBe(true);
-        expect(popupMetrics.refreshSelectedTopicStorageReadMs).toBe(0);
+        expect(popupMetrics.startupRefreshProfile?.snapshotSupplied, JSON.stringify(popupMetrics)).toBe(true);
+        expect(popupMetrics.startupRefreshProfile?.generationMatches, JSON.stringify(popupMetrics)).toBe(true);
+        expect(popupMetrics.startupRefreshProfile?.snapshotReused, JSON.stringify(popupMetrics)).toBe(true);
+        expect(popupMetrics.startupRefreshProfile?.selectedTopicStorageReadMs).toBe(0);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
           startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
-          refreshSelectedTopicSnapshotReused:popupMetrics.refreshSelectedTopicSnapshotReused,
-          refreshSelectedTopicStorageReadMs:popupMetrics.refreshSelectedTopicStorageReadMs,
+          refreshSelectedTopicSnapshotReused:popupMetrics.startupRefreshProfile?.snapshotReused,
+          refreshSelectedTopicStorageReadMs:popupMetrics.startupRefreshProfile?.selectedTopicStorageReadMs,
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
