@@ -200,8 +200,8 @@ globalThis.__BLB_PROFILE_MODULE_INIT__ = (name, initializer, config) => {
           "    }\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.loadSelectedTopicMs = performance.now() - __blbStudyPhaseStartedAt;\n    __blbStudyPhaseStartedAt = performance.now();\n    await refreshStudyState({\n      includeAutoStopMinutes:true,", 'selected-topic initialization');
         replaceOnce("    });\n  }\n})();",
           "    });\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMs = performance.now() - __blbStudyPhaseStartedAt;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyAutoStopMs = 0;\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.studyInitializationCompleteAt = performance.now();\n  }\n})();", 'Study initialization completion');
-        replaceOnce("  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});",
-          "  const __blbStudyStateMessageStartedAt = performance.now();\n  const response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState'});\n  globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;", 'Study state message round trip');
+        replaceOnce("    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
+          "    const __blbStudyStateMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.refreshStudyStateMessageMs = performance.now() - __blbStudyStateMessageStartedAt;", 'Study state message round trip');
         replaceOnce("  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {",
           "  const __blbThemeReadStartedAt = performance.now();\n  chrome.storage.local.get({popupTheme: 'dark'}).then(({popupTheme}) => {\n    globalThis.__BLB_POPUP_STARTUP_PROFILE__.themeStorageMs = performance.now() - __blbThemeReadStartedAt;", 'theme storage read');
         replaceOnce("  }).catch(() => {\n    if (themeInteractionGeneration === initialThemeGeneration) applyTheme('dark');\n  });",
