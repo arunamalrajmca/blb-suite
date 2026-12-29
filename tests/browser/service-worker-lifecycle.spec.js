@@ -3451,6 +3451,10 @@ test('BLB destination activation is retried after an overlapping same-origin act
     await extensionWorker.evaluate(id => {
       const state = globalThis.__blbOverlappingActivation;
       contentScriptInjectionLocks.delete(id);
+      // The destination recovery must run with the tab's real permission state.
+      // The temporary denial above only keeps the outgoing activation stale;
+      // leaving it in place would make the follow-up retry correctly refuse injection.
+      hasHostAccessForTab = state.originalHostAccess;
       state.release();
     }, tabId);
 
