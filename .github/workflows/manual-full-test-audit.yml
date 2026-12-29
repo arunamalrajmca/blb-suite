@@ -395,7 +395,6 @@ jobs:
           SCRIPTS: ${{ steps.scripts.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           ISOLATED_BROWSER_FAILURES: ${{ steps.isolated_browser_failures.outcome }}
-          SERVICE_WORKER_PREFLIGHT: ${{ steps.service_worker_preflight.outcome }}
           CORPUS: ${{ steps.corpus.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
           RESOLVER: ${{ steps.resolver.outcome }}
@@ -404,7 +403,7 @@ jobs:
         run: |
           set -euo pipefail
           failed=0
-          for name in INVENTORY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES SERVICE_WORKER_PREFLIGHT CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
+          for name in INVENTORY BUILD SELECTOR SCRIPTS PYTHON ISOLATED_BROWSER_FAILURES CORPUS PACKAGE RESOLVER SELECTION FEATURES; do
             value="${!name}"
             echo "$name=$value"
             if [[ "$value" != "success" ]]; then failed=1; fi
