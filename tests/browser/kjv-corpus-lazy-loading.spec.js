@@ -3008,3 +3008,167 @@ test('all 114 controlling DIRECT phrases route to their live-validated unique KJ
   });
   expect(mismatches, JSON.stringify(mismatches, null, 2)).toEqual([]);
 });
+
+test('profile 31 fresh-worker cold and warm paragraph classification samples', async () => {
+  test.skip(process.env.BLB_CLASSIFICATION_REPEAT_PROFILE !== '1',
+    'repeatability profile runs only in its dedicated performance workflow');
+  test.setTimeout(15 * 60 * 1000);
+  const sampleCount = Number(process.env.BLB_CLASSIFICATION_REPEAT_SAMPLES || 31);
+  if (!Number.isInteger(sampleCount) || sampleCount < 11) throw new Error('Sample count must be at least 11');
+  const extensionPath = path.resolve(process.env.BLB_EXTENSION_PATH || path.join(__dirname, '../../extension'));
+  const outputPath = path.resolve(process.env.BLB_CLASSIFICATION_REPEAT_OUTPUT || path.join(__dirname, '../../test-results/paragraph-classification-repeatability.jsonl'));
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-classification-repeatability-'));
+  const source = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const names = [
+    'ensureKjvVerseEntriesLoaded','ensureKjvWordVerseIndexLoaded','ensureKjvVerseCorpusLoaded',
+    'ensureKjvPhraseIndexLoaded','fetchPackagedGzipJson','extractBibleRefsFromSelectedTextUncached',
+    'findKjvVerseRangeForSelection','getKjvVerseTextForSelectionRef','removeKjvVerseTextFromSelection',
+    'removeQuotedTextFromSelection','extractKjvPassageSearchQuery','residualPhraseExistsInCorpus',
+    'decodeKjvResidualWordVerseIndexes','hasSortedKjvVerseIndex','residualPhraseDefinitelyAbsent',
+    'isGeneratedKjvPhraseCandidate','isKjvScannerCandidate','findExactKjvPhraseInLoadedCorpus','longestCommonKjvPassage'
+  ];
+  const median = values => {
+    const sorted = [...values].sort((a,b)=>a-b);
+    return sorted[Math.floor(sorted.length/2)];
+  };
+  const p95 = values => {
+    const sorted = [...values].sort((a,b)=>a-b);
+    return sorted[Math.max(0,Math.ceil(sorted.length*0.95)-1)];
+  };
+  fs.mkdirSync(path.dirname(outputPath),{recursive:true});
+  fs.writeFileSync(outputPath,'');
+  const samples=[];
+  try {
+    for(let sample=1;sample<=sampleCount;sample++){
+      const context=await chromium.launchPersistentContext(path.join(tempRoot,'profile-'+sample),{
+        channel:'chromium',headless:true,
+        args:['--headless=new','--disable-extensions-except='+extensionPath,'--load-extension='+extensionPath,'--no-first-run','--no-default-browser-check']
+      });
+      try{
+        let [worker]=context.serviceWorkers();
+        if(!worker) worker=await context.waitForEvent('serviceworker',{timeout:20000});
+        const record=await worker.evaluate(async({source,names,sample})=>{
+          const originals=new Map();
+          let metrics={};
+          let genericMetrics={};
+          const reset=()=>{
+            metrics=Object.fromEntries(names.map(name=>[name,{calls:0,totalMs:0,maxMs:0,byAsset:{}}]));
+            genericMetrics={discoveryMs:0,qualificationMs:0,discoveryCalls:0,qualificationCalls:0,diagnostics:null};
+          };
+          const record=(name,started,args)=>{
+            const item=metrics[name]; if(!item)return;
+            item.calls++;
+            const elapsed=performance.now()-started;
+            item.totalMs+=elapsed; item.maxMs=Math.max(item.maxMs,elapsed);
+            if(name==='fetchPackagedGzipJson'){
+              const asset=String(args?.[0]||'unknown');
+              const current=item.byAsset[asset]||{calls:0,totalMs:0,maxMs:0};
+              current.calls++; current.totalMs+=elapsed; current.maxMs=Math.max(current.maxMs,elapsed);
+              item.byAsset[asset]=current;
+            }
+          };
+          for(const name of names){
+            const original=globalThis[name]; if(typeof original!=='function')continue;
+            originals.set(name,original);
+            globalThis[name]=function(...args){
+              const started=performance.now(); let result;
+              try{result=original.apply(this,args);}catch(error){record(name,started,args);throw error;}
+              if(result&&typeof result.then==='function')return result.finally(()=>record(name,started,args));
+              record(name,started,args); return result;
+            };
+          }
+          const discoveryModule=globalThis.BLBGenericClauseDiscovery;
+          const originalDiscover=discoveryModule?.discoverGenericClauseCandidates;
+          const originalQualify=discoveryModule?.qualifyCriteriaTerms;
+          if(typeof originalDiscover==='function'){
+            discoveryModule.discoverGenericClauseCandidates=async(...args)=>{
+              const started=performance.now();
+              genericMetrics.discoveryCalls++;
+              try{
+                const result=await originalDiscover(...args);
+                genericMetrics.discoveryMs+=performance.now()-started;
+                genericMetrics.diagnostics=result?.diagnostics||null;
+                return result;
+              }catch(error){
+                genericMetrics.discoveryMs+=performance.now()-started;
+                throw error;
+              }
+            };
+          }
+          if(typeof originalQualify==='function'){
+            discoveryModule.qualifyCriteriaTerms=async(...args)=>{
+              const started=performance.now();
+              genericMetrics.qualificationCalls++;
+              try{return await originalQualify(...args);}
+              finally{genericMetrics.qualificationMs+=performance.now()-started;}
+            };
+          }
+          const corpus=()=>({
+            verseEntriesLoaded:Array.isArray(globalThis.KJV_CORPUS_VERSES),
+            wordVerseIndexLoaded:!!globalThis.KJV_CORPUS_WORD_VERSE_INDEX,
+            phraseIndexLoaded:typeof KJV_CORPUS_PHRASE_INDEX!=='undefined'&&!!KJV_CORPUS_PHRASE_INDEX
+          });
+          const run=async()=>{
+            reset(); const started=performance.now();
+            const result=await classifySelectionForBlb(source);
+            return {
+              durationMs:Number((performance.now()-started).toFixed(3)),
+              result:{valid:!!result?.valid,type:String(result?.type||''),referenceCount:Array.isArray(result?.refs)?result.refs.length:0},
+              metrics:JSON.parse(JSON.stringify(metrics)),
+              genericMetrics:JSON.parse(JSON.stringify(genericMetrics)),
+              corpusState:corpus()
+            };
+          };
+          const before=corpus();
+          try{return {sample,before,cold:await run(),warm:await run(),wrappedFunctions:[...originals.keys()]};}
+          finally{
+            for(const [name,original] of originals)globalThis[name]=original;
+            if(discoveryModule&&typeof originalDiscover==='function')discoveryModule.discoverGenericClauseCandidates=originalDiscover;
+            if(discoveryModule&&typeof originalQualify==='function')discoveryModule.qualifyCriteriaTerms=originalQualify;
+          }
+        },{source,names,sample});
+        expect(record.before.verseEntriesLoaded,'fresh worker must begin without verse entries').toBe(false);
+        expect(record.before.wordVerseIndexLoaded,'fresh worker must begin without word-to-verse index').toBe(false);
+        expect(record.cold.result.valid).toBe(true);
+        expect(record.cold.result.referenceCount).toBe(2);
+        expect(record.warm.result.valid).toBe(true);
+        expect(record.warm.result.referenceCount).toBe(2);
+        expect(record.cold.corpusState.verseEntriesLoaded).toBe(true);
+        expect(record.cold.corpusState.wordVerseIndexLoaded).toBe(true);
+        expect(record.cold.corpusState.phraseIndexLoaded,'phrase index should remain unloaded').toBe(false);
+        samples.push(record);
+        fs.appendFileSync(outputPath,JSON.stringify(record)+'\n');
+        console.log('BLB_CLASSIFICATION_REPEAT_SAMPLE '+JSON.stringify({
+          sample,coldMs:record.cold.durationMs,warmMs:record.warm.durationMs,
+          assets:record.cold.metrics.fetchPackagedGzipJson?.byAsset||{}
+        }));
+      }finally{await context.close();}
+    }
+    const report={
+      scenario:'31 fresh extension service workers; mixed-reference paragraph classification; first call cold, immediate second call warm',
+      samples:samples.length,
+      cold:{medianMs:Number(median(samples.map(x=>x.cold.durationMs)).toFixed(3)),p95Ms:Number(p95(samples.map(x=>x.cold.durationMs)).toFixed(3))},
+      warm:{medianMs:Number(median(samples.map(x=>x.warm.durationMs)).toFixed(3)),p95Ms:Number(p95(samples.map(x=>x.warm.durationMs)).toFixed(3))},
+      medianColdByPhase:names.map(name=>({
+        phase:name,
+        medianMs:Number(median(samples.map(x=>x.cold.metrics[name]?.totalMs||0)).toFixed(3)),
+        medianCalls:median(samples.map(x=>x.cold.metrics[name]?.calls||0))
+      })).filter(x=>x.medianMs>0||x.medianCalls>0).sort((a,b)=>b.medianMs-a.medianMs),
+      genericDiscovery:{
+        medianMs:Number(median(samples.map(x=>x.cold.genericMetrics.discoveryMs||0)).toFixed(3)),
+        medianQualificationMs:Number(median(samples.map(x=>x.cold.genericMetrics.qualificationMs||0)).toFixed(3)),
+        medianEvaluatedClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.evaluatedClauseCount||0)),
+        medianGrammaticalClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.grammaticalClauseCount||0)),
+        medianRelevantClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.kjvRelevantClauseCount||0)),
+        medianRetainedClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.retainedClauseCount||0))
+      },
+      medianColdAssetLoads:[...new Set(samples.flatMap(x=>Object.keys(x.cold.metrics.fetchPackagedGzipJson?.byAsset||{})))].map(asset=>({
+        asset,medianMs:Number(median(samples.map(x=>x.cold.metrics.fetchPackagedGzipJson?.byAsset?.[asset]?.totalMs||0)).toFixed(3))
+      })).sort((a,b)=>b.medianMs-a.medianMs)
+    };
+    fs.appendFileSync(outputPath,JSON.stringify({summary:report})+'\n');
+    console.log('BLB_CLASSIFICATION_REPEAT_SUMMARY '+JSON.stringify(report));
+    expect(samples).toHaveLength(sampleCount);
+  }finally{fs.rmSync(tempRoot,{recursive:true,force:true});}
+});
+
