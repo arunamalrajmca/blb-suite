@@ -683,9 +683,9 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(result.differentVerseOr).toBeNull();
     expect(result.ambiguous).toBeNull();
     expect(result.resolverCorpusState).toEqual({verseEntriesLoaded:true, wordVerseIndexLoaded:false, phraseIndexLoaded:false});
-    expect(result.indexedPhraseType).toBe('KJV_REFERENCE_RANGE');
+    expect(result.indexedPhraseType).toBe('KJV_PASSAGE');
     expect(result.indexedPhraseWordIndexLoaded).toBe(true);
-    expect(result.indexedPhrasePhraseIndexLoaded).toBe(false);
+    expect(result.indexedPhrasePhraseIndexLoaded).toBe(true);
   });
 
   test('actual selection routing sends a paragraph with separate KJV quotations to Criteria Search', async ({ extensionWorker }) => {
