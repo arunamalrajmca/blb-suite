@@ -109,20 +109,7 @@ const test = base.extend({
     // production listener itself so this test cannot change its dispatch path.
     const backgroundPath = path.join(extensionPath, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
-    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\n" +
-      "self.addEventListener('error', event => { (globalThis.__BLB_STUDY_HISTORY_PROFILE__.workerErrors ||= []).push({message:event.message || '', filename:event.filename || '', lineno:event.lineno || 0, colno:event.colno || 0, error:String(event.error?.stack || event.error || '')}); });\n" +
-      "self.addEventListener('unhandledrejection', event => { (globalThis.__BLB_STUDY_HISTORY_PROFILE__.workerRejections ||= []).push({reason:String(event.reason?.stack || event.reason || '')}); });\n" +
-      background;
-    const mainListenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
-    if (background.split(mainListenerStart).length !== 2) throw new Error('Unable to mark Study message listener registration');
-    background = background.replace(mainListenerStart,
-      "chrome.runtime.onMessage.addListener((message, sender) => {\n" +
-      "  if (message?.type === 'blbSuiteGetStudyUiState') (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({phase:'pre-handler', senderUrl:sender?.url || ''});\n" +
-      "  return false;\n" +
-      "});\n" +
-      "globalThis.__BLB_STUDY_HISTORY_PROFILE__.listenerRegistrationReached = true;\n" +
-      "globalThis.__BLB_STUDY_LISTENER_REGISTERED__ = true;\n" +
-      mainListenerStart);
+    background = "self.addEventListener('error', event => { const profile = globalThis.__BLB_STUDY_HISTORY_PROFILE__ ||= {}; (profile.workerErrors ||= []).push({message:event.message || '', filename:event.filename || '', lineno:event.lineno || 0, colno:event.colno || 0, error:String(event.error?.stack || event.error || '')}); });\n" + background;
     fs.writeFileSync(backgroundPath, background);
     execFileSync(process.execPath, ['--check', backgroundPath], {stdio:'pipe'});
 
@@ -133,26 +120,7 @@ const test = base.extend({
 test('attribute popup startup cost for empty versus populated Study history', async ({
   context, extensionId, extensionWorker
 }) => {
-  const serviceWorkerLifecycle = [];
-  const observeServiceWorker = worker => serviceWorkerLifecycle.push({url:worker.url(), observedAt:Date.now()});
-  for (const worker of context.serviceWorkers()) observeServiceWorker(worker);
-  const installWorkerMessageObserver = worker => worker.evaluate(() => {
-    globalThis.__BLB_STUDY_HISTORY_PROFILE__ ||= {getStudySessions:[],uiState:[]};
-    globalThis.__BLB_STUDY_HISTORY_PROFILE__.runtimeObserverInstalled = true;
-    chrome.runtime.onMessage.addListener((message, sender) => {
-      if (message?.type === 'blbSuiteGetStudyUiState') {
-        (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({
-          type:message.type, senderUrl:sender?.url || '', phase:'runtime-observer'
-        });
-      }
-      return false;
-    });
-  }).catch(() => {});
-  for (const worker of context.serviceWorkers()) await installWorkerMessageObserver(worker);
-  context.on('serviceworker', worker => {
-    observeServiceWorker(worker);
-    void installWorkerMessageObserver(worker);
-  });
+  // The service-worker error listener captures startup import failures in the worker profile.
   const sampleCount = Number(process.env.BLB_STUDY_HISTORY_PHASE_SAMPLES || 31);
   const outputPath = path.resolve(
     process.env.BLB_STUDY_HISTORY_PHASE_OUTPUT ||
@@ -193,20 +161,24 @@ test('attribute popup startup cost for empty versus populated Study history', as
         await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
-        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));const workerDiagnostics=await extensionWorker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),listenerRegistrationReached:globalThis.__BLB_STUDY_LISTENER_REGISTERED__===true,runtimeId:chrome.runtime.id})).catch(e=>({evaluationError:String(e)}));const currentServiceWorkers=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),listenerRegistrationReached:globalThis.__BLB_STUDY_LISTENER_REGISTERED__===true,runtimeId:chrome.runtime.id})).catch(e=>({evaluationError:String(e)}))})));throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,currentServiceWorkers,serviceWorkerLifecycle,pageErrors,consoleErrors})+'; wait error='+String(error));});
+        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{
+          const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));
+          const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));
+          throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));
+        });
         const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        const popupRuntime=await page.evaluate(()=>({runtimeId:chrome.runtime.id,url:location.href,sendMessageType:typeof chrome.runtime.sendMessage})); const workerAtAssertion=await extensionWorker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),listenerRegistrationReached:globalThis.__BLB_STUDY_LISTENER_REGISTERED__===true,runtimeId:chrome.runtime.id})); const activeWorkerDiagnostics=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>({profile:globalThis.__BLB_STUDY_HISTORY_PROFILE__||null,hasMessageListeners:chrome.runtime.onMessage.hasListeners(),listenerRegistrationReached:globalThis.__BLB_STUDY_LISTENER_REGISTERED__===true,runtimeId:chrome.runtime.id})).catch(error=>({error:String(error)}))}))); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; popupRuntime='+JSON.stringify(popupRuntime)+'; worker='+JSON.stringify(workerAtAssertion)+'; activeWorkers='+JSON.stringify(activeWorkerDiagnostics)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
-          refreshStudyAutoStopMessageMs:popupMetrics.refreshStudyAutoStopMessageMs,refreshStudyAutoStopTotalMs:popupMetrics.refreshStudyAutoStopTotalMs,startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
+          startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
