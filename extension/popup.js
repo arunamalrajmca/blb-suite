@@ -939,14 +939,26 @@ async function saveStudyAutoStop() {
 
 let studyRefreshSerial = 0;
 
-async function refreshStudyState({includeAutoStopMinutes = false} = {}) {
+async function refreshStudyState({
+  includeAutoStopMinutes = false,
+  selectedTopicSnapshot = null,
+  selectedTopicGeneration = null
+} = {}) {
   const serial = ++studyRefreshSerial;
   let response;
   let selectedData;
   try {
     response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});
     if (serial !== studyRefreshSerial) return false;
-    selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+    // Startup already read this value with the initial popup settings. Reuse
+    // that snapshot unless a cross-popup storage event superseded it while
+    // Study state was loading; in that case, read the latest committed value.
+    if (selectedTopicSnapshot !== null &&
+        selectedTopicGeneration === selectedTopicLoadGeneration) {
+      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};
+    } else {
+      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});
+    }
   } catch (_) {
     // The popup can outlive a service-worker restart. A failed refresh must
     // leave the last known UI state intact and must not reject its caller.
@@ -2031,7 +2043,13 @@ document.addEventListener('click', event => {
   } else {
     await loadSelectedTopic();
   }
-  await refreshStudyState({includeAutoStopMinutes:true});
+  await refreshStudyState({
+    includeAutoStopMinutes:true,
+    ...(hasInitialSelectedTopicSnapshot ? {
+      selectedTopicSnapshot:initialSelectedTopic,
+      selectedTopicGeneration:initialSelectedTopicGeneration
+    } : {})
+  });
 })();
 
 
