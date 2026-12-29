@@ -1889,7 +1889,7 @@ jobs:
     name: CPU-throttled KJV paragraph lookup
     if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] CPU-throttled KJV paragraph lookup') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1910,21 +1910,42 @@ jobs:
         run: npm install --prefer-offline --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install chromium
-      - name: Measure first and repeated lookup at 1×, 4×, and 8× CPU throttling
+      - name: Measure normal CPU baseline
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_CPU_THROTTLING_RATE: '1'
           BLB_CPU_THROTTLED_KJV_SAMPLES: '15'
-          BLB_CPU_THROTTLED_KJV_OUTPUT: ${{ runner.temp }}/cpu-throttled-kjv-paragraph-lookup.json
+          BLB_CPU_THROTTLED_KJV_OUTPUT: ${{ runner.temp }}/cpu-throttled-kjv-1x.json
         run: |
           npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
           test -s "$BLB_CPU_THROTTLED_KJV_OUTPUT"
-          echo "## CPU-throttled KJV paragraph lookup" >> "$GITHUB_STEP_SUMMARY"
-          cat "$BLB_CPU_THROTTLED_KJV_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload CPU-throttled KJV lookup profile
+      - name: Measure approximately 4× constrained CPU (25% of one CPU)
+        run: |
+          sudo systemd-run --scope -p CPUQuota=25% -- env PATH="$PATH" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=4 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-4x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
+          test -s "$RUNNER_TEMP/cpu-throttled-kjv-4x.json"
+      - name: Measure approximately 8× constrained CPU (12.5% of one CPU)
+        run: |
+          sudo systemd-run --scope -p CPUQuota=12.5% -- env PATH="$PATH" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=8 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-8x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
+          test -s "$RUNNER_TEMP/cpu-throttled-kjv-8x.json"
+      - name: Publish CPU-constrained profile summaries
+        if: always()
+        run: |
+          echo "## CPU-constrained KJV paragraph lookup" >> "$GITHUB_STEP_SUMMARY"
+          for rate in 1x 4x 8x; do
+            file="$RUNNER_TEMP/cpu-throttled-kjv-$rate.json"
+            if [[ -s "$file" ]]; then
+              echo "### $rate" >> "$GITHUB_STEP_SUMMARY"
+              cat "$file" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - name: Upload CPU-constrained KJV lookup profiles
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: blb-cpu-throttled-kjv-paragraph-lookup
-          path: ${{ runner.temp }}/cpu-throttled-kjv-paragraph-lookup.json
+          path: |
+            ${{ runner.temp }}/cpu-throttled-kjv-1x.json
+            ${{ runner.temp }}/cpu-throttled-kjv-4x.json
+            ${{ runner.temp }}/cpu-throttled-kjv-8x.json
           if-no-files-found: ignore
           retention-days: 30
