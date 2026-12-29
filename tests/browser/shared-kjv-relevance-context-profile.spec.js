@@ -424,3 +424,186 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
   });
   console.log('BLB_LEGACY_CRITERIA_QUALIFICATION_ATTRIBUTION ' + JSON.stringify(result));
 });
+
+
+test('profile one-pass MultiVerse exclusion construction against the current per-reference corpus scan', async ({extensionWorker}, testInfo) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const corpus = KJV_CORPUS_VERSES;
+    const index = self.KJV_CORPUS_WORD_VERSE_INDEX;
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const refs = [
+      {bookNumber:45, chapter:1, from:17, to:17},
+      {bookNumber:43, chapter:3, from:16, to:17},
+      {bookNumber:49, chapter:2, from:8, to:9},
+      {bookNumber:55, chapter:2, from:15, to:15},
+      {bookNumber:43, chapter:3, from:16, to:17},
+      {bookNumber:45, chapter:8, from:1, to:39},
+      {bookNumber:1, chapter:1}
+    ];
+    const normalizeRef = ref => {
+      const book = Number(ref?.bookNumber);
+      const chapter = Number(ref?.chapter);
+      const from = ref?.from == null ? 1 : Number(ref.from);
+      const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
+      if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
+          !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) return null;
+      return {book, chapter, from, to};
+    };
+    const buildCurrent = () => {
+      const ids = new Set();
+      let comparisons = 0;
+      for (const ref of refs) {
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
+        for (const verse of corpus) {
+          comparisons++;
+          if (Number(verse?.[0]) === normalized.book && Number(verse?.[1]) === normalized.chapter &&
+              Number(verse?.[2]) >= normalized.from && Number(verse?.[2]) <= normalized.to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+          }
+        }
+      }
+      return {ids, comparisons};
+    };
+    const buildOnePass = () => {
+      const ids = new Set();
+      const rangesByChapter = new Map();
+      let rangeComparisons = 0;
+      for (const ref of refs) {
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
+        const key = normalized.book + ':' + normalized.chapter;
+        let ranges = rangesByChapter.get(key);
+        if (!ranges) { ranges = []; rangesByChapter.set(key, ranges); }
+        ranges.push([normalized.from, normalized.to]);
+      }
+      let corpusEntriesVisited = 0;
+      for (const verse of corpus) {
+        corpusEntriesVisited++;
+        const key = Number(verse?.[0]) + ':' + Number(verse?.[1]);
+        const ranges = rangesByChapter.get(key);
+        if (!ranges) continue;
+        const verseNumber = Number(verse?.[2]);
+        for (const [from, to] of ranges) {
+          rangeComparisons++;
+          if (verseNumber >= from && verseNumber <= to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+            break;
+          }
+        }
+      }
+      return {ids, comparisons:corpusEntriesVisited + rangeComparisons, corpusEntriesVisited, rangeComparisons};
+    };
+    const buildOnePassNumeric = () => {
+      const ids = new Set();
+      const rangesByChapter = new Map();
+      let rangeComparisons = 0;
+      for (const ref of refs) {
+        const normalized = normalizeRef(ref);
+        if (!normalized) continue;
+        const key = normalized.book * 1000 + normalized.chapter;
+        let ranges = rangesByChapter.get(key);
+        if (!ranges) { ranges = []; rangesByChapter.set(key, ranges); }
+        ranges.push([normalized.from, normalized.to]);
+      }
+      let corpusEntriesVisited = 0;
+      for (const verse of corpus) {
+        corpusEntriesVisited++;
+        const ranges = rangesByChapter.get(verse[0] * 1000 + verse[1]);
+        if (!ranges) continue;
+        const verseNumber = verse[2];
+        for (const [from, to] of ranges) {
+          rangeComparisons++;
+          if (verseNumber >= from && verseNumber <= to) {
+            ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
+            break;
+          }
+        }
+      }
+      return {ids, comparisons:corpusEntriesVisited + rangeComparisons, corpusEntriesVisited, rangeComparisons};
+    };
+    const baselineSamples = [];
+    const onePassSamples = [];
+    const numericSamples = [];
+    for (let sample = 0; sample < 21; sample++) {
+      const variants = sample % 3 === 0
+        ? [['baseline', buildCurrent, baselineSamples], ['onePass', buildOnePass, onePassSamples], ['numeric', buildOnePassNumeric, numericSamples]]
+        : sample % 3 === 1
+          ? [['onePass', buildOnePass, onePassSamples], ['numeric', buildOnePassNumeric, numericSamples], ['baseline', buildCurrent, baselineSamples]]
+          : [['numeric', buildOnePassNumeric, numericSamples], ['baseline', buildCurrent, baselineSamples], ['onePass', buildOnePass, onePassSamples]];
+      for (const [, build, samples] of variants) {
+        const start = performance.now();
+        const built = build();
+        samples.push({...built, elapsedMs:performance.now()-start});
+      }
+    }
+    const baselineIds = buildCurrent().ids;
+    const onePassResult = buildOnePass();
+    const numericResult = buildOnePassNumeric();
+    const sameSet = baselineIds.size === onePassResult.ids.size &&
+      [...baselineIds].every(id => onePassResult.ids.has(id));
+    const sameNumericSet = baselineIds.size === numericResult.ids.size &&
+      [...baselineIds].every(id => numericResult.ids.has(id));
+    const median = values => {
+      const sortedValues = [...values].sort((a,b)=>a-b);
+      return sortedValues[Math.floor(sortedValues.length/2)];
+    };
+    const terms = ['the free gift', 'the word of God'];
+    const residual = 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.';
+    const context = discovery.__createIndexedRelevanceContext(corpus, index);
+    const baselineLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, baselineIds);
+    const onePassLegacy = await discovery.qualifyCriteriaTerms(terms, corpus, index, refs, context, onePassResult.ids);
+    const baselineGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, baselineIds);
+    const onePassGeneric = await discovery.discoverGenericClauseCandidates(residual, corpus, index, refs, context, onePassResult.ids);
+    return {
+      sameExcludedVerseSet:sameSet,
+      excludedVerseCount:baselineIds.size,
+      validReferenceCount:refs.length,
+      corpusVerseCount:corpus.length,
+      baseline:{
+        medianMs:Number(median(baselineSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianFullCorpusComparisons:median(baselineSamples.map(item=>item.comparisons))
+      },
+      onePass:{
+        medianMs:Number(median(onePassSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianTotalComparisons:median(onePassSamples.map(item=>item.comparisons)),
+        medianCorpusEntriesVisited:median(onePassSamples.map(item=>item.corpusEntriesVisited)),
+        medianRangeComparisons:median(onePassSamples.map(item=>item.rangeComparisons))
+      },
+      numericOnePass:{
+        medianMs:Number(median(numericSamples.map(item=>item.elapsedMs)).toFixed(3)),
+        medianTotalComparisons:median(numericSamples.map(item=>item.comparisons)),
+        medianCorpusEntriesVisited:median(numericSamples.map(item=>item.corpusEntriesVisited)),
+        medianRangeComparisons:median(numericSamples.map(item=>item.rangeComparisons))
+      },
+      sameNumericExcludedVerseSet:sameNumericSet,
+      legacyOutputEquivalent:JSON.stringify(baselineLegacy) === JSON.stringify(onePassLegacy),
+      genericOutputEquivalent:JSON.stringify(baselineGeneric) === JSON.stringify(onePassGeneric),
+      legacyQualifiedCount:baselineLegacy.length,
+      genericCandidateCount:baselineGeneric.candidates.length
+    };
+  });
+  expect(result.sameExcludedVerseSet).toBe(true);
+  expect(result.sameNumericExcludedVerseSet).toBe(true);
+  expect(result.onePass.medianTotalComparisons).toBeLessThan(result.baseline.medianFullCorpusComparisons);
+  expect(result.legacyOutputEquivalent).toBe(true);
+  expect(result.genericOutputEquivalent).toBe(true);
+  const report = JSON.stringify(result, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/multiverse-exclusion-index-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, report);
+  // The focused workflow already uploads this attribution report; include the
+  // exclusion profile there as well so the measured timings remain available.
+  const attributionPath = path.resolve(process.cwd(), 'test-results/legacy-criteria-qualification-attribution.json');
+  if (fs.existsSync(attributionPath)) {
+    const attribution = JSON.parse(fs.readFileSync(attributionPath, 'utf8'));
+    attribution.multiverseExclusionProfile = result;
+    fs.writeFileSync(attributionPath, JSON.stringify(attribution, null, 2));
+  }
+  await testInfo.attach('multiverse-exclusion-index-profile.json', {
+    body:Buffer.from(report),
+    contentType:'application/json'
+  });
+  console.log('BLB_MULTIVERSE_EXCLUSION_INDEX_PROFILE ' + JSON.stringify(result));
+});
