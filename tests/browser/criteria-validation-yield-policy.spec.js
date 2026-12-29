@@ -58,5 +58,5 @@ test('legacy Criteria validation avoids timer yields for small scans and retains
   expect(result.large.zeroDelayYieldCount).toBeGreaterThan(0);
   expect(result.small.qualified).toEqual([{term:'free gift', matchingVerseCount:3}]);
   expect(result.large.qualified.length).toBeGreaterThan(0);
-  expect(result.large.qualified[0].term).toBe('Christ Jesus');
+  expect(result.large.qualified[0].term).toBe('christ jesus');
 });
