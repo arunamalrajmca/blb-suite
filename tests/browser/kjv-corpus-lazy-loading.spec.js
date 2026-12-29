@@ -278,6 +278,93 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   if (outputPath) fs.writeFileSync(outputPath, output + '\n');
 });
 
+test('profiles KJV word-index array versus object JSON representation', async ({ extensionWorker }, testInfo) => {
+  test.setTimeout(90000);
+  const profile = await extensionWorker.evaluate(async () => {
+    const assetUrl = chrome.runtime.getURL('kjv-corpus-word-verse-index.json.gz');
+    const response = await fetch(assetUrl);
+    if (!response.ok || !response.body) throw new Error('Unable to fetch packaged KJV word index');
+    const compressedBytes = await response.arrayBuffer();
+    const decompressedText = await new Response(
+      new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).text();
+    const entries = JSON.parse(decompressedText);
+    if (!Array.isArray(entries) || !entries.length) {
+      throw new Error('Packaged KJV word index did not decode to entry pairs');
+    }
+
+    const currentIndex = Object.fromEntries(entries);
+    const objectJson = JSON.stringify(currentIndex);
+    const objectGzipBytes = await new Response(
+      new Blob([objectJson]).stream().pipeThrough(new CompressionStream('gzip'))
+    ).arrayBuffer();
+
+    const parseCurrentRepresentation = () => {
+      const started = performance.now();
+      const parsed = JSON.parse(decompressedText);
+      const index = Object.fromEntries(parsed);
+      return {durationMs: performance.now() - started, index};
+    };
+    const parseObjectRepresentation = () => {
+      const started = performance.now();
+      const index = JSON.parse(objectJson);
+      return {durationMs: performance.now() - started, index};
+    };
+    const samples = [];
+    for (let warmup = 0; warmup < 2; warmup++) {
+      parseCurrentRepresentation();
+      parseObjectRepresentation();
+    }
+    for (let repetition = 1; repetition <= 11; repetition++) {
+      const currentFirst = repetition % 2 === 1;
+      const first = currentFirst ? parseCurrentRepresentation() : parseObjectRepresentation();
+      const second = currentFirst ? parseObjectRepresentation() : parseCurrentRepresentation();
+      samples.push({
+        repetition,
+        currentArrayParseAndFromEntriesMs: Number((currentFirst ? first.durationMs : second.durationMs).toFixed(3)),
+        directObjectParseMs: Number((currentFirst ? second.durationMs : first.durationMs).toFixed(3))
+      });
+    }
+    const median = values => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
+    const sameKeys = Object.keys(currentIndex).length === Object.keys(entries).length;
+    const valuesMatch = entries.every(([word, postings]) => currentIndex[word] === postings);
+    const parsedObject = JSON.parse(objectJson);
+    const objectMatches = Object.keys(currentIndex).length === Object.keys(parsedObject).length
+      && Object.keys(currentIndex).every(word => currentIndex[word] === parsedObject[word]);
+
+    return {
+      asset: 'kjv-corpus-word-verse-index.json.gz',
+      entryCount: entries.length,
+      keyCount: Object.keys(currentIndex).length,
+      compressedAssetBytes: compressedBytes.byteLength,
+      currentJsonBytes: new TextEncoder().encode(decompressedText).byteLength,
+      objectJsonBytes: new TextEncoder().encode(objectJson).byteLength,
+      objectRepresentationGzipBytes: objectGzipBytes.byteLength,
+      samples,
+      mediansMs: {
+        currentArrayParseAndFromEntries: median(samples.map(sample => sample.currentArrayParseAndFromEntriesMs)),
+        directObjectParse: median(samples.map(sample => sample.directObjectParseMs))
+      },
+      equivalent: sameKeys && valuesMatch && objectMatches
+    };
+  });
+
+  expect(profile.equivalent).toBe(true);
+  expect(profile.keyCount).toBeGreaterThan(10000);
+  const output = JSON.stringify(profile, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/kjv-word-index-json-representation-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, output + '\n');
+  expect(JSON.parse(fs.readFileSync(profilePath, 'utf8'))).toEqual(profile);
+  await testInfo.attach('kjv-word-index-json-representation-profile.json', {
+    body:Buffer.from(output),
+    contentType:'application/json'
+  });
+});
+
 test('residual phrase absence checks preserve exact contiguous corpus semantics', async ({ extensionWorker }) => {
   const results = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
