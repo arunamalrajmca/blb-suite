@@ -111,6 +111,10 @@ const test = base.extend({
     const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
     if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
     background = background.replace(listenerStart, listenerDiagnostic);
+    // Initialize diagnostics in every worker incarnation. The original test only
+    // initialized this object through a captured Worker handle, which becomes stale
+    // if Chromium restarts the MV3 service worker between samples.
+    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\\n" + background;
     fs.writeFileSync(backgroundPath, background);
     await use(extensionPath);
   }, {scope:'worker'}]
@@ -119,6 +123,10 @@ const test = base.extend({
 test('attribute popup startup cost for empty versus populated Study history', async ({
   context, extensionId, extensionWorker
 }) => {
+  const serviceWorkerLifecycle = [];
+  const observeServiceWorker = worker => serviceWorkerLifecycle.push({url:worker.url(), observedAt:Date.now()});
+  for (const worker of context.serviceWorkers()) observeServiceWorker(worker);
+  context.on('serviceworker', observeServiceWorker);
   const sampleCount = Number(process.env.BLB_STUDY_HISTORY_PHASE_SAMPLES || 31);
   const outputPath = path.resolve(
     process.env.BLB_STUDY_HISTORY_PHASE_OUTPUT ||
@@ -148,7 +156,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     for(const scenario of order){
       await extensionWorker.evaluate(async dataset=>{
         await chrome.storage.local.set(dataset);
-        globalThis.__BLB_STUDY_HISTORY_PROFILE__={getStudySessions:[],uiState:[]};
+        globalThis.__BLB_STUDY_HISTORY_PROFILE__={...(globalThis.__BLB_STUDY_HISTORY_PROFILE__||{}),getStudySessions:[],uiState:[],profileResetAt:performance.now()};
       },datasets[scenario]);
       const page=await context.newPage();
       try{
@@ -159,7 +167,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
-        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));});
+        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));const currentServiceWorkers=await Promise.all(context.serviceWorkers().map(async worker=>({url:worker.url(),profile:await worker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}))})));throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,currentServiceWorkers,serviceWorkerLifecycle,pageErrors,consoleErrors})+'; wait error='+String(error));});
         const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
