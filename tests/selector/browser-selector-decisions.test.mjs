@@ -152,6 +152,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "tests/browser/background-worker-startup-initializers.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/background-book-alias-startup-ab.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/double-click-reference-routing.spec.js", "const { test, expect } = require('./fixtures');\n");
+  put(root, "tests/browser/criteria-validation-yield-policy.spec.js", "const {test, expect} = require('./fixtures');\n");
   put(root, "tests/browser/shared-kjv-relevance-context-profile.spec.js", "const { test, expect } = require('./fixtures');\n");
   put(root, "tests/browser/scripttagger-global-injection.spec.js", "import { test } from '@playwright/test';\n");
   put(root, "tests/browser/site-feature-defaults.spec.js", "import { test } from '@playwright/test';\n");
