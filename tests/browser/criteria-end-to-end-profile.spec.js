@@ -53,11 +53,40 @@ test('profile cold and warm end-to-end Criteria classification in fresh service 
               phraseIndexLoaded:typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
             });
             const before = corpusState();
+            const discovery = globalThis.BLBGenericClauseDiscovery;
+            const phaseTimings = [];
+            const wrapPhase = (method, phase, summarize) => {
+              const original = discovery?.[method];
+              if (typeof original !== 'function') throw new Error('Missing Criteria profile phase: ' + method);
+              discovery[method] = async (...args) => {
+                const startedAt = performance.now();
+                let result;
+                try {
+                  result = await original.apply(discovery, args);
+                  return result;
+                } finally {
+                  phaseTimings.push({
+                    phase,
+                    elapsedMs:Number((performance.now() - startedAt).toFixed(3)),
+                    ...summarize(result)
+                  });
+                }
+              };
+            };
+            wrapPhase('qualifyCriteriaTerms', 'legacy-criteria-qualification', result => ({
+              qualifiedTermCount:Array.isArray(result) ? result.length : 0
+            }));
+            wrapPhase('discoverGenericClauseCandidates', 'generic-clause-discovery', result => ({
+              candidateCount:Array.isArray(result?.candidates) ? result.candidates.length : 0,
+              multiVerseClauseCount:Number(result?.diagnostics?.multiVerseClauseCount || 0)
+            }));
             const run = async () => {
+              phaseTimings.length = 0;
               const startedAt = performance.now();
               const classification = await classifySelectionForBlb(sourceText);
               return {
                 elapsedMs:Number((performance.now() - startedAt).toFixed(3)),
+                phaseTimings:[...phaseTimings],
                 summary:{
                   valid:!!classification?.valid,
                   type:String(classification?.type || ''),
@@ -106,6 +135,14 @@ test('profile cold and warm end-to-end Criteria classification in fresh service 
           medianWarmClassificationMs:Number(median(warm.map(item => item.elapsedMs)).toFixed(3)),
           coldElapsedMs:cold.map(item => item.elapsedMs),
           warmElapsedMs:warm.map(item => item.elapsedMs),
+          medianColdPhaseMs:Object.fromEntries([...new Set(cold.flatMap(item => item.phaseTimings.map(row => row.phase)))].map(phase => [
+            phase,
+            Number(median(cold.flatMap(item => item.phaseTimings.filter(row => row.phase === phase).map(row => row.elapsedMs))).toFixed(3))
+          ])),
+          medianWarmPhaseMs:Object.fromEntries([...new Set(warm.flatMap(item => item.phaseTimings.map(row => row.phase)))].map(phase => [
+            phase,
+            Number(median(warm.flatMap(item => item.phaseTimings.filter(row => row.phase === phase).map(row => row.elapsedMs))).toFixed(3))
+          ])),
           stableClassificationAcrossFreshWorkers:true,
           allColdAndWarmClassificationsValid:samples.every(item =>
             item.cold.summary.valid && item.warm.summary.valid &&
