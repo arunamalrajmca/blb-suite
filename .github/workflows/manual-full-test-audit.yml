@@ -1095,7 +1095,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
+      # This repository intentionally has no npm lockfile, so setup-node's
+      # package-manager cache cannot be enabled for this isolated test job.
       - name: Install dependencies
         run: npm install --prefer-offline --no-audit --no-fund
       - name: Grant test-only generic host access
