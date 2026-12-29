@@ -19,7 +19,7 @@ const test = base.extend({
         source = source.replace(before, after);
       };
 
-      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0};\nglobalThis.__BLB_CRITERIA_ATTRIBUTION__ = {qualificationMs:0, contextBuildMs:0, excludedBuildMs:0, termTimings:[], inputTermCount:0};\n" + source;
+      source = "globalThis.__BLB_RELEVANCE_PROFILE__ = {contexts:0, postingDecodeMisses:0, verseTokenizationMisses:0, excludedCorpusComparisons:0};\nglobalThis.__BLB_CRITERIA_ATTRIBUTION__ = {qualificationMs:0, contextBuildMs:0, excludedBuildMs:0, termTimings:[], validationWork:[], inputTermCount:0};\n" + source;
       replaceOnce(
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex) {',
         'function createIndexedRelevanceContext(kjvVerses, wordVerseIndex, sharedCaches = null) {\n    if (globalThis.__BLB_RELEVANCE_PROFILE__) globalThis.__BLB_RELEVANCE_PROFILE__.contexts++;',
@@ -54,8 +54,38 @@ const test = base.extend({
         'qualification phase timing'
       );
       replaceOnce(
+        '    const statementWords=words(statement);',
+        '    const statementWords=words(statement);\n    const __validationWork = {wordCount:statementWords.length, uniqueWordCount:0, decodedPostingCounts:[], anchorPostingCount:0, anchorOffsetCount:0, inspectedVerseCount:0, verseWordPositionsScanned:0};',
+        'validation work initialization'
+      );
+      replaceOnce(
+        '        const postings = indexedContext.decodeVerseIndexes(word);',
+        '        const postings = indexedContext.decodeVerseIndexes(word);\n        __validationWork.decodedPostingCounts.push(postings.length);',
+        'decoded posting sizes'
+      );
+      replaceOnce(
+        '      const anchorOffsets = [];\n      for (let i = 0; i < statementWords.length; i++) if (statementWords[i] === anchorWord) anchorOffsets.push(i);',
+        '      const anchorOffsets = [];\n      for (let i = 0; i < statementWords.length; i++) if (statementWords[i] === anchorWord) anchorOffsets.push(i);\n      __validationWork.uniqueWordCount = new Set(statementWords).size;\n      __validationWork.anchorPostingCount = anchorPostings.length;\n      __validationWork.anchorOffsetCount = anchorOffsets.length;',
+        'anchor posting attribution'
+      );
+      replaceOnce(
+        '        if (!verse || !verseWords.length) continue;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        '        if (!verse || !verseWords.length) continue;\n        __validationWork.inspectedVerseCount++;\n        if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();',
+        'inspected verse attribution'
+      );
+      replaceOnce(
+        '          for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {\n            if (verseWords[verseStart] !== anchorWord) continue;',
+        '          for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {\n            __validationWork.verseWordPositionsScanned++;\n            if (verseWords[verseStart] !== anchorWord) continue;',
+        'verse word scan attribution'
+      );
+      replaceOnce(
+        '    const ranked=[...matchesByText.values()].sort((a,b)=>',
+        '    if (globalThis.__BLB_CRITERIA_ATTRIBUTION__) globalThis.__BLB_CRITERIA_ATTRIBUTION__.validationWork.push(__validationWork);\n    const ranked=[...matchesByText.values()].sort((a,b)=>',
+        'record validation work'
+      );
+      replaceOnce(
         '      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);',
-        '      const __termStarted = performance.now();\n      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);\n      if (__profile) __profile.termTimings.push({wordCount:words(term).length, elapsedMs:Number((performance.now() - __termStarted).toFixed(3)), matchingVerseCount:relevance?.verses?.length || 0});',
+        '      const __termStarted = performance.now();\n      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);\n      if (__profile) __profile.termTimings.push({wordCount:words(term).length, elapsedMs:Number((performance.now() - __termStarted).toFixed(3)), matchingVerseCount:relevance?.verses?.length || 0, work:__profile.validationWork?.at(-1) || null});',
         'per-term timing'
       );
       replaceOnce(
@@ -243,6 +273,7 @@ test('attribute cold legacy Criteria qualification across fresh service workers'
             profile.contextBuildMs = 0;
             profile.excludedBuildMs = 0;
             profile.termTimings = [];
+            profile.validationWork = [];
             profile.inputTermCount = 0;
             const started = performance.now();
             const classification = await classifySelectionForBlb(sourceText);
@@ -298,7 +329,13 @@ test('attribute cold legacy Criteria qualification across fresh service workers'
         medianColdTermTimings:Array.from({length:termCount}, (_, index) => ({
           wordCount:cold[0].termTimings[index]?.wordCount ?? null,
           medianMs:Number(median(cold.map(item => item.termTimings[index]?.elapsedMs ?? 0)).toFixed(3)),
-          medianMatchingVerseCount:median(cold.map(item => item.termTimings[index]?.matchingVerseCount ?? 0))
+          medianMatchingVerseCount:median(cold.map(item => item.termTimings[index]?.matchingVerseCount ?? 0)),
+          medianAnchorPostingCount:median(cold.map(item => item.termTimings[index]?.work?.anchorPostingCount ?? 0)),
+          medianInspectedVerseCount:median(cold.map(item => item.termTimings[index]?.work?.inspectedVerseCount ?? 0)),
+          medianVerseWordPositionsScanned:median(cold.map(item => item.termTimings[index]?.work?.verseWordPositionsScanned ?? 0)),
+          medianDecodedPostingCounts:(cold[0].termTimings[index]?.work?.decodedPostingCounts || []).map((_, postingIndex) =>
+            median(cold.map(item => item.termTimings[index]?.work?.decodedPostingCounts?.[postingIndex] ?? 0))
+          )
         })),
         stableCandidateInventory:cold.every(item =>
           item.inputTermCount === cold[0].inputTermCount &&
@@ -338,6 +375,7 @@ test('attribute real legacy Criteria qualification workload from mixed-reference
       profile.contextBuildMs = 0;
       profile.excludedBuildMs = 0;
       profile.termTimings = [];
+            profile.validationWork = [];
       profile.inputTermCount = 0;
       const started = performance.now();
       const classification = await classifySelectionForBlb(source);
