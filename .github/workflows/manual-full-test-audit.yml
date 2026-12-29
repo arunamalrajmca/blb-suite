@@ -729,12 +729,12 @@ jobs:
           fi
           while IFS= read -r title; do
             matches=$(grep -F "› $title" "$test_list" || true)
-            match_count=$(printf '%s\\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
+            match_count=$(printf '%s\n' "$matches" | sed '/^$/d' | wc -l | tr -d ' ')
             if [[ "$match_count" -ne 1 ]]; then
               echo "::error::Expected exactly one inventory entry for '$title', found $match_count."
               exit 1
             fi
-            printf '%s\\n' "$matches" >> "$pending_list"
+            printf '%s\n' "$matches" >> "$pending_list"
           done < "$pending_titles"
           pending_count=$(wc -l < "$pending_list" | tr -d ' ')
           if [[ "$pending_count" -ne "$expected" ]]; then
