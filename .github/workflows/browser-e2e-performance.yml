@@ -1421,6 +1421,14 @@ jobs:
         run: |
           npx playwright test tests/browser/popup-startup-profile.spec.js --grep "profile popup cold-document startup and primary UI readiness" --workers=1 --reporter=line
           test -s "$BLB_POPUP_STARTUP_OUTPUT"
+      - name: Attribute popup JavaScript and initialization phases
+        env:
+          BLB_PROFILE_POPUP_STARTUP_PHASES: 1
+          BLB_POPUP_PHASE_SAMPLES: 31
+          BLB_POPUP_PHASE_OUTPUT: ${{ runner.temp }}/popup-startup-phases.jsonl
+        run: |
+          npx playwright test tests/browser/popup-startup-profile.spec.js --grep "profile popup startup phases without changing shipped extension files" --workers=1 --reporter=line
+          test -s "$BLB_POPUP_PHASE_OUTPUT"
       - name: Profile popup startup with empty and populated Study history
         env:
           BLB_POPUP_STUDY_HISTORY_SAMPLES: 31
