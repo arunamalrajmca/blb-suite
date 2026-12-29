@@ -1,6 +1,7 @@
 const { test: base, expect } = require('./fixtures');
 const fs = require('node:fs');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 
 const test = base.extend({
   extensionPath: [async ({extensionPath}, use) => {
@@ -23,7 +24,7 @@ const test = base.extend({
     );
     replaceService(
       "  return {\n    sessions:cleaned.sessions,",
-      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics\n  };\n}",
+      "  if (__blbProfile) (__blbProfile.getStudySessions ||= []).push({storageReadMs:__blbStorageReadMs, sanitizeMs:__blbSanitizeMs, totalMs:performance.now()-__blbStartedAt, sessionCount:cleaned.sessions.length, topicCount:cleanedTopics.topics.length});\n  return {\n    sessions:cleaned.sessions,",
       'Study session result'
     );
     replaceService(
@@ -37,6 +38,7 @@ const test = base.extend({
       'Study UI aggregation result'
     );
     fs.writeFileSync(servicePath, service);
+    execFileSync(process.execPath, ['--check', servicePath], {stdio:'pipe'});
 
     const popupPath = path.join(extensionPath, 'popup.js');
     let popup = fs.readFileSync(popupPath, 'utf8');
@@ -82,7 +84,7 @@ const test = base.extend({
     );
     replacePopup(
       "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
-      "    const __blbMessageStartedAt = performance.now();\n    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;",
+      "    const __blbMessageStartedAt = performance.now();\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageSendStartedAt = __blbMessageStartedAt;\n    response = await Promise.race([chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes}).then(value => ({__blbMessageResponse:value})).catch(error => ({__blbMessageError:String(error?.stack || error)})), new Promise(resolve => setTimeout(() => resolve({__blbMessageTimeout:true}), 5000))]);\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;\n    if (response?.__blbMessageError) throw new Error(response.__blbMessageError);\n    if (response?.__blbMessageTimeout) throw new Error('Study UI message timed out after 5000ms');\n    response = response?.__blbMessageResponse;",
       'popup message round trip'
     );
     replacePopup(
@@ -101,17 +103,16 @@ const test = base.extend({
       'popup Study render'
     );
     fs.writeFileSync(popupPath, popup);
+    execFileSync(process.execPath, ['--check', popupPath], {stdio:'pipe'});
 
-    // Record whether Chromium actually dispatches the popup's Study-state
-    // message to the MV3 worker. A popup can become visually ready while this
-    // final asynchronous startup phase is still pending.
+    // The live worker gets a separate observer below; avoid patching the
+    // production listener itself so this test cannot change its dispatch path.
     const backgroundPath = path.join(extensionPath, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
-    const listenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {";
-    const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
-    if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
-    background = background.replace(listenerStart, listenerDiagnostic);
+    background = "self.addEventListener('error', event => { const profile = globalThis.__BLB_STUDY_HISTORY_PROFILE__ ||= {}; (profile.workerErrors ||= []).push({message:event.message || '', filename:event.filename || '', lineno:event.lineno || 0, colno:event.colno || 0, error:String(event.error?.stack || event.error || '')}); });\n" + background;
     fs.writeFileSync(backgroundPath, background);
+    execFileSync(process.execPath, ['--check', backgroundPath], {stdio:'pipe'});
+
     await use(extensionPath);
   }, {scope:'worker'}]
 });
@@ -119,6 +120,7 @@ const test = base.extend({
 test('attribute popup startup cost for empty versus populated Study history', async ({
   context, extensionId, extensionWorker
 }) => {
+  // The service-worker error listener captures startup import failures in the worker profile.
   const sampleCount = Number(process.env.BLB_STUDY_HISTORY_PHASE_SAMPLES || 31);
   const outputPath = path.resolve(
     process.env.BLB_STUDY_HISTORY_PHASE_OUTPUT ||
@@ -148,7 +150,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
     for(const scenario of order){
       await extensionWorker.evaluate(async dataset=>{
         await chrome.storage.local.set(dataset);
-        globalThis.__BLB_STUDY_HISTORY_PROFILE__={getStudySessions:[],uiState:[]};
+        globalThis.__BLB_STUDY_HISTORY_PROFILE__={...(globalThis.__BLB_STUDY_HISTORY_PROFILE__||{}),getStudySessions:[],uiState:[],profileResetAt:performance.now()};
       },datasets[scenario]);
       const page=await context.newPage();
       try{
@@ -159,20 +161,24 @@ test('attribute popup startup cost for empty versus populated Study history', as
         await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
-        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));});
+        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{
+          const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));
+          const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));
+          throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));
+        });
         const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
         const row={sample,scenario,sessionCount:datasets[scenario].studySessions.length,topicCount:datasets[scenario].studyTopics.length,
           initialSettingsStorageMs:popupMetrics.initialGetState?.settingsStorageMs,initialTabsQueryMs:popupMetrics.initialGetState?.tabsQueryMs,initialGetStateTotalMs:popupMetrics.initialGetState?.totalMs,
           loadSelectedTopicStorageMs:popupMetrics.loadSelectedTopicStorageMs,loadSelectedTopicTotalMs:popupMetrics.loadSelectedTopicTotalMs,
-          refreshStudyAutoStopMessageMs:popupMetrics.refreshStudyAutoStopMessageMs,refreshStudyAutoStopTotalMs:popupMetrics.refreshStudyAutoStopTotalMs,startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
+          startupIifeTotalMs:popupMetrics.startupIifeTotalMs,
           autoStopStorageReadMs:autoStop?.storageReadMs,autoStopServiceTotalMs:autoStop?.totalMs,
           storageReadMs:read.storageReadMs,sanitizeMs:read.sanitizeMs,getStudySessionsTotalMs:read.totalMs,
           uiAggregationMs:state.aggregateMs,uiStateTotalMs:state.totalMs,messageRoundTripMs:popupMetrics.messageRoundTripMs,
@@ -183,11 +189,11 @@ test('attribute popup startup cost for empty versus populated Study history', as
     }
   }
   const summaries={};
-  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','refreshStudyAutoStopMessageMs','refreshStudyAutoStopTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
+  const keys=['initialSettingsStorageMs','initialTabsQueryMs','initialGetStateTotalMs','loadSelectedTopicStorageMs','loadSelectedTopicTotalMs','startupIifeTotalMs','autoStopStorageReadMs','autoStopServiceTotalMs','storageReadMs','sanitizeMs','getStudySessionsTotalMs','uiAggregationMs','uiStateTotalMs','messageRoundTripMs','populateTopicsMs','popupRefreshTotalMs'];
   for(const scenario of ['empty','populated']){
     const selected=rows.filter(x=>x.scenario===scenario);
     summaries[scenario]={samples:selected.length,sessionCount:selected[0].sessionCount,topicCount:selected[0].topicCount};
-    for(const key of keys) summaries[scenario]['median'+key[0].toUpperCase()+key.slice(1)]=Number(median(selected.map(x=>x[key])).toFixed(3));
+    for(const key of keys) { expect(selected.every(row=>Number.isFinite(row[key])), 'missing profiler metric '+key+' for '+scenario).toBe(true); summaries[scenario]['median'+key[0].toUpperCase()+key.slice(1)]=Number(median(selected.map(x=>x[key])).toFixed(3)); }
   }
   const pairedMedianDeltas={};
   for(const key of keys){
