@@ -26,11 +26,19 @@ test('a real MV3 service-worker termination is recovered by a content-script sel
           document.documentElement.dataset.blbServiceWorkerWakeEvent = 'received';
           try {
             const response = await Promise.race([
-              safeRuntimeSendMessage({
-                type:'blbSuiteOpenSelectionText',
-                requestId:'e2e-real-worker-wake-john-3-16',
-                text:'John 3:16',
-                contextualReferenceResolved:true
+              new Promise((resolve, reject) => {
+                chrome.runtime.sendMessage({
+                  type:'blbSuiteOpenSelectionText',
+                  requestId:'e2e-real-worker-wake-john-3-16',
+                  text:'John 3:16',
+                  contextualReferenceResolved:true
+                }, result => {
+                  if (chrome.runtime.lastError) {
+                    reject(new Error(chrome.runtime.lastError.message));
+                    return;
+                  }
+                  resolve(result ?? null);
+                });
               }),
               new Promise(resolve => setTimeout(() => resolve({__timeout:true}), 8000))
             ]);
