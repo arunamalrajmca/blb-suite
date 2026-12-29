@@ -39,6 +39,7 @@ test('profile popup startup with empty versus populated Study history', async ({
         await expect(page.locator('#master')).toBeChecked();
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
+        await expect(page.locator('#studyTopic')).toHaveValue(datasets[scenario].studySelectedTopic);
       }
       const timing=await page.evaluate(()=>{
         const nav=performance.getEntriesByType('navigation')[0];
