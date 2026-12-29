@@ -107,6 +107,7 @@ const test = base.extend({
     const backgroundPath = path.join(extensionPath, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
     background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\n" + background;
+    fs.writeFileSync(backgroundPath, background);
 
     await use(extensionPath);
   }, {scope:'worker'}]
