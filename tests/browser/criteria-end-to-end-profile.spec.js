@@ -24,20 +24,6 @@ test('profile cold and warm end-to-end Criteria classification in fresh service 
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)];
   };
-  const summarize = value => ({
-    valid:!!value?.valid,
-    type:String(value?.type || ''),
-    referenceCount:Array.isArray(value?.refs) ? value.refs.length : 0,
-    refs:(Array.isArray(value?.refs) ? value.refs : []).map(ref => ({
-      book:String(ref.book || ''),
-      chapter:Number(ref.chapter || 0),
-      from:Number(ref.from || 0),
-      to:Number(ref.to || 0)
-    })),
-    remainingText:String(value?.remainingText || ''),
-    kjvPassageQuery:String(value?.kjvPassageQuery || '')
-  });
-
   try {
     for (const scenario of scenarios) {
       const samples = [];
