@@ -131,17 +131,20 @@ test('attribute popup startup cost for empty versus populated Study history', as
       },datasets[scenario]);
       const page=await context.newPage();
       try{
+        const pageErrors=[]; const consoleErrors=[];
+        page.on('pageerror',error=>pageErrors.push(String(error?.stack || error)));
+        page.on('console',message=>{if(message.type()==='error') consoleErrors.push(message.text());});
         await page.goto(url,{waitUntil:'domcontentloaded'});
         await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
-        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.refreshStudyStateMs),null,{timeout:15000});
+        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000});
         const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully').toBe(true);
+        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
