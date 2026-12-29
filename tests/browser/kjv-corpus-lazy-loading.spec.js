@@ -3050,7 +3050,11 @@ test('profile 31 fresh-worker cold and warm paragraph classification samples', a
         const record=await worker.evaluate(async({source,names,sample})=>{
           const originals=new Map();
           let metrics={};
-          const reset=()=>{metrics=Object.fromEntries(names.map(name=>[name,{calls:0,totalMs:0,maxMs:0,byAsset:{}}]));};
+          let genericMetrics={};
+          const reset=()=>{
+            metrics=Object.fromEntries(names.map(name=>[name,{calls:0,totalMs:0,maxMs:0,byAsset:{}}]));
+            genericMetrics={discoveryMs:0,qualificationMs:0,discoveryCalls:0,qualificationCalls:0,diagnostics:null};
+          };
           const record=(name,started,args)=>{
             const item=metrics[name]; if(!item)return;
             item.calls++;
@@ -3073,6 +3077,32 @@ test('profile 31 fresh-worker cold and warm paragraph classification samples', a
               record(name,started,args); return result;
             };
           }
+          const discoveryModule=globalThis.BLBGenericClauseDiscovery;
+          const originalDiscover=discoveryModule?.discoverGenericClauseCandidates;
+          const originalQualify=discoveryModule?.qualifyCriteriaTerms;
+          if(typeof originalDiscover==='function'){
+            discoveryModule.discoverGenericClauseCandidates=async(...args)=>{
+              const started=performance.now();
+              genericMetrics.discoveryCalls++;
+              try{
+                const result=await originalDiscover(...args);
+                genericMetrics.discoveryMs+=performance.now()-started;
+                genericMetrics.diagnostics=result?.diagnostics||null;
+                return result;
+              }catch(error){
+                genericMetrics.discoveryMs+=performance.now()-started;
+                throw error;
+              }
+            };
+          }
+          if(typeof originalQualify==='function'){
+            discoveryModule.qualifyCriteriaTerms=async(...args)=>{
+              const started=performance.now();
+              genericMetrics.qualificationCalls++;
+              try{return await originalQualify(...args);}
+              finally{genericMetrics.qualificationMs+=performance.now()-started;}
+            };
+          }
           const corpus=()=>({
             verseEntriesLoaded:Array.isArray(globalThis.KJV_CORPUS_VERSES),
             wordVerseIndexLoaded:!!globalThis.KJV_CORPUS_WORD_VERSE_INDEX,
@@ -3084,12 +3114,18 @@ test('profile 31 fresh-worker cold and warm paragraph classification samples', a
             return {
               durationMs:Number((performance.now()-started).toFixed(3)),
               result:{valid:!!result?.valid,type:String(result?.type||''),referenceCount:Array.isArray(result?.refs)?result.refs.length:0},
-              metrics:JSON.parse(JSON.stringify(metrics)),corpusState:corpus()
+              metrics:JSON.parse(JSON.stringify(metrics)),
+              genericMetrics:JSON.parse(JSON.stringify(genericMetrics)),
+              corpusState:corpus()
             };
           };
           const before=corpus();
           try{return {sample,before,cold:await run(),warm:await run(),wrappedFunctions:[...originals.keys()]};}
-          finally{for(const [name,original] of originals)globalThis[name]=original;}
+          finally{
+            for(const [name,original] of originals)globalThis[name]=original;
+            if(discoveryModule&&typeof originalDiscover==='function')discoveryModule.discoverGenericClauseCandidates=originalDiscover;
+            if(discoveryModule&&typeof originalQualify==='function')discoveryModule.qualifyCriteriaTerms=originalQualify;
+          }
         },{source,names,sample});
         expect(record.before.verseEntriesLoaded,'fresh worker must begin without verse entries').toBe(false);
         expect(record.before.wordVerseIndexLoaded,'fresh worker must begin without word-to-verse index').toBe(false);
@@ -3118,6 +3154,14 @@ test('profile 31 fresh-worker cold and warm paragraph classification samples', a
         medianMs:Number(median(samples.map(x=>x.cold.metrics[name]?.totalMs||0)).toFixed(3)),
         medianCalls:median(samples.map(x=>x.cold.metrics[name]?.calls||0))
       })).filter(x=>x.medianMs>0||x.medianCalls>0).sort((a,b)=>b.medianMs-a.medianMs),
+      genericDiscovery:{
+        medianMs:Number(median(samples.map(x=>x.cold.genericMetrics.discoveryMs||0)).toFixed(3)),
+        medianQualificationMs:Number(median(samples.map(x=>x.cold.genericMetrics.qualificationMs||0)).toFixed(3)),
+        medianEvaluatedClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.evaluatedClauseCount||0)),
+        medianGrammaticalClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.grammaticalClauseCount||0)),
+        medianRelevantClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.kjvRelevantClauseCount||0)),
+        medianRetainedClauses:median(samples.map(x=>x.cold.genericMetrics.diagnostics?.retainedClauseCount||0))
+      },
       medianColdAssetLoads:[...new Set(samples.flatMap(x=>Object.keys(x.cold.metrics.fetchPackagedGzipJson?.byAsset||{})))].map(asset=>({
         asset,medianMs:Number(median(samples.map(x=>x.cold.metrics.fetchPackagedGzipJson?.byAsset?.[asset]?.totalMs||0)).toFixed(3))
       })).sort((a,b)=>b.medianMs-a.medianMs)
