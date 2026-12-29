@@ -78,4 +78,25 @@ test('profile popup startup with empty versus populated Study history', async ({
   console.log('BLB_POPUP_STUDY_HISTORY_SUMMARY '+JSON.stringify(summary));
   fs.appendFileSync(outputPath,JSON.stringify({summary})+'\n');
   expect(measurements).toHaveLength(sampleCount*3);
+
+  // A populated Study history must remain available when the master gate is
+  // enabled after a popup was opened with the Study panel hidden.
+  await extensionWorker.evaluate(async dataset=>chrome.storage.local.set(dataset), {
+    ...datasets.populated, masterEnabled:false, studySelectedTopic:''
+  });
+  const togglePage=await context.newPage();
+  try {
+    await togglePage.goto(url,{waitUntil:'domcontentloaded'});
+    await expect(togglePage.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
+    await expect(togglePage.locator('#master')).not.toBeChecked();
+    await expect(togglePage.locator('#studyPanel')).not.toBeVisible();
+    await togglePage.locator('#master').click();
+    await expect(togglePage.locator('#master')).toBeChecked();
+    await expect(togglePage.locator('#studyTopic')).toBeVisible({timeout:15000});
+    await expect(togglePage.locator('#studyTopic')).toBeEnabled({timeout:15000});
+    await togglePage.locator('#studyTopic').fill(topics[0]);
+    await expect(togglePage.locator('#multiViewButton')).toBeEnabled({timeout:15000});
+  } finally {
+    await togglePage.close();
+  }
 });
