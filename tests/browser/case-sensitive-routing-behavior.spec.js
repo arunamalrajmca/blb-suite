@@ -231,11 +231,13 @@ test('multi-word cs fallback direct-opens an exact verse without loading word po
 
   try {
     const result = await extensionWorker.evaluate(async beforeIds => {
+      const query = 'Eleazar begat Phinehas Phinehas begat Abishua';
       await ensureKjvCaseSensitiveWordsLoaded();
-      const usesExactCaseRouting = shouldUseCaseSensitiveRouting('I am that I am');
+      const usesExactCaseRouting = shouldUseCaseSensitiveRouting(query);
       const wordIndexBefore = typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
         && !!KJV_CORPUS_WORD_VERSE_INDEX;
-      await handleOmniboxCommand('cs "I am that I am"', 'newBackgroundTab');
+      const expectedBook = BOOKS.find(book => Number(book.bookNumber) === 13);
+      await handleOmniboxCommand('cs "' + query + '"', 'newBackgroundTab');
       const tabs = await chrome.tabs.query({});
       return {
         usesExactCaseRouting,
@@ -243,6 +245,7 @@ test('multi-word cs fallback direct-opens an exact verse without loading word po
         verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
           && !!KJV_CORPUS_WORD_VERSE_INDEX,
+        expectedPath: expectedBook?.urlKey + '/6/4/',
         newUrls: tabs
           .filter(tab => !beforeIds.includes(tab.id))
           .map(tab => String(tab.url || tab.pendingUrl || ''))
@@ -253,9 +256,7 @@ test('multi-word cs fallback direct-opens an exact verse without loading word po
     expect(result.wordIndexBefore).toBe(false);
     expect(result.verseEntriesLoaded).toBe(true);
     expect(result.wordVerseIndexLoaded).toBe(false);
-    expect(result.newUrls.some(url =>
-      /blueletterbible\\.org\\/kjv\\/exodus\\/3\\/14\\//i.test(url)
-    )).toBe(true);
+    expect(result.newUrls.some(url => url.includes(result.expectedPath))).toBe(true);
   } finally {
     await extensionWorker.evaluate(beforeIds => chrome.tabs.query({}).then(async tabs => {
       for (const tab of tabs) {
