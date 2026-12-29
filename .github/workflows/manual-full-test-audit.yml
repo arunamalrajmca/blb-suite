@@ -766,8 +766,8 @@ jobs:
           # Playwright's line reporter emits one numbered [n/36] progress line
           # per test and a final "36 passed (...)" summary. Do not depend on the
           # checkpoint runner's separate "START extension-chromium" format.
-          summary=$(grep -E '^[[:space:]]*36 passed \\(' "$preflight_log" | tail -n 1 || true)
-          start_count=$(grep -E -c '^\\[[0-9]+/36\\]' "$preflight_log" || true)
+          summary=$(grep -E '^[[:space:]]*36 passed \(' "$preflight_log" | tail -n 1 || true)
+          start_count=$(grep -E -c '^\[[0-9]+/36\]' "$preflight_log" || true)
           echo "Shard-8 remainder preflight exit=$preflight_status starts=$start_count summary=${summary:-missing}"
           if [[ "$preflight_status" -ne 0 || "$start_count" -ne "$expected" || -z "$summary" ]]; then
             echo "::error::The 36-test shard-8 remainder preflight did not pass every isolated test; the remaining shards will still run."
