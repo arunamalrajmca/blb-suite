@@ -1921,11 +1921,11 @@ jobs:
           test -s "$BLB_CPU_THROTTLED_KJV_OUTPUT"
       - name: Measure approximately 4× constrained CPU (25% of one CPU)
         run: |
-          sudo systemd-run --scope -p CPUQuota=25% -- env PATH="$PATH" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=4 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-4x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
+          sudo systemd-run --scope -p CPUQuota=25% -- sudo -u "$(id -un)" env PATH="$PATH" HOME="$HOME" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=4 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-4x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
           test -s "$RUNNER_TEMP/cpu-throttled-kjv-4x.json"
       - name: Measure approximately 8× constrained CPU (12.5% of one CPU)
         run: |
-          sudo systemd-run --scope -p CPUQuota=12.5% -- env PATH="$PATH" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=8 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-8x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
+          sudo systemd-run --scope -p CPUQuota=12.5% -- sudo -u "$(id -un)" env PATH="$PATH" HOME="$HOME" BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_CPU_THROTTLING_RATE=8 BLB_CPU_THROTTLED_KJV_SAMPLES=15 BLB_CPU_THROTTLED_KJV_OUTPUT="$RUNNER_TEMP/cpu-throttled-kjv-8x.json" npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
           test -s "$RUNNER_TEMP/cpu-throttled-kjv-8x.json"
       - name: Publish CPU-constrained profile summaries
         if: always()
