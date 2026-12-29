@@ -148,7 +148,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         await expect(page.locator('body')).not.toHaveClass(/popup-loading/,{timeout:15000});
         await expect(page.locator('#studyTopic')).toBeVisible({timeout:15000});
         await expect(page.locator('#studyTopic')).toBeEnabled({timeout:15000});
-        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000});
+        await page.waitForFunction(()=>Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.startupIifeTotalMs),null,{timeout:15000}).catch(async error=>{const popupDiagnostics=await page.evaluate(()=>({profile:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__||null,bodyClass:document.body.className,topicVisible:!!document.querySelector('#studyTopic')?.getClientRects().length,topicDisabled:document.querySelector('#studyTopic')?.disabled??null})).catch(e=>({evaluationError:String(e)}));const workerDiagnostics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null).catch(e=>({evaluationError:String(e)}));throw new Error('Study popup startup IIFE did not complete; diagnostics='+JSON.stringify({popupDiagnostics,workerDiagnostics,pageErrors,consoleErrors})+'; wait error='+String(error));});
         const popupMetrics=await page.evaluate(()=>({...globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__, initialGetState:globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__?.getStateCalls?.[0] || null}));
         const workerMetrics=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__);
         const state=workerMetrics?.uiState?.at(-1);
