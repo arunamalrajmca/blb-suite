@@ -48,18 +48,18 @@ const test = base.extend({
         'legacy optional shared context'
       );
       replaceOnce(
-        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
-        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\\n    const __profile = globalThis.__BLB_RELEVANCE_PROFILE__;\\n    const __qualificationStarted = performance.now();\\n    if (__profile) __profile.inputTermCount = Array.isArray(terms) ? terms.length : 0;\\n    const __contextStarted = performance.now();\\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\\n    if (__profile) __profile.contextBuildMs += performance.now() - __contextStarted;\\n    const __excludedStarted = performance.now();\\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);\\n    if (__profile) __profile.excludedBuildMs += performance.now() - __excludedStarted;',
+        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);',
+        'async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = [], sharedContext = null, sharedExcludedIds = null) {\n    const __profile = globalThis.__BLB_RELEVANCE_PROFILE__;\n    const __qualificationStarted = performance.now();\n    if (__profile) __profile.inputTermCount = Array.isArray(terms) ? terms.length : 0;\n    const __contextStarted = performance.now();\n    const indexedContext = sharedContext || createIndexedRelevanceContext(kjvVerses, wordVerseIndex);\n    if (__profile) __profile.contextBuildMs += performance.now() - __contextStarted;\n    const __excludedStarted = performance.now();\n    const excludedIds = sharedExcludedIds || getExcludedVerseIds(kjvVerses, excludedVerseRefs);\n    if (__profile) __profile.excludedBuildMs += performance.now() - __excludedStarted;',
         'qualification phase timing'
       );
       replaceOnce(
         '      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);',
-        '      const __termStarted = performance.now();\\n      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);\\n      if (__profile) __profile.termTimings.push({wordCount:words(term).length, elapsedMs:Number((performance.now() - __termStarted).toFixed(3)), matchingVerseCount:relevance?.verses?.length || 0});',
+        '      const __termStarted = performance.now();\n      const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);\n      if (__profile) __profile.termTimings.push({wordCount:words(term).length, elapsedMs:Number((performance.now() - __termStarted).toFixed(3)), matchingVerseCount:relevance?.verses?.length || 0});',
         'per-term timing'
       );
       replaceOnce(
-        '    return qualified;\\n  }\\n\\n  async function discoverGenericClauseCandidates',
-        '    if (__profile) __profile.qualificationMs += performance.now() - __qualificationStarted;\\n    return qualified;\\n  }\\n\\n  async function discoverGenericClauseCandidates',
+        '    return qualified;\n  }\n\n  async function discoverGenericClauseCandidates',
+        '    if (__profile) __profile.qualificationMs += performance.now() - __qualificationStarted;\n    return qualified;\n  }\n\n  async function discoverGenericClauseCandidates',
         'qualification total timing'
       );
       replaceOnce(
