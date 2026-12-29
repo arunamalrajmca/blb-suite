@@ -350,8 +350,8 @@ test('attribute cold legacy Criteria qualification across fresh service workers'
           medianVerseWordPositionsScanned:median(cold.map(item => item.termTimings[index]?.work?.verseWordPositionsScanned ?? 0)),
           medianPostingDecodeMs:Number(median(cold.map(item => item.termTimings[index]?.work?.postingDecodeMs ?? 0)).toFixed(3)),
           medianVerseTokenizationMs:Number(median(cold.map(item => item.termTimings[index]?.work?.verseTokenizationMs ?? 0)).toFixed(3)),
-          medianCandidateLoopRemainderMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.work?.candidateLoopMs ?? 0) - (item.termTimings[index]?.work?.verseTokenizationMs ?? 0))).toFixed(3)),
-          medianUnattributedValidationMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.elapsedMs ?? 0) - (item.termTimings[index]?.work?.postingDecodeMs ?? 0) - (item.termTimings[index]?.work?.candidateLoopMs ?? 0))).toFixed(3)),
+          medianCandidateLoopRemainderMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.work?.candidateLoopMs ?? 0) - (item.termTimings[index]?.work?.verseTokenizationMs ?? 0)))).toFixed(3)),
+          medianUnattributedValidationMs:Number(median(cold.map(item => Math.max(0, (item.termTimings[index]?.elapsedMs ?? 0) - (item.termTimings[index]?.work?.postingDecodeMs ?? 0) - (item.termTimings[index]?.work?.candidateLoopMs ?? 0)))).toFixed(3)),
           medianDecodedPostingCounts:(cold[0].termTimings[index]?.work?.decodedPostingCounts || []).map((_, postingIndex) =>
             median(cold.map(item => item.termTimings[index]?.work?.decodedPostingCounts?.[postingIndex] ?? 0))
           )
