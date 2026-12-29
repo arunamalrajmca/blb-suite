@@ -1,4 +1,5 @@
 const { test: base, expect } = require('./fixtures');
+const { chromium } = require('@playwright/test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -203,6 +204,128 @@ test('shared KJV relevance context preserves exact Criteria results while avoidi
   console.log('BLB_SHARED_KJV_RELEVANCE_PROFILE ' + JSON.stringify(result));
 });
 
+
+test('attribute cold legacy Criteria qualification across fresh service workers', async ({extensionPath}, testInfo) => {
+  test.setTimeout(15 * 60 * 1000);
+  const sampleCount = 11;
+  const source = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-legacy-criteria-cold-workers-'));
+  const samples = [];
+  const median = values => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  try {
+    for (let sample = 1; sample <= sampleCount; sample++) {
+      const context = await chromium.launchPersistentContext(path.join(tempRoot, 'profile-' + sample), {
+        channel: 'chromium',
+        headless: true,
+        args: [
+          '--headless=new',
+          '--disable-extensions-except=' + extensionPath,
+          '--load-extension=' + extensionPath,
+          '--no-first-run',
+          '--no-default-browser-check'
+        ]
+      });
+      try {
+        let [worker] = context.serviceWorkers();
+        if (!worker) worker = await context.waitForEvent('serviceworker', {timeout:20000});
+        const record = await worker.evaluate(async sourceText => {
+          const profile = globalThis.__BLB_CRITERIA_ATTRIBUTION__;
+          const corpusState = () => ({
+            verseEntriesLoaded:Array.isArray(globalThis.KJV_CORPUS_VERSES),
+            wordVerseIndexLoaded:!!globalThis.KJV_CORPUS_WORD_VERSE_INDEX,
+            phraseIndexLoaded:typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
+          });
+          const run = async () => {
+            profile.qualificationMs = 0;
+            profile.contextBuildMs = 0;
+            profile.excludedBuildMs = 0;
+            profile.termTimings = [];
+            profile.inputTermCount = 0;
+            const started = performance.now();
+            const classification = await classifySelectionForBlb(sourceText);
+            return {
+              classificationValid:!!classification?.valid,
+              referenceCount:Array.isArray(classification?.refs) ? classification.refs.length : 0,
+              qualificationMs:Number(profile.qualificationMs.toFixed(3)),
+              contextBuildMs:Number(profile.contextBuildMs.toFixed(3)),
+              excludedBuildMs:Number(profile.excludedBuildMs.toFixed(3)),
+              inputTermCount:profile.inputTermCount,
+              validationCount:profile.termTimings.length,
+              termWordCounts:profile.termTimings.map(item => item.wordCount),
+              termTimings:profile.termTimings,
+              elapsedMs:Number((performance.now() - started).toFixed(3)),
+              corpusState:corpusState()
+            };
+          };
+          const before = corpusState();
+          const cold = await run();
+          const warm = await run();
+          return {before, cold, warm};
+        }, source);
+        expect(record.before.verseEntriesLoaded, 'fresh worker must begin without verse entries').toBe(false);
+        expect(record.before.wordVerseIndexLoaded, 'fresh worker must begin without the word-to-verse index').toBe(false);
+        expect(record.cold.classificationValid).toBe(true);
+        expect(record.cold.referenceCount).toBe(2);
+        expect(record.warm.classificationValid).toBe(true);
+        expect(record.warm.referenceCount).toBe(2);
+        expect(record.cold.corpusState.verseEntriesLoaded).toBe(true);
+        expect(record.cold.corpusState.wordVerseIndexLoaded).toBe(true);
+        expect(record.cold.corpusState.phraseIndexLoaded).toBe(false);
+        samples.push({sample, ...record});
+      } finally {
+        await context.close();
+      }
+    }
+    const cold = samples.map(item => item.cold);
+    const warm = samples.map(item => item.warm);
+    const termCount = cold[0].termTimings.length;
+    const report = {
+      scenario:'11 fresh extension service workers; cold and immediate warm mixed-reference paragraph classification; per-term legacy qualification timings',
+      samples,
+      summary:{
+        sampleCount,
+        medianColdQualificationMs:Number(median(cold.map(item => item.qualificationMs)).toFixed(3)),
+        medianWarmQualificationMs:Number(median(warm.map(item => item.qualificationMs)).toFixed(3)),
+        medianColdElapsedMs:Number(median(cold.map(item => item.elapsedMs)).toFixed(3)),
+        medianWarmElapsedMs:Number(median(warm.map(item => item.elapsedMs)).toFixed(3)),
+        medianColdInputTermCount:median(cold.map(item => item.inputTermCount)),
+        medianColdValidationCount:median(cold.map(item => item.validationCount)),
+        medianColdExcludedBuildMs:Number(median(cold.map(item => item.excludedBuildMs)).toFixed(3)),
+        medianColdContextBuildMs:Number(median(cold.map(item => item.contextBuildMs)).toFixed(3)),
+        medianColdTermTimings:Array.from({length:termCount}, (_, index) => ({
+          wordCount:cold[0].termTimings[index]?.wordCount ?? null,
+          medianMs:Number(median(cold.map(item => item.termTimings[index]?.elapsedMs ?? 0)).toFixed(3)),
+          medianMatchingVerseCount:median(cold.map(item => item.termTimings[index]?.matchingVerseCount ?? 0))
+        })),
+        stableCandidateInventory:cold.every(item =>
+          item.inputTermCount === cold[0].inputTermCount &&
+          JSON.stringify(item.termWordCounts) === JSON.stringify(cold[0].termWordCounts)
+        ),
+        allClassificationsValid:samples.every(item =>
+          item.cold.classificationValid && item.cold.referenceCount === 2 &&
+          item.warm.classificationValid && item.warm.referenceCount === 2
+        )
+      }
+    };
+    expect(report.summary.allClassificationsValid).toBe(true);
+    expect(report.summary.stableCandidateInventory).toBe(true);
+    expect(report.summary.medianColdValidationCount).toBeGreaterThan(0);
+    const output = JSON.stringify(report, null, 2);
+    const outputPath = path.resolve(process.cwd(), 'test-results/legacy-criteria-qualification-cold-workers.json');
+    fs.mkdirSync(path.dirname(outputPath), {recursive:true});
+    fs.writeFileSync(outputPath, output);
+    await testInfo.attach('legacy-criteria-qualification-cold-workers.json', {
+      body:Buffer.from(output),
+      contentType:'application/json'
+    });
+    console.log('BLB_LEGACY_CRITERIA_QUALIFICATION_COLD_WORKERS ' + JSON.stringify(report));
+  } finally {
+    fs.rmSync(tempRoot, {recursive:true, force:true});
+  }
+});
 
 test('attribute real legacy Criteria qualification workload from mixed-reference selection', async ({extensionWorker}, testInfo) => {
   const result = await extensionWorker.evaluate(async () => {
