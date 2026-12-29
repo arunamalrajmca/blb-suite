@@ -550,6 +550,14 @@ test('profile one-pass MultiVerse exclusion construction against the current per
   const profilePath = path.resolve(process.cwd(), 'test-results/multiverse-exclusion-index-profile.json');
   fs.mkdirSync(path.dirname(profilePath), {recursive:true});
   fs.writeFileSync(profilePath, report);
+  // The focused workflow already uploads this attribution report; include the
+  // exclusion profile there as well so the measured timings remain available.
+  const attributionPath = path.resolve(process.cwd(), 'test-results/legacy-criteria-qualification-attribution.json');
+  if (fs.existsSync(attributionPath)) {
+    const attribution = JSON.parse(fs.readFileSync(attributionPath, 'utf8'));
+    attribution.multiverseExclusionProfile = result;
+    fs.writeFileSync(attributionPath, JSON.stringify(attribution, null, 2));
+  }
   await testInfo.attach('multiverse-exclusion-index-profile.json', {
     body:Buffer.from(report),
     contentType:'application/json'
