@@ -857,45 +857,52 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(destination.activateExisting).toBe(true);
   });
 
-  test('explicit Boolean selection preserves every OR clause before contiguous KJV range routing', async ({ extensionWorker }) => {
+  test('Show on BLB preserves different-verse OR clauses and retains unique-phrase direct opening', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const originalOpen = openBlbDestination;
+      const originalMultiVerse = openBlbMultiVerseRefs;
       const destinations = [];
+      const multiVerseCalls = [];
       openBlbDestination = async (url, activeIfNew, activateExisting) => {
         destinations.push({ url, activeIfNew, activateExisting });
       };
+      openBlbMultiVerseRefs = async (...args) => {
+        multiVerseCalls.push(args);
+        return { ok:true };
+      };
       const differentVerseQuery = '"Eutychus" OR "all scripture is given by inspiration of God"';
       const sameVerseQuery = '"all scripture is given" OR "by inspiration of God"';
+      const uniquePhrase = 'For God so loved';
       try {
-        const differentVerseDecision = await classifySelectionForBlb(differentVerseQuery);
-        const sameVerseDecision = await classifySelectionForBlb(sameVerseQuery);
-        await openKjvCriteriaQueryDestination(differentVerseDecision.kjvPassageQuery, {
+        await openSelectedPdfBibleRefs(differentVerseQuery, {
           activeIfNew:true,
           activateExisting:true
         });
-        await openKjvCriteriaQueryDestination(sameVerseDecision.kjvPassageQuery, {
+        await openSelectedPdfBibleRefs(sameVerseQuery, {
           activeIfNew:true,
           activateExisting:true
         });
-        return {
-          differentVerseDecision,
-          sameVerseDecision,
-          destinations
-        };
+        await openSelectedPdfBibleRefs(uniquePhrase, {
+          activeIfNew:true,
+          activateExisting:true
+        });
+        return { destinations, multiVerseCalls };
       } finally {
         openBlbDestination = originalOpen;
+        openBlbMultiVerseRefs = originalMultiVerse;
       }
     });
 
-    expect(result.differentVerseDecision.type).toBe('KJV_PASSAGE');
-    expect(result.differentVerseDecision.kjvPassageQuery)
-      .toBe('"Eutychus" OR "all scripture is given by inspiration of God"');
-    expect(result.sameVerseDecision.type).toBe('KJV_PASSAGE');
-    expect(result.sameVerseDecision.kjvPassageQuery)
-      .toBe('"all scripture is given" OR "by inspiration of God"');
-    expect(result.destinations).toHaveLength(2);
+    expect(result.multiVerseCalls).toHaveLength(0);
+    expect(result.destinations).toHaveLength(3);
     expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+    const differentVerseCriteria = decodeURIComponent(
+      result.destinations[0].url.split('Criteria=')[1].split('&')[0].replace(/\\+/g, ' ')
+    );
+    expect(differentVerseCriteria).toBe('"Eutychus" OR "all scripture is given by inspiration of God"');
     expect(result.destinations[1].url).toContain('/kjv/2ti/3/16/');
+    // Preserve the established unique-phrase behavior confirmed by manual test 5.
+    expect(result.destinations[2].url).toContain('/kjv/jhn/3/16/');
     expect(result.destinations.every(item =>
       item.activeIfNew === true && item.activateExisting === true
     )).toBe(true);
