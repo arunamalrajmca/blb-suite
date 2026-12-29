@@ -78,12 +78,12 @@ const test = base.extend({
       'popup startup IIFE start'
     );
     replacePopup(
-      "  await refreshStudyState({includeAutoStopMinutes:true});\n})();",
+      "  await refreshStudyState({includeAutoStopMinutes:true, ...(hasInitialSelectedTopicSnapshot ? {selectedTopicSnapshot:initialSelectedTopic, selectedTopicGeneration:initialSelectedTopicGeneration} : {})});\n})();",
       "  const __blbStartupRefreshResult = await refreshStudyState({includeAutoStopMinutes:true});\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupRefreshResult = __blbStartupRefreshResult;\n  if (!Number.isFinite(globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs)) globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateMs = performance.now() - __blbStartupIifeStartedAt;\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.startupIifeTotalMs = performance.now() - __blbStartupIifeStartedAt;\n})();",
       'popup startup IIFE completion'
     );
     replacePopup(
-      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false, selectedTopicSnapshot = null, selectedTopicGeneration = null} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
@@ -91,6 +91,11 @@ const test = base.extend({
       "    response = await chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes});",
       "    const __blbMessageStartedAt = performance.now();\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageSendStartedAt = __blbMessageStartedAt;\n    response = await Promise.race([chrome.runtime.sendMessage({type:'blbSuiteGetStudyUiState', includeAutoStopMinutes}).then(value => ({__blbMessageResponse:value})).catch(error => ({__blbMessageError:String(error?.stack || error)})), new Promise(resolve => setTimeout(() => resolve({__blbMessageTimeout:true}), 5000))]);\n    globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.messageRoundTripMs = performance.now() - __blbMessageStartedAt;\n    if (response?.__blbMessageError) throw new Error(response.__blbMessageError);\n    if (response?.__blbMessageTimeout) throw new Error('Study UI message timed out after 5000ms');\n    response = response?.__blbMessageResponse;",
       'popup message round trip'
+    );
+    replacePopup(
+      "    selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});",
+      "    const __blbSelectedTopicReadStartedAt = performance.now();\n    if (selectedTopicSnapshot !== null && selectedTopicGeneration === selectedTopicLoadGeneration) {\n      selectedData = {[SELECTED_TOPIC_STORAGE_KEY]:selectedTopicSnapshot};\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = 0;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = true;\n    } else {\n      selectedData = await chrome.storage.local.get({[SELECTED_TOPIC_STORAGE_KEY]: ''});\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicStorageReadMs = performance.now() - __blbSelectedTopicReadStartedAt;\n      globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshSelectedTopicSnapshotReused = false;\n    }",
+      'startup selected Study topic snapshot reuse'
     );
     replacePopup(
       "  } catch (_) {\n    // The popup can outlive a service-worker restart. A failed refresh must",
