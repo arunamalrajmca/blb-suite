@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const popup = fs.readFileSync(path.resolve(__dirname, '../../extension/popup.js'), 'utf8');
 
 function runPopupState({origins = [], pagePrefs = {}, doublePrefs = {}} = {}) {
-  const start = popup.indexOf('async function getState() {');
+  const start = popup.indexOf('async function getState(');
   const end = popup.indexOf('\nconst extensionVersion', start);
   if (start < 0 || end < 0) throw new Error('Could not extract getState from extension/popup.js');
   const context = {
