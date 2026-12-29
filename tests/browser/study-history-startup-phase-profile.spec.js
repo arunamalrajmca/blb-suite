@@ -111,11 +111,10 @@ const test = base.extend({
     const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
     if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
     background = background.replace(listenerStart, listenerDiagnostic);
-    background = background.replace(
-      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;",
-      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (message?.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'independent-listener'});\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;"
-    );
-    // Initialize diagnostics in every worker incarnation. The original test only
+    const independentListenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
+    if (background.split(independentListenerStart).length !== 2) throw new Error('Unable to instrument independent Study-state message observer');
+    background = background.replace(independentListenerStart,
+      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (message?.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'independent-listener'});\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;");
     // initialized this object through a captured Worker handle, which becomes stale
     // if Chromium restarts the MV3 service worker between samples.
     background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\\n" + background;
@@ -177,7 +176,7 @@ test('attribute popup startup cost for empty versus populated Study history', as
         const state=workerMetrics?.uiState?.at(-1);
         const read=workerMetrics?.getStudySessions?.at(-1);
         const autoStop=workerMetrics?.autoStopCalls?.at(-1);
-        expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
+        const workerAtAssertion=await extensionWorker.evaluate(()=>globalThis.__BLB_STUDY_HISTORY_PROFILE__||null); expect(popupMetrics.startupRefreshResult, 'popup Study startup refresh must complete successfully; popup metrics='+JSON.stringify(popupMetrics)+'; worker='+JSON.stringify(workerAtAssertion)+'; serviceWorkers='+JSON.stringify(serviceWorkerLifecycle)+'; pageErrors='+JSON.stringify(pageErrors)+'; consoleErrors='+JSON.stringify(consoleErrors)).toBe(true);
         expect(Number.isFinite(popupMetrics.messageRoundTripMs)).toBe(true);
         expect(Number.isFinite(state?.aggregateMs)).toBe(true);
         expect(Number.isFinite(read?.sanitizeMs)).toBe(true);
