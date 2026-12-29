@@ -1919,9 +1919,7 @@ jobs:
           npx playwright test tests/browser/cpu-throttled-kjv-paragraph-lookup.spec.js --workers=1 --reporter=line
           test -s "$BLB_CPU_THROTTLED_KJV_OUTPUT"
           echo "## CPU-throttled KJV paragraph lookup" >> "$GITHUB_STEP_SUMMARY"
-          printf '\\x60\\x60\\x60json\\n' >> "$GITHUB_STEP_SUMMARY"
           cat "$BLB_CPU_THROTTLED_KJV_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-          printf '\\n\\x60\\x60\\x60\\n' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload CPU-throttled KJV lookup profile
         if: always()
         uses: actions/upload-artifact@v7
