@@ -77,7 +77,7 @@ const test = base.extend({
     );
     replacePopup(
       "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const serial = ++studyRefreshSerial;",
-      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  const serial = ++studyRefreshSerial;",
+      "async function refreshStudyState({includeAutoStopMinutes = false} = {}) {\n  const __blbRefreshStartedAt = performance.now();\n  globalThis.__BLB_POPUP_STUDY_HISTORY_PROFILE__.refreshStudyStateStartedAt = __blbRefreshStartedAt;\n  const serial = ++studyRefreshSerial;",
       'popup refresh start'
     );
     replacePopup(
@@ -101,6 +101,17 @@ const test = base.extend({
       'popup Study render'
     );
     fs.writeFileSync(popupPath, popup);
+
+    // Record whether Chromium actually dispatches the popup's Study-state
+    // message to the MV3 worker. A popup can become visually ready while this
+    // final asynchronous startup phase is still pending.
+    const backgroundPath = path.join(extensionPath, 'background.js');
+    let background = fs.readFileSync(backgroundPath, 'utf8');
+    const listenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {";
+    const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
+    if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
+    background = background.replace(listenerStart, listenerDiagnostic);
+    fs.writeFileSync(backgroundPath, background);
     await use(extensionPath);
   }, {scope:'worker'}]
 });
