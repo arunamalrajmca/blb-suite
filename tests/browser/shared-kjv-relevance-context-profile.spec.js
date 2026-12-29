@@ -155,6 +155,9 @@ test('shared KJV relevance context preserves exact Criteria results while avoidi
   expect(result.genericCandidateCount).toBeGreaterThan(0);
 
   const report = JSON.stringify(result, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/shared-kjv-relevance-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, report);
   await testInfo.attach('shared-kjv-relevance-profile.json', {
     body:Buffer.from(report),
     contentType:'application/json'
