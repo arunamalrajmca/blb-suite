@@ -102,23 +102,12 @@ const test = base.extend({
     );
     fs.writeFileSync(popupPath, popup);
 
-    // Record whether Chromium actually dispatches the popup's Study-state
-    // message to the MV3 worker. A popup can become visually ready while this
-    // final asynchronous startup phase is still pending.
+    // The live worker gets a separate observer below; avoid patching the
+    // production listener itself so this test cannot change its dispatch path.
     const backgroundPath = path.join(extensionPath, 'background.js');
     let background = fs.readFileSync(backgroundPath, 'utf8');
-    const listenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {";
-    const listenerDiagnostic = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;\n  if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', senderTabId:sender?.tab?.id ?? null, phase:'received'});\n  if (!isAuthorizedExtensionPageMessage(message, sender)) {\n    if (message.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'unauthorized'});";
-    if (background.split(listenerStart).length !== 2) throw new Error('Unable to instrument Study-state message dispatch');
-    background = background.replace(listenerStart, listenerDiagnostic);
-    const independentListenerStart = "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;";
-    if (background.split(independentListenerStart).length !== 2) throw new Error('Unable to instrument independent Study-state message observer');
-    background = background.replace(independentListenerStart,
-      "chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {\n  if (message?.type === 'blbSuiteGetStudyUiState' && globalThis.__BLB_STUDY_HISTORY_PROFILE__) (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({type:message.type, senderUrl:sender?.url || '', phase:'independent-listener'});\n  if (!message || !ASYNC_MESSAGE_TYPES.has(message.type)) return false;");
-    // initialized this object through a captured Worker handle, which becomes stale
-    // if Chromium restarts the MV3 service worker between samples.
-    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\\n" + background;
-    fs.writeFileSync(backgroundPath, background);
+    background = "globalThis.__BLB_STUDY_HISTORY_PROFILE__ = {getStudySessions:[], uiState:[], workerBootAt:performance.now()};\n" + background;
+
     await use(extensionPath);
   }, {scope:'worker'}]
 });
@@ -129,7 +118,22 @@ test('attribute popup startup cost for empty versus populated Study history', as
   const serviceWorkerLifecycle = [];
   const observeServiceWorker = worker => serviceWorkerLifecycle.push({url:worker.url(), observedAt:Date.now()});
   for (const worker of context.serviceWorkers()) observeServiceWorker(worker);
-  context.on('serviceworker', observeServiceWorker);
+  const installWorkerMessageObserver = worker => worker.evaluate(() => {
+    globalThis.__BLB_STUDY_HISTORY_PROFILE__ ||= {getStudySessions:[],uiState:[]};
+    chrome.runtime.onMessage.addListener((message, sender) => {
+      if (message?.type === 'blbSuiteGetStudyUiState') {
+        (globalThis.__BLB_STUDY_HISTORY_PROFILE__.messages ||= []).push({
+          type:message.type, senderUrl:sender?.url || '', phase:'runtime-observer'
+        });
+      }
+      return false;
+    });
+  }).catch(() => {});
+  for (const worker of context.serviceWorkers()) await installWorkerMessageObserver(worker);
+  context.on('serviceworker', worker => {
+    observeServiceWorker(worker);
+    void installWorkerMessageObserver(worker);
+  });
   const sampleCount = Number(process.env.BLB_STUDY_HISTORY_PHASE_SAMPLES || 31);
   const outputPath = path.resolve(
     process.env.BLB_STUDY_HISTORY_PHASE_OUTPUT ||
