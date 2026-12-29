@@ -1331,8 +1331,14 @@ test("repository-wide full audit remains opt-in and does not run for ordinary PR
   assert.ok(!audit.includes("types: [labeled, synchronize]"),
     "ordinary PR synchronization must not launch a full audit before prerequisites are requalified");
   assert.ok(
-    audit.includes("if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit') }}"),
-    "the repository-wide audit must execute only on manual dispatch or its explicit opt-in label"
+    audit.includes("github.event_name == 'workflow_dispatch'") &&
+      audit.includes("contains(github.event.pull_request.labels.*.name, 'ci-full-test-audit')") &&
+      audit.includes("inputs.browser_shard8_remainder_only != true"),
+    "the repository-wide audit must execute only on a full manual dispatch or its explicit opt-in label"
+  );
+  assert.ok(
+    audit.includes("github.event_name == 'workflow_dispatch' && inputs.browser_shard8_remainder_only == true"),
+    "the shard-8 remainder dispatch must run separately without starting the repository-wide audit"
   );
 });
 
