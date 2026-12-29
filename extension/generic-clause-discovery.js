@@ -229,13 +229,20 @@
       // verse is retained.
       let anchorWord = '';
       let anchorPostings = [];
-      for (const word of new Set(statementWords)) {
+      const contentWords = [...new Set(statementWords)].filter(word => !stop.has(word));
+      // Every qualifying KJV match must contain at least one content word.
+      // If none of those words has postings, this candidate cannot match the
+      // canonical corpus; scanning stopword postings would only revisit most
+      // of the 31,102 verses and can introduce many unnecessary timer yields.
+      if (!contentWords.length) return null;
+      for (const word of contentWords) {
         const postings = indexedContext.decodeVerseIndexes(word);
-        if (!anchorPostings.length || (postings.length && postings.length < anchorPostings.length)) {
+        if (postings.length && (!anchorPostings.length || postings.length < anchorPostings.length)) {
           anchorWord = word;
           anchorPostings = postings;
         }
       }
+      if (!anchorPostings.length) return null;
       const anchorOffsets = [];
       for (let i = 0; i < statementWords.length; i++) if (statementWords[i] === anchorWord) anchorOffsets.push(i);
       let inspectedVerseCount = 0;
