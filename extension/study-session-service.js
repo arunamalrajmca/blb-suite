@@ -78,9 +78,10 @@ async function saveStudySessions(sessions, extra = {}) {
   return cleaned.sessions;
 }
 
-async function getStudySessions({includeAutoStopMinutes = false} = {}) {
+async function getStudySessions({includeAutoStopMinutes = false, includePauseMetadata = false} = {}) {
   const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};
   if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;
+  if (includePauseMetadata) Object.assign(defaults, {studyPausedTopic:'', studyPauseReason:''});
   const data = await chrome.storage.local.get(defaults);
   const cleaned = sanitizeStudySessions(data.studySessions);
   const cleanedTopics = sanitizeStudyTopics(data.studyTopics);
@@ -125,7 +126,8 @@ async function getStudySessions({includeAutoStopMinutes = false} = {}) {
     sessions:cleaned.sessions,
     currentId: currentIdIsInvalid ? null : storedCurrentId,
     savedTopics: cleanedTopics.topics,
-    ...(includeAutoStopMinutes ? {autoStopMinutes:normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes)} : {})
+    ...(includeAutoStopMinutes ? {autoStopMinutes:normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes)} : {}),
+    ...(includePauseMetadata ? {pausedTopic:String(data.studyPausedTopic || ''), pausedReason:String(data.studyPauseReason || '')} : {})
   };
 }
 
@@ -291,7 +293,23 @@ function getStudyUiState({includeAutoStopMinutes = false} = {}) {
 }
 
 async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {
-  const data = await getStudySessions({includeAutoStopMinutes});
+  const data = await getStudySessions({includeAutoStopMinutes, includePauseMetadata:true});
+  // Empty history with no saved topics is the common first-use state. Return
+  // it directly instead of allocating topic maps/sets and running aggregation.
+  if (data.sessions.length === 0 && data.savedTopics.length === 0) {
+    return {
+      ok:true,
+      ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),
+      pausedTopic:data.pausedTopic,
+      pausedReason:data.pausedReason,
+      topics:[],
+      topicStats:{},
+      currentTopic:'',
+      recording:false,
+      recordingTopic:'',
+      currentSession:null
+    };
+  }
   const sessionTopics = studySessionTopics(data.sessions);
   const topics = [...data.savedTopics];
   const topicKeys = new Set(topics.map(topic => normalizeStudyTopicKey(topic)));
@@ -350,12 +368,11 @@ async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {
       writable:true
     });
   }
-  const pauseData = await chrome.storage.local.get({studyPausedTopic:'', studyPauseReason:''});
   return {
     ok:true,
     ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),
-    pausedTopic: String(pauseData.studyPausedTopic || ''),
-    pausedReason: String(pauseData.studyPauseReason || ''),
+    pausedTopic:data.pausedTopic,
+    pausedReason:data.pausedReason,
     topics,
     topicStats,
     currentTopic: current && normalizeStudyTopicKey(current.title) !== 'uncategorized' ? current.title : '',

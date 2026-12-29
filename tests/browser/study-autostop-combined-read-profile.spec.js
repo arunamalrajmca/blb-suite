@@ -12,25 +12,23 @@ const test = base.extend({
     };
     service = "globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__ = {getStudySessions:[],autoStopCalls:[]};\n" + service;
     replaceService(
-      "async function getStudySessions({includeAutoStopMinutes = false} = {}) {\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(defaults);\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
-      "async function getStudySessions() {\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const __blbDefaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (globalThis.__BLB_STUDY_AUTOSTOP_COMBINED_CANDIDATE__) __blbDefaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(__blbDefaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
+      "async function getStudySessions({includeAutoStopMinutes = false, includePauseMetadata = false} = {}) {\n  const defaults = {studySessions:[], studyTopics:[], currentStudySessionId:null};\n  if (includeAutoStopMinutes) defaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  if (includePauseMetadata) Object.assign(defaults, {studyPausedTopic:'', studyPauseReason:''});\n  const data = await chrome.storage.local.get(defaults);\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);",
+      "async function getStudySessions() {\n  const __blbStartedAt = performance.now();\n  const __blbStorageStartedAt = performance.now();\n  const __blbDefaults = {studySessions:[], studyTopics:[], currentStudySessionId:null, studyPausedTopic:'', studyPauseReason:''};\n  if (globalThis.__BLB_STUDY_AUTOSTOP_COMBINED_CANDIDATE__) __blbDefaults.studyAutoStopMinutes = STUDY_AUTOSTOP_DEFAULT_MINUTES;\n  const data = await chrome.storage.local.get(__blbDefaults);\n  const __blbStorageReadMs = performance.now() - __blbStorageStartedAt;\n  const __blbSanitizeStartedAt = performance.now();\n  const cleaned = sanitizeStudySessions(data.studySessions);\n  const cleanedTopics = sanitizeStudyTopics(data.studyTopics);\n  const __blbSanitizeMs = performance.now() - __blbSanitizeStartedAt;",
       'Study history read'
     );
     replaceService(
-      "  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes)} : {})\n  };\n}",
-      "  (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__?.getStudySessions || (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.getStudySessions=[])).push({storageReadMs:__blbStorageReadMs,sanitizeMs:__blbSanitizeMs,totalMs:performance.now()-__blbStartedAt});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics,\n    autoStopMinutes:globalThis.__BLB_STUDY_AUTOSTOP_COMBINED_CANDIDATE__ ? data.studyAutoStopMinutes : undefined\n  };\n}",
+      "  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:normalizeStudyAutoStopMinutes(data.studyAutoStopMinutes)} : {}),\n    ...(includePauseMetadata ? {pausedTopic:String(data.studyPausedTopic || ''), pausedReason:String(data.studyPauseReason || '')} : {})\n  };\n}",
+      "  (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__?.getStudySessions || (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.getStudySessions=[])).push({storageReadMs:__blbStorageReadMs,sanitizeMs:__blbSanitizeMs,totalMs:performance.now()-__blbStartedAt});\n  return {\n    sessions:cleaned.sessions,\n    currentId: currentIdIsInvalid ? null : storedCurrentId,\n    savedTopics: cleanedTopics.topics,\n    autoStopMinutes:globalThis.__BLB_STUDY_AUTOSTOP_COMBINED_CANDIDATE__ ? data.studyAutoStopMinutes : undefined,\n    pausedTopic:String(data.studyPausedTopic || ''),\n    pausedReason:String(data.studyPauseReason || '')\n  };\n}",
       'Study history result'
     );
     replaceService(
-      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes});",
+      "async function getStudyUiStateUnlocked({includeAutoStopMinutes = false} = {}) {\n  const data = await getStudySessions({includeAutoStopMinutes, includePauseMetadata:true});",
       "async function getStudyUiStateUnlocked() {\n  const data = await getStudySessions();",
       'Study UI state builder'
     );
-    replaceService(
-      "    ok:true,\n    ...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),\n    pausedTopic:",
-      "    ok:true,\n    autoStopMinutes:data.autoStopMinutes,\n    pausedTopic:",
-      'Study UI state response'
-    );
+    const autoStopReturnAnchor = "...(includeAutoStopMinutes ? {autoStopMinutes:data.autoStopMinutes} : {}),";
+    if (service.split(autoStopReturnAnchor).length !== 3) throw new Error('Unable to instrument both Study UI state return paths');
+    service = service.replaceAll(autoStopReturnAnchor, "autoStopMinutes:data.autoStopMinutes,");
     replaceService(
       "async function getStudyAutoStopMinutes() {\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});",
       "async function getStudyAutoStopMinutes() {\n  const __blbAutoStopStartedAt = performance.now();\n  const __blbAutoStopStorageStartedAt = performance.now();\n  const data = await chrome.storage.local.get({studyAutoStopMinutes:STUDY_AUTOSTOP_DEFAULT_MINUTES});\n  (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__?.autoStopCalls || (globalThis.__BLB_STUDY_AUTOSTOP_AB_PROFILE__.autoStopCalls=[])).push({storageReadMs:performance.now()-__blbAutoStopStorageStartedAt,totalMs:performance.now()-__blbAutoStopStartedAt});",
