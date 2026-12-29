@@ -52,7 +52,7 @@ function readCorpusAbCheckpoint(performanceOutputPath, baselineSha) {
   return { samples, seenSamples };
 }
 
-test('profiles cold and warm paragraph classification subphases', async ({ extensionWorker }) => {
+test('profiles cold and warm paragraph classification subphases', async ({ extensionWorker }, testInfo) => {
   test.setTimeout(90000);
   const selectionText = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
   const profile = await extensionWorker.evaluate(async source => {
@@ -169,8 +169,16 @@ test('profiles cold and warm paragraph classification subphases', async ({ exten
   expect(profile.cold.corpusState.phraseIndexLoaded).toBe(false);
   expect(profile.warm.result.valid).toBe(true);
 
+  const output = JSON.stringify(profile, null, 2);
+  const profilePath = path.resolve(process.cwd(), 'test-results/kjv-corpus-cold-load-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, output + '\n');
+  await testInfo.attach('kjv-corpus-cold-load-profile.json', {
+    body:Buffer.from(output),
+    contentType:'application/json'
+  });
   const outputPath = process.env.BLB_CLASSIFICATION_PROFILE_OUTPUT;
-  if (outputPath) fs.writeFileSync(outputPath, JSON.stringify(profile, null, 2) + '\n');
+  if (outputPath) fs.writeFileSync(outputPath, output + '\n');
 });
 
 test('residual phrase absence checks preserve exact contiguous corpus semantics', async ({ extensionWorker }) => {
