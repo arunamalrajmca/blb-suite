@@ -52,3 +52,41 @@ test("research smoke fixture edits select only their dedicated browser coverage"
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("Criteria end-to-end profile edits select the focused browser runner", () => {
+  const root = mkdtempSync(join(tmpdir(), "blb-criteria-profile-routing-"));
+  try {
+    const selectorPath = join(root, "scripts/select-browser-specs.mjs");
+    const specPath = join(root, "tests/browser/criteria-end-to-end-profile.spec.js");
+    mkdirSync(dirname(selectorPath), { recursive: true });
+    mkdirSync(dirname(specPath), { recursive: true });
+    writeFileSync(selectorPath, selectorSource);
+    const registryPath = join(root, "scripts/ci-routing-registry.mjs");
+    mkdirSync(dirname(registryPath), { recursive: true });
+    writeFileSync(registryPath, registrySource);
+    const policyPath = join(root, "scripts/ci-change-policy.mjs");
+    writeFileSync(policyPath, policySource);
+    writeFileSync(specPath, "const baseline = true;\\n");
+    git(root, "init", "-q");
+    git(root, "config", "user.email", "routing-test@example.invalid");
+    git(root, "config", "user.name", "Routing test");
+    git(root, "add", ".");
+    git(root, "commit", "-qm", "baseline");
+    writeFileSync(specPath, "const baseline = true;\\nconst profile = true;\\n");
+    git(root, "add", ".");
+    git(root, "commit", "-qm", "Criteria profile spec change");
+    const base = git(root, "rev-parse", "HEAD~1");
+    const output = execFileSync("node", ["scripts/select-browser-specs.mjs", base], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" }
+    });
+    assert.match(output, /full_browser_suite=false/);
+    assert.match(output, /changed_specs=tests\\/browser\\/criteria-end-to-end-profile\\.spec\\.js/);
+    assert.match(output, /group_a_required=true/);
+    assert.match(output, /unmapped_specs=tests\\/browser\\/criteria-end-to-end-profile\\.spec\\.js/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
