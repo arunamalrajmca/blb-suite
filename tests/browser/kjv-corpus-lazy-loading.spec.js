@@ -2565,6 +2565,38 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
       '"God commendeth his love toward us"',
       '"young man named Eutychus"'
     ];
+    // Add adversarial cases discovered from the actual corpus. These exercise
+    // repeated tokens, corpus boundaries, capitalization/punctuation normalization,
+    // and high-frequency words rather than relying only on sampled four-word phrases.
+    const firstVerseWords = normalizeOmniboxSearchPhrase(KJV_CORPUS_VERSES[0]?.[3] || '').split(/\\s+/).filter(Boolean);
+    if (firstVerseWords.length >= 4) {
+      differentialQueries.push('"' + firstVerseWords.slice(0, 4).join(' ') + '"');
+    }
+    const lastVerseWords = normalizeOmniboxSearchPhrase(KJV_CORPUS_VERSES[KJV_CORPUS_VERSES.length - 1]?.[3] || '').split(/\\s+/).filter(Boolean);
+    if (lastVerseWords.length >= 4) {
+      differentialQueries.push('"' + lastVerseWords.slice(-4).join(' ') + '"');
+    }
+    const repeatedTokenPhrase = KJV_CORPUS_VERSES.map(entry => {
+      const tokens = normalizeOmniboxSearchPhrase(entry?.[3] || '').split(/\\s+/).filter(Boolean);
+      for (let start = 0; start <= tokens.length - 4; start++) {
+        const window = tokens.slice(start, start + 4);
+        if (new Set(window).size < window.length) return window.join(' ');
+      }
+      return null;
+    }).find(Boolean);
+    if (repeatedTokenPhrase) differentialQueries.push('"' + repeatedTokenPhrase + '"');
+    differentialQueries.push('"the"', '"and"', '"the Lord"', '"JESUS CHRIST"');
+    const punctuationPhrase = phraseQueries[0];
+    if (punctuationPhrase) {
+      differentialQueries.push('"' + punctuationPhrase.toUpperCase().replace(/\\s+/g, ', ') + '"');
+    }
+    // OR semantics: both unique terms resolving to one verse, distinct unique
+    // verses, and an ambiguous term mixed with a unique term.
+    differentialQueries.push(
+      '"for God so loved the world" OR "gave his only begotten Son"',
+      '"young man named Eutychus" OR "God commendeth his love toward us"',
+      '"the" OR "young man named Eutychus"'
+    );
     // Run the exhaustive differential matrix once on normal CPU. Repeating
     // 107 full-corpus lookups under an 8x CPU quota measures fixture overhead
     // more than candidate pruning and can consume the entire Playwright timeout.
