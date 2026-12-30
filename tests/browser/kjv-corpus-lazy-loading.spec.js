@@ -4126,7 +4126,8 @@ test('profiles MultiVerse handoff internals through extension tab reservation', 
       timings: Object.fromEntries(Object.entries(timings).map(([name, item]) => [name, {
         calls: item.calls,
         totalMs: round(item.totalMs),
-        maxMs: round(item.maxMs)
+        maxMs: round(item.maxMs),
+        samples: item.samples
       }])),
       newTabs
     };
