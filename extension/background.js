@@ -977,8 +977,14 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   return soleMatch;
 }
 
-async function openKjvCriteriaQueryDestination(query, tabBehavior = {}) {
-  const singleMatch = await findSingleKjvCriteriaQueryMatch(query);
+async function openKjvCriteriaQueryDestination(query, tabBehavior = {}, preResolvedSingleMatch = undefined) {
+  // Mixed-reference routing may already have checked this exact Criteria query
+  // while deciding whether its unique verse belongs in the MultiVerse set.
+  // An explicit null means that lookup completed without a unique match; do not
+  // scan all 31,102 verses a second time just to choose the same Criteria tab.
+  const singleMatch = preResolvedSingleMatch === undefined
+    ? await findSingleKjvCriteriaQueryMatch(query)
+    : preResolvedSingleMatch;
   if (singleMatch) {
     const book = bookData.find(item => Number(item.bookNumber) === Number(singleMatch[0]));
     const chapter = Number(singleMatch[1]);
@@ -7115,7 +7121,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
         activeIfNew:false,
         activateExisting:false
-      });
+      }, uniqueResidualMatch);
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
