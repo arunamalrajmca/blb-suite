@@ -20,7 +20,8 @@ test('profiles the complete mixed-reference selection action through first BLB t
   const profile = await extensionWorker.evaluate(async ({ tabId, selection, condition }) => {
     const originals = new Map();
     const timings = {};
-    let classification = null;\n    let criteriaQuery = '';\n    let multiVerseReferenceCount = 0;
+    let criteriaQuery = '';
+    let multiVerseReferenceCount = 0;
     const stateBefore = {
       verseEntriesLoaded: Array.isArray(self.KJV_CORPUS_VERSES),
       wordVerseIndexLoaded: !!self.KJV_CORPUS_WORD_VERSE_INDEX,
@@ -32,16 +33,16 @@ test('profiles the complete mixed-reference selection action through first BLB t
 
     const round = value => Number(value.toFixed(3));
     const names = [
-      'classifySelectionForBlb',\n      'openSelectedPdfBibleRefs',
-      'extractKjvPassageSearchQuery',
-      'findSingleKjvCriteriaQueryMatch',\n      'extractKjvPassageSearchQuery',
+      'openSharedSelectionAction',
+      'openSelectedPdfBibleRefs',
       'ensureKjvVerseEntriesLoaded',
       'ensureKjvWordVerseIndexLoaded',
       'ensureKjvVerseCorpusLoaded',
+      'extractKjvPassageSearchQuery',
+      'findSingleKjvCriteriaQueryMatch',
       'openBlbMultiVerseRefs',
       'openKjvCriteriaQueryDestination',
-      'openBlbDestination',
-      'openSharedSelectionAction'
+      'openBlbDestination'
     ];
     for (const name of names) {
       const original = globalThis[name];
@@ -51,13 +52,9 @@ test('profiles the complete mixed-reference selection action through first BLB t
         const started = performance.now();
         try {
           const result = await original.apply(this, args);
-          if (name === 'openKjvCriteriaQueryDestination') criteriaQuery = String(args[0] || '');\n          if (name === 'openBlbMultiVerseRefs') multiVerseReferenceCount = Array.isArray(args[0]) ? args[0].length : 0;\n          if (name === 'classifySelectionForBlb') {
-            classification = {
-              valid: !!result?.valid,
-              type: String(result?.type || ''),
-              referenceCount: Array.isArray(result?.refs) ? result.refs.length : 0,
-              criteriaQuery: String(result?.kjvPassageQuery || '')
-            };
+          if (name === 'openKjvCriteriaQueryDestination') criteriaQuery = String(args[0] || '');
+          if (name === 'openBlbMultiVerseRefs') {
+            multiVerseReferenceCount = Array.isArray(args[0]) ? args[0].length : 0;
           }
           return result;
         } finally {
@@ -111,7 +108,8 @@ test('profiles the complete mixed-reference selection action through first BLB t
       actionDurationMs,
       response,
       actionError,
-      classification,
+      criteriaQuery,
+      multiVerseReferenceCount,
       timings: Object.fromEntries(Object.entries(timings).map(([name, item]) => [name, {
         calls: item.calls,
         totalMs: round(item.totalMs),
@@ -130,10 +128,11 @@ test('profiles the complete mixed-reference selection action through first BLB t
   console.log('BLB_FULL_SELECTION_ACTION_PROFILE ' + JSON.stringify(profile));
   expect(profile.actionError).toBe('');
   expect(profile.response?.ok).toBe(true);
-  expect(profile.classification?.valid).toBe(true);
-  expect(profile.classification?.referenceCount).toBe(2);
-  expect(profile.timings.classifySelectionForBlb?.calls).toBeGreaterThan(0);
+  expect(profile.multiVerseReferenceCount).toBeGreaterThanOrEqual(2);
+  expect(profile.criteriaQuery.length).toBeGreaterThan(0);
+  expect(profile.timings.openSelectedPdfBibleRefs?.calls).toBeGreaterThan(0);
   expect(profile.timings.openBlbMultiVerseRefs?.calls).toBeGreaterThan(0);
+  expect(profile.timings.openKjvCriteriaQueryDestination?.calls).toBeGreaterThan(0);
   expect(profile.newTabs.length).toBeGreaterThan(0);
   expect(profile.newTabs.some(tab => /blueletterbible\.org/i.test(tab.url) || /multiverse-post\.html/i.test(tab.url))).toBe(true);
   expect(profile.stateAfter.verseEntriesLoaded).toBe(true);
