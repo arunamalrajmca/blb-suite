@@ -4096,7 +4096,7 @@ test('profiles MultiVerse handoff internals through extension tab reservation', 
       apiOriginals.push({target, method, original});
       target[method] = function (...args) {
         const started = performance.now();
-        const callsite = String(new Error().stack || '').split('\\n').slice(2, 7);
+        const callsite = String(new Error().stack || '').split('\n').slice(2, 7);
         const record = (failed=false) => {
           const item = apiTimings[label] || {calls:0,totalMs:0,maxMs:0,samples:[]};
           const durationMs = round(performance.now()-started);
