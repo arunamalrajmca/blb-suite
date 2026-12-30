@@ -1966,3 +1966,86 @@ jobs:
           path: ${{ runner.temp }}/full-selection-*.jsonl
           if-no-files-found: ignore
           retention-days: 30
+
+
+  kjv-residual-candidate-pruning:
+    name: KJV residual candidate pruning — normal / 4x / 8x CPU
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Research] KJV residual candidate-pruning prototype') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Benchmark normal CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_KJV_PRUNING_CONDITION: normal
+          BLB_KJV_PRUNING_PROFILE_OUTPUT: ${{ runner.temp }}/kjv-pruning-normal.json
+        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'test-only rarest-word candidate pruning matches the shared full-corpus matcher' --workers=1 --reporter=line
+
+      - name: Benchmark approximately 4x constrained CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_KJV_PRUNING_CONDITION: cpu-quota-25-percent
+          BLB_KJV_PRUNING_PROFILE_OUTPUT: ${{ runner.temp }}/kjv-pruning-4x.json
+        run: |
+          sudo systemd-run --scope -p CPUQuota=25% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_KJV_PRUNING_CONDITION=cpu-quota-25-percent BLB_KJV_PRUNING_PROFILE_OUTPUT="$RUNNER_TEMP/kjv-pruning-4x.json" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'test-only rarest-word candidate pruning matches the shared full-corpus matcher' --workers=1 --reporter=line
+
+      - name: Benchmark approximately 8x constrained CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_KJV_PRUNING_CONDITION: cpu-quota-12_5-percent
+          BLB_KJV_PRUNING_PROFILE_OUTPUT: ${{ runner.temp }}/kjv-pruning-8x.json
+        run: |
+          sudo systemd-run --scope -p CPUQuota=12.5% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_KJV_PRUNING_CONDITION=cpu-quota-12_5-percent BLB_KJV_PRUNING_PROFILE_OUTPUT="$RUNNER_TEMP/kjv-pruning-8x.json" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'test-only rarest-word candidate pruning matches the shared full-corpus matcher' --workers=1 --reporter=line
+
+      - name: Summarize candidate-pruning CPU profiles
+        if: always()
+        env:
+          NORMAL: ${{ runner.temp }}/kjv-pruning-normal.json
+          FOUR_X: ${{ runner.temp }}/kjv-pruning-4x.json
+          EIGHT_X: ${{ runner.temp }}/kjv-pruning-8x.json
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const groups={normal:process.env.NORMAL,'4x constrained':process.env.FOUR_X,'8x constrained':process.env.EIGHT_X};
+          const lines=['## KJV residual candidate-pruning benchmark','','| Condition | Full scan median / p90 | Candidate median / p90 | Candidate verses checked | Anchor postings visited |','|---|---:|---:|---:|---:|'];
+          for(const [name,path] of Object.entries(groups)){
+            if(!fs.existsSync(path)){lines.push('| '+name+' | unavailable | unavailable | unavailable | unavailable |');continue;}
+            const p=JSON.parse(fs.readFileSync(path,'utf8')).benchmark;
+            lines.push('| '+name+' | '+p.baselineMedianMs+' / '+p.baselineP90Ms+' ms | '+p.candidateMedianMs+' / '+p.candidateP90Ms+' ms | '+p.medianCandidateVersesChecked+' | '+p.medianAnchorPostingEntriesVisited+' |');
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\\n')+'\\n');
+          console.log(lines.join('\\n'));
+          NODE
+
+      - name: Upload candidate-pruning CPU profiles
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: blb-kjv-residual-candidate-pruning-cpu-profile
+          path: ${{ runner.temp }}/kjv-pruning-*.json
+          if-no-files-found: ignore
+          retention-days: 30
