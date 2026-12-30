@@ -34,7 +34,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
     const names = [
       'classifySelectionForBlb',\n      'openSelectedPdfBibleRefs',
       'extractKjvPassageSearchQuery',
-      'findSingleKjvCriteriaQueryMatch',
+      'findSingleKjvCriteriaQueryMatch',\n      'extractKjvPassageSearchQuery',
       'ensureKjvVerseEntriesLoaded',
       'ensureKjvWordVerseIndexLoaded',
       'ensureKjvVerseCorpusLoaded',
