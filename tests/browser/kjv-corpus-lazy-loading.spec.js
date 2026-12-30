@@ -2486,7 +2486,7 @@ test('KJV word-to-verse postings exactly cover the normalized verse corpus', asy
       if (!Array.isArray(entry) || entry.length !== 4 || typeof entry[3] !== 'string') {
         throw new Error('Malformed KJV verse entry at index ' + verseIndex);
       }
-      const words = new Set(entry[3].split(/\\s+/).filter(Boolean));
+      const words = new Set(entry[3].split(/\s+/).filter(Boolean));
       for (const word of words) {
         tokenOccurrences++;
         if (!expected.has(word)) expected.set(word, []);
