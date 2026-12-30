@@ -1375,7 +1375,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
       extractEnd + "\n  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-extract', file: filename, durationMs: performance.now() - __blbExtractStarted });");
     assignmentLoader = assignmentLoader.replace(parseLine,
       "  const __blbParseStarted = performance.now();\n" +
-      "  const __blbParsed = JSON.parse(allowTrailingObjectComma ? json.replace(/,(\\s*})$/, '$1') : json);\n" +
+      "  const __blbParsed = JSON.parse(allowTrailingObjectComma ? json.replace(/,(\s*})$/, '$1') : json);\n" +
       "  globalThis.__BLB_PROFILE_LOAD__?.events.push({ phase: 'packaged-json-parse', file: filename, durationMs: performance.now() - __blbParseStarted });\n" +
       "  return __blbParsed;");
     source = source.slice(0, assignmentStart) + assignmentLoader + source.slice(assignmentEnd);
@@ -3933,8 +3933,8 @@ test('research: two residual uniqueness queries share one KJV corpus traversal',
 
     const prepare = source => {
       const normalizedSource = quoteBlbCriteriaClauses(source);
-      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
-          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+          /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
       const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
         .map(match => match[1].trim()).filter(Boolean);
       const terms = (quotedTerms.length ? quotedTerms : [source])
@@ -4062,8 +4062,8 @@ test('research: shared residual scan matches independent lookups across query cl
       : null;
     const prepare = source => {
       const normalizedSource = quoteBlbCriteriaClauses(source);
-      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
-          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+          /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
       const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
         .map(match => match[1].trim()).filter(Boolean);
       const terms = (quotedTerms.length ? quotedTerms : [source])
@@ -4117,7 +4117,7 @@ test('research: shared residual scan matches independent lookups across query cl
       }
     }
     const overlap = casesResult.find(item => item.name === 'overlapping unique phrases');
-    if (!overlap || overlap.expected[0] === null || overlap.expected[0] !== overlap.expected[1]) {
+    if (!overlap || overlap.expected[0] === null || JSON.stringify(overlap.expected[0]) !== JSON.stringify(overlap.expected[1])) {
       throw new Error('The overlapping-phrase fixture did not resolve both queries to one shared verse');
     }
     return casesResult;
