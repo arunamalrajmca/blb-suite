@@ -252,7 +252,8 @@ if (!importMatch) {
       || !criteriaUniqueMatchResolver[1].includes('await ensureKjvVerseEntriesLoaded();')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvVerseCorpusLoaded(')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvWordVerseIndexLoaded(')
-      || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}, preResolvedSingleMatch = undefined) {')\n       || !background.includes('const singleMatch = preResolvedSingleMatch === undefined')
+      || !background.includes('async function openKjvCriteriaQueryDestination(query, tabBehavior = {}, preResolvedSingleMatch = undefined) {')
+       || !background.includes('const singleMatch = preResolvedSingleMatch === undefined')
       ) {
     fail('omnibox, selection classification, and direct-verse optimizations await corpus and phrase data only at their data-dependent decision points');
   } else {
