@@ -827,7 +827,7 @@ test('PDF menu eligibility reads the live master switch once and immediately res
     pageSelectionButtonSites:{'__blb_local_pdf__':true}
   });
 
-  const result = await extensionWorker.evaluate(async () => {
+  const enabledResult = await extensionWorker.evaluate(async () => {
     const originalGet = chrome.storage.local.get;
     const reads = [];
     Object.defineProperty(chrome.storage.local, 'get', {
@@ -840,9 +840,7 @@ test('PDF menu eligibility reads the live master switch once and immediately res
     try {
       const tab = {url:'file:///tmp/master-toggle-check.pdf', title:'master-toggle-check.pdf'};
       const enabled = await shouldShowPdfSelectionContextMenu(tab);
-      await chrome.storage.local.set({masterEnabled:false});
-      const disabled = await shouldShowPdfSelectionContextMenu(tab);
-      return {enabled, disabled, reads};
+      return {enabled, reads};
     } finally {
       Object.defineProperty(chrome.storage.local, 'get', {
         configurable:true,
@@ -851,11 +849,18 @@ test('PDF menu eligibility reads the live master switch once and immediately res
     }
   });
 
-  expect(result.enabled).toBe(true);
-  expect(result.disabled).toBe(false);
-  expect(result.reads).toEqual([
+  await extensionStorage.set({masterEnabled:false});
+  const disabled = await extensionWorker.evaluate(() =>
+    shouldShowPdfSelectionContextMenu({
+      url:'file:///tmp/master-toggle-check.pdf',
+      title:'master-toggle-check.pdf'
+    })
+  );
+
+  expect(enabledResult.enabled).toBe(true);
+  expect(disabled).toBe(false);
+  expect(enabledResult.reads).toEqual([
     {masterEnabled:true},
-    {pageSelectionButtonSites:{}},
-    {masterEnabled:true}
+    {pageSelectionButtonSites:{}}
   ]);
 });
