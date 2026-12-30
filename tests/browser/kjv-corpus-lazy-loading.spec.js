@@ -2372,18 +2372,24 @@ test('single-reference selections combine a unique residual Criteria verse into 
   expect(result.destinations).toHaveLength(0);
 });
 
-test('multi-reference residual Criteria routing reuses its completed unique-match lookup', async ({ extensionWorker }) => {
+test('multi-reference residual Criteria routing shares the literal and Criteria uniqueness scans', async ({ extensionWorker }) => {
   const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
   const result = await extensionWorker.evaluate(async selectionText => {
     const originalFindSingle = findSingleKjvCriteriaQueryMatch;
+    const originalFindMany = findSingleKjvCriteriaQueryMatches;
     const originalCriteriaDestination = openKjvCriteriaQueryDestination;
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
-    const matchQueries = [];
+    const singleQueries = [];
+    const batchQueries = [];
     const criteriaQueries = [];
     findSingleKjvCriteriaQueryMatch = async function (query) {
-      matchQueries.push(String(query || ''));
+      singleQueries.push(String(query || ''));
       return await originalFindSingle.apply(this, arguments);
+    };
+    findSingleKjvCriteriaQueryMatches = async function (queries) {
+      batchQueries.push([...queries].map(query => String(query || '')));
+      return await originalFindMany.apply(this, arguments);
     };
     openKjvCriteriaQueryDestination = async function (...args) {
       criteriaQueries.push(String(args[0] || ''));
@@ -2396,21 +2402,112 @@ test('multi-reference residual Criteria routing reuses its completed unique-matc
         activeIfNew:true,
         activateExisting:true
       });
-      return {matchQueries, criteriaQueries};
+      return {singleQueries, batchQueries, criteriaQueries};
     } finally {
       findSingleKjvCriteriaQueryMatch = originalFindSingle;
+      findSingleKjvCriteriaQueryMatches = originalFindMany;
       openKjvCriteriaQueryDestination = originalCriteriaDestination;
       openBlbDestination = originalOpen;
       openBlbMultiVerseRefs = originalMultiVerse;
     }
   }, selection);
 
-  // The raw residual and the extracted Criteria query each need their own
-  // exact uniqueness check. The destination must reuse the second result
-  // instead of scanning the full corpus a third time.
-  expect(result.matchQueries).toHaveLength(2);
-  expect(result.criteriaQueries).toHaveLength(1);
-  expect(result.criteriaQueries[0]).toBe('"the free gift" OR "through christ"');
+  expect(result.singleQueries).toHaveLength(0);
+  expect(result.batchQueries).toEqual([[
+    'teach that the free gift is offered through christ',
+    '"the free gift" OR "through christ"'
+  ]]);
+  expect(result.criteriaQueries).toEqual(['"the free gift" OR "through christ"']);
+});
+
+test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseEntriesLoaded();
+    const phraseQueries = [];
+    const verseCount = KJV_CORPUS_VERSES.length;
+    const stride = Math.max(1, Math.floor(verseCount / 48));
+    for (let i=0; i<verseCount && phraseQueries.length<48; i+=stride) {
+      const entry=KJV_CORPUS_VERSES[i];
+      if(!entry||!entry[3])continue;
+      const words=normalizeOmniboxSearchPhrase(entry[3]).split(/\s+/).filter(Boolean);
+      if(words.length<5)continue;
+      const start=(phraseQueries.length*7)%(words.length-3);
+      const phrase=words.slice(start,start+4).join(' ');
+      if(phrase&&!phraseQueries.includes(phrase))phraseQueries.push(phrase);
+    }
+    if(phraseQueries.length<40)throw new Error('Insufficient corpus-derived query fixtures: '+phraseQueries.length);
+    const queries=[
+      ...phraseQueries.map(phrase=>'"'+phrase+'"'),
+      ...Array.from({length:24},(_,i)=>'"'+phraseQueries[i]+'" OR "'+phraseQueries[(i+1)%phraseQueries.length]+'"'),
+      '"the Lord"',
+      '"zqxv impossible kjv phrase"',
+      '"faith" AND "grace"',
+      '"the Lord" NOT "God"',
+      '""',
+      '"for God so loved the world" OR "gave his only begotten Son"',
+      '"for God so loved the world" OR "gave his only begotten Son"'
+    ];
+    const signature=match=>match?[Number(match[0]),Number(match[1]),Number(match[2])]:null;
+    const expected=[];
+    for(const query of queries)expected.push(signature(await findSingleKjvCriteriaQueryMatch(query)));
+    const actual=(await findSingleKjvCriteriaQueryMatches(queries)).map(signature);
+    const mismatches=[];
+    for(let i=0;i<queries.length;i++)if(JSON.stringify(expected[i])!==JSON.stringify(actual[i]))mismatches.push({query:queries[i],expected:expected[i],actual:actual[i]});
+    return {
+      corpusVerses:verseCount,
+      uniquePhraseFixtures:phraseQueries.length,
+      totalQueries:queries.length,
+      duplicateQueryIncluded:true,
+      mismatches:mismatches.length,
+      firstMismatches:mismatches.slice(0,5)
+    };
+  });
+  expect(result.uniquePhraseFixtures).toBeGreaterThanOrEqual(40);
+  expect(result.totalQueries).toBeGreaterThanOrEqual(75);
+  expect(result.mismatches).toBe(0);
+});
+
+test('multi-reference shared residual scan preserves a unique Criteria verse', async ({ extensionWorker }) => {
+  const result=await extensionWorker.evaluate(async()=>{
+    const originalFindMany=findSingleKjvCriteriaQueryMatches;
+    const originalFindSingle=findSingleKjvCriteriaQueryMatch;
+    const originalOpen=openBlbDestination;
+    const originalMulti=openBlbMultiVerseRefs;
+    const originalCriteria=openKjvCriteriaQueryDestination;
+    const batchCalls=[],singleCalls=[],multiVerseCalls=[],criteriaCalls=[];
+    findSingleKjvCriteriaQueryMatches=async function(queries){
+      batchCalls.push([...queries]);
+      return await originalFindMany.apply(this,arguments);
+    };
+    findSingleKjvCriteriaQueryMatch=async function(query){
+      singleCalls.push(String(query||''));
+      return await originalFindSingle.apply(this,arguments);
+    };
+    openBlbDestination=async()=>({ok:true});
+    openBlbMultiVerseRefs=async refs=>{multiVerseCalls.push(refs);return {ok:true};};
+    openKjvCriteriaQueryDestination=async query=>{criteriaCalls.push(String(query||''));return {ok:true};};
+    try{
+      await openSelectedPdfBibleRefs('Romans 6:23 and John 3:16 teach that God commendeth his love toward us.',{activeIfNew:true,activateExisting:true});
+      return {batchCalls,singleCalls,multiVerseCalls,criteriaCalls};
+    }finally{
+      findSingleKjvCriteriaQueryMatches=originalFindMany;
+      findSingleKjvCriteriaQueryMatch=originalFindSingle;
+      openBlbDestination=originalOpen;
+      openBlbMultiVerseRefs=originalMulti;
+      openKjvCriteriaQueryDestination=originalCriteria;
+    }
+  });
+  expect(result.batchCalls).toEqual([[
+    'teach that god commendeth his love toward us',
+    '"god commendeth his love toward us"'
+  ]]);
+  expect(result.singleCalls).toHaveLength(0);
+  expect(result.multiVerseCalls).toHaveLength(1);
+  expect(result.multiVerseCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/5/8/')
+  ]));
+  expect(result.criteriaCalls).toHaveLength(0);
 });
 
 
