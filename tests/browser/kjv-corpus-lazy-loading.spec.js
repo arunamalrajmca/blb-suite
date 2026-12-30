@@ -4078,7 +4078,7 @@ test('profiles MultiVerse handoff internals through extension tab reservation', 
           const sample = { durationMs: round(elapsed) };
           if (name === 'getTrackedMultiVerseTabs' || name === 'grantMultiVersePostSlot' ||
               name === 'updateTrackedMultiVerseTabs') {
-            sample.callsite = String(new Error().stack || '').split('\\n').slice(2, 7);
+            sample.callsite = String(new Error().stack || '').split('\n').slice(2, 7);
           }
           item.samples.push(sample);
           timings[name] = item;
