@@ -4035,3 +4035,95 @@ test('research: two residual uniqueness queries share one KJV corpus traversal',
   fs.writeFileSync(retainedProfilePath, JSON.stringify(retainedProfile, null, 2) + '\n');
   console.log('SHARED_KJV_RESIDUAL_SCAN_PROFILE ' + JSON.stringify(result));
 });
+
+
+test('research: shared residual scan matches independent lookups across query classes', async ({ extensionWorker }) => {
+  const matrix = [
+    {name:'unique phrase', queries:['"for God so loved the world"']},
+    {name:'ambiguous phrase', queries:['"the Lord"']},
+    {name:'no match', queries:['"zqxv impossible kjv phrase"']},
+    {name:'overlapping unique phrases', queries:[
+      '"for God so loved the world"',
+      '"God so loved the world that he gave"'
+    ]},
+    {name:'multiple terms resolving to the same verse', queries:[
+      '"for God so loved the world" OR "gave his only begotten Son"'
+    ]},
+    {name:'multiple terms resolving to different verses', queries:[
+      '"for God so loved the world" OR "the gift of God"'
+    ]},
+    {name:'invalid NOT query', queries:['"the Lord" NOT "God"']}
+  ];
+
+  const result = await extensionWorker.evaluate(async cases => {
+    await ensureKjvVerseEntriesLoaded();
+    const signature = match => match
+      ? [Number(match[0]), Number(match[1]), Number(match[2])]
+      : null;
+    const prepare = source => {
+      const normalizedSource = quoteBlbCriteriaClauses(source);
+      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
+          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean);
+      const terms = (quotedTerms.length ? quotedTerms : [source])
+        .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+      return terms.length ? terms : null;
+    };
+    const sharedScan = queries => {
+      const prepared = queries.map(prepare);
+      const states = prepared.map(terms => terms
+        ? {terms, matches:terms.map(() => null), counts:terms.map(() => 0), ambiguous:false}
+        : null);
+      for (const entry of KJV_CORPUS_VERSES) {
+        if (!entry) continue;
+        const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+        for (const state of states) {
+          if (!state || state.ambiguous) continue;
+          for (let i = 0; i < state.terms.length; i++) {
+            if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+            state.counts[i]++;
+            if (state.counts[i] > 1) {
+              state.ambiguous = true;
+              break;
+            }
+            state.matches[i] = entry;
+          }
+        }
+      }
+      return states.map(state => {
+        if (!state || state.ambiguous) return null;
+        let soleMatch = null;
+        for (const match of state.matches) {
+          if (!match) continue;
+          if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+              Number(soleMatch[1]) !== Number(match[1]) ||
+              Number(soleMatch[2]) !== Number(match[2]))) return null;
+          soleMatch = match;
+        }
+        return soleMatch;
+      }).map(signature);
+    };
+
+    const casesResult = [];
+    for (const item of cases) {
+      const expected = [];
+      for (const query of item.queries) expected.push(signature(await findSingleKjvCriteriaQueryMatch(query)));
+      const shared = sharedScan(item.queries);
+      casesResult.push({name:item.name,queries:item.queries,expected,shared});
+      if (JSON.stringify(expected) !== JSON.stringify(shared)) {
+        throw new Error('Shared traversal differs for ' + item.name + ': ' +
+          JSON.stringify({queries:item.queries,expected,shared}));
+      }
+    }
+    const overlap = casesResult.find(item => item.name === 'overlapping unique phrases');
+    if (!overlap || overlap.expected[0] === null || overlap.expected[0] !== overlap.expected[1]) {
+      throw new Error('The overlapping-phrase fixture did not resolve both queries to one shared verse');
+    }
+    return casesResult;
+  }, matrix);
+
+  expect(result).toHaveLength(matrix.length);
+  expect(result.map(item => item.name)).toEqual(matrix.map(item => item.name));
+  console.log('SHARED_KJV_RESIDUAL_SCAN_DIFFERENTIAL_MATRIX ' + JSON.stringify(result));
+});
