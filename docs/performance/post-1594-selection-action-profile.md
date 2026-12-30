@@ -32,14 +32,40 @@ The job also runs the focused regression that verifies both residual candidates 
 
 ## Comparison and interpretation
 
-Compare the new measurements with the pre-#1594 full-action baseline recorded in the historical profile:
-- normal: 419.7 ms median;
-- 4× constrained: 2,894.8 ms median;
-- 8× constrained: 5,898.2 ms median.
+## Results
 
-These historical values were measured before #1594. The new profile measures the merged shared-scan implementation and should be interpreted independently; CI scheduling, instrumentation overhead, browser startup, and approximate CPU quotas limit direct hardware extrapolation.
+All 45 actions completed successfully with the expected two explicit references, the same residual Criteria query, one shared matcher call with two candidates, and no phrase-index load.
 
-Use stage timings to identify the largest remaining cost. Do not treat a large stage duration alone as proof that a production change is safe or worthwhile. Any optimization should receive separate differential/regression coverage and a separate production review.
+Complete action duration (15 fresh-worker samples per condition):
+
+| Condition | #1595 median | #1595 p90 | Historical #1591 median |
+|---|---:|---:|---:|
+| Normal | 251.9 ms | 272.4 ms | 419.7 ms |
+| 4× constrained | 1,899.7 ms | 2,198.1 ms | 2,894.8 ms |
+| 8× constrained | 4,199.4 ms | 4,498.8 ms | 5,898.2 ms |
+
+The latest medians are 40.0%, 34.4%, and 28.8% lower than the #1591 historical baseline, respectively. This is a cumulative comparison across subsequent changes, including #1592 and #1594; it does not isolate the effect of #1594.
+
+Median inclusive stage timings:
+
+| Stage | Normal | 4× constrained | 8× constrained |
+|---|---:|---:|---:|
+| Shared KJV residual matcher | 93.4 ms | 501.2 ms | 1,092.3 ms |
+| KJV word-index load | 52.5 ms | 199.5 ms | 492.6 ms |
+| KJV verse-corpus load | 53.1 ms | 294.9 ms | 600.9 ms |
+| Residual Criteria extraction | 16.8 ms | 104.1 ms | 208.6 ms |
+| MultiVerse handoff | 36.4 ms | 394.0 ms | 1,098.4 ms |
+| Complete `openSelectedPdfBibleRefs` | 217.5 ms | 1,498.5 ms | 3,397.7 ms |
+
+The stage timings are nested/inclusive and must not be added together. In particular, `openSelectedPdfBibleRefs` contains the matcher, loading, extraction, and destination work.
+
+## Interpretation and next research target
+
+The shared matcher and MultiVerse handoff are the two largest individually measured costs under the 8× constrained condition. First-use KJV corpus and word-index loading are also material. The matcher currently traverses the 31,102-verse corpus once for the two residual candidates.
+
+The next useful experiment is a semantics-preserving candidate-pruning prototype for the shared matcher: use the existing word-to-verse postings to identify candidate verses from the rarest term in each quoted phrase, then verify exact phrase matches against the canonical verse text. It must retain exact phrase boundaries, OR behavior, ambiguity detection, all current validation rules, and the current result priority. Compare it against the full-scan implementation with differential coverage across common, rare, absent, ambiguous, and multi-phrase queries. Do not replace the production matcher unless the experiment demonstrates a repeatable end-to-end improvement without changing results.
+
+MultiVerse handoff timing should be investigated separately if it remains dominant after the matcher experiment. CI timings are not direct hardware benchmarks; scheduling, instrumentation overhead, browser startup, and approximate CPU quotas limit extrapolation.
 
 ## Scope
 
