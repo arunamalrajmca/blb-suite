@@ -3906,3 +3906,118 @@ test('profiles the complete mixed-reference selection action through first BLB t
     });
   }
 });
+
+
+test('research: two residual uniqueness queries share one KJV corpus traversal', async ({ extensionWorker }) => {
+  test.setTimeout(90000);
+  const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const result = await extensionWorker.evaluate(async selectionText => {
+    const originalFind = findSingleKjvCriteriaQueryMatch;
+    const originalOpen = openBlbDestination;
+    const originalMulti = openBlbMultiVerseRefs;
+    const queries = [];
+    findSingleKjvCriteriaQueryMatch = async function (query) {
+      queries.push(String(query || ''));
+      return await originalFind.apply(this, arguments);
+    };
+    openBlbDestination = async () => ({ok:true});
+    openBlbMultiVerseRefs = async () => ({ok:true});
+    try {
+      await openSelectedPdfBibleRefs(selectionText, {activeIfNew:true, activateExisting:true});
+    } finally {
+      findSingleKjvCriteriaQueryMatch = originalFind;
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMulti;
+    }
+    if (queries.length !== 2) throw new Error('Expected the real selection route to produce two residual queries; got ' + queries.length);
+
+    const prepare = source => {
+      const normalizedSource = quoteBlbCriteriaClauses(source);
+      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
+          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean);
+      const terms = (quotedTerms.length ? quotedTerms : [source])
+        .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+      return terms.length ? terms : null;
+    };
+    const prepared = queries.map(prepare);
+    const sharedScan = () => {
+      const states = prepared.map(terms => terms
+        ? {terms, matches:terms.map(() => null), counts:terms.map(() => 0), ambiguous:false}
+        : null);
+      for (const entry of KJV_CORPUS_VERSES) {
+        if (!entry) continue;
+        const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+        for (const state of states) {
+          if (!state || state.ambiguous) continue;
+          for (let i = 0; i < state.terms.length; i++) {
+            if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+            state.counts[i]++;
+            if (state.counts[i] > 1) {
+              state.ambiguous = true;
+              break;
+            }
+            state.matches[i] = entry;
+          }
+        }
+      }
+      return states.map(state => {
+        if (!state || state.ambiguous) return null;
+        let soleMatch = null;
+        for (const match of state.matches) {
+          if (!match) continue;
+          if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+              Number(soleMatch[1]) !== Number(match[1]) ||
+              Number(soleMatch[2]) !== Number(match[2]))) return null;
+          soleMatch = match;
+        }
+        return soleMatch;
+      });
+    };
+    const signature = match => match
+      ? [Number(match[0]), Number(match[1]), Number(match[2])]
+      : null;
+    const expected = [];
+    for (const query of queries) expected.push(signature(await originalFind(query)));
+
+    const baselineSamples = [];
+    const sharedSamples = [];
+    let sharedResult = null;
+    for (let sample = 0; sample < 15; sample++) {
+      let started = performance.now();
+      const baseline = [];
+      for (const query of queries) baseline.push(signature(await originalFind(query)));
+      baselineSamples.push(performance.now() - started);
+
+      started = performance.now();
+      const combined = sharedScan().map(signature);
+      sharedSamples.push(performance.now() - started);
+      if (JSON.stringify(baseline) !== JSON.stringify(expected) ||
+          JSON.stringify(combined) !== JSON.stringify(expected)) {
+        throw new Error('Shared traversal changed a unique-match result: ' + JSON.stringify({
+          queries, expected, baseline, combined
+        }));
+      }
+      sharedResult = combined;
+    }
+    const median = values => {
+      const sorted = [...values].sort((a,b) => a-b);
+      return Number(sorted[Math.floor(sorted.length / 2)].toFixed(3));
+    };
+    return {
+      queries,
+      expected,
+      sharedResult,
+      samples:baselineSamples.length,
+      separateTraversalMedianMs:median(baselineSamples),
+      sharedTraversalMedianMs:median(sharedSamples),
+      improvementPercent:Number(((1 - median(sharedSamples) / median(baselineSamples)) * 100).toFixed(1))
+    };
+  }, selection);
+
+  expect(result.queries).toHaveLength(2);
+  expect(result.samples).toBe(15);
+  expect(result.sharedResult).toEqual(result.expected);
+  console.log('SHARED_KJV_RESIDUAL_SCAN_PROFILE ' + JSON.stringify(result));
+});
