@@ -23,10 +23,10 @@ The prototype preserves the existing rules:
 - No match and ambiguous matches both remain `null`.
 - Query order and the production implementation are not changed.
 
-The test asserts that both independently computed results and the shared-traversal results have identical book/chapter/verse identities for every sample. It records 15 warm-corpus timing samples for each approach and reports medians.
+The initial timing test asserts that both independently computed results and the shared-traversal results have identical book/chapter/verse identities for every sample. It records 15 warm-corpus timing samples for each approach and reports medians. A second differential matrix compares the independent matcher and shared prototype for a unique phrase, an ambiguous phrase, a no-match phrase, overlapping unique phrases, multiple OR terms resolving to the same verse, multiple OR terms resolving to different verses, and an invalid NOT query.
 
 ## Scope and limitations
 
 This is research-only. It does not modify extension production code or route any user selection through the prototype. The fixed selection is a representative case, not proof that every query shape has equivalent behavior. A production change would require broader differential tests for Boolean operators, invalid queries, multiple quoted terms, unique matches, no matches, and ambiguous matches, plus end-to-end performance measurements under normal and constrained CPU conditions.
 
-The timing experiment measures corpus traversal only after the corpus has loaded. It does not claim to measure the entire selection action or cold initialization.
+The timing experiment measures corpus traversal only after the corpus has loaded. The existing complete-selection profile test records the end-to-end action (including cold initialization and tab creation) as a separate baseline; it does not yet compare a production shared-scan implementation because none exists. The differential matrix is still a test prototype, not proof for every Criteria grammar or malformed-query shape.
