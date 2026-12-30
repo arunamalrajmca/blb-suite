@@ -2648,7 +2648,6 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
       firstMismatches:mismatches.slice(0,5),
       benchmark:{
         scenario:'two residual candidates from the mixed-reference selection route',
-        condition:process.env.BLB_KJV_PRUNING_CONDITION||'unspecified',
         samples:sampleCount,
         baselineIterationsPerSample:baselineIterations,
         candidateIterationsPerSample:candidateIterations,
@@ -2664,6 +2663,7 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
     };
   });
 
+  profile.benchmark.condition=process.env.BLB_KJV_PRUNING_CONDITION||'unspecified';
   expect(profile.corpusVerseCount).toBe(31102);
   expect(profile.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
   expect(profile.differentialQueryCount).toBeGreaterThanOrEqual(75);
