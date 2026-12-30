@@ -2372,6 +2372,48 @@ test('single-reference selections combine a unique residual Criteria verse into 
   expect(result.destinations).toHaveLength(0);
 });
 
+test('multi-reference residual Criteria routing reuses its completed unique-match lookup', async ({ extensionWorker }) => {
+  const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const result = await extensionWorker.evaluate(async selectionText => {
+    const originalFindSingle = findSingleKjvCriteriaQueryMatch;
+    const originalCriteriaDestination = openKjvCriteriaQueryDestination;
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const matchQueries = [];
+    const criteriaQueries = [];
+    findSingleKjvCriteriaQueryMatch = async function (query) {
+      matchQueries.push(String(query || ''));
+      return await originalFindSingle.apply(this, arguments);
+    };
+    openKjvCriteriaQueryDestination = async function (...args) {
+      criteriaQueries.push(String(args[0] || ''));
+      return await originalCriteriaDestination.apply(this, args);
+    };
+    openBlbDestination = async () => ({ok:true});
+    openBlbMultiVerseRefs = async () => ({ok:true});
+    try {
+      await openSelectedPdfBibleRefs(selectionText, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {matchQueries, criteriaQueries};
+    } finally {
+      findSingleKjvCriteriaQueryMatch = originalFindSingle;
+      openKjvCriteriaQueryDestination = originalCriteriaDestination;
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  }, selection);
+
+  // The raw residual and the extracted Criteria query each need their own
+  // exact uniqueness check. The destination must reuse the second result
+  // instead of scanning the full corpus a third time.
+  expect(result.matchQueries).toHaveLength(2);
+  expect(result.criteriaQueries).toHaveLength(1);
+  expect(result.criteriaQueries[0]).toBe('"the free gift" OR "through christ"');
+});
+
+
 test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
@@ -3707,4 +3749,160 @@ test('profiles normalized KJV verse corpus JSON versus compact TSV representatio
     body:Buffer.from(output),
     contentType:'application/json'
   });
+});
+
+
+const SELECTION = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+
+test('profiles the complete mixed-reference selection action through first BLB tab creation', async ({
+  page, extensionStorage, extensionWorker
+}, testInfo) => {
+  test.setTimeout(90000);
+  await extensionStorage.set({ masterEnabled: true });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+  await page.bringToFront();
+
+  const tabId = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs.find(item => new URL(item.url || '').hostname === 'example.com');
+    if (!tab?.id) throw new Error('The active example.com content-script tab was not found');
+    return tab.id;
+  });
+
+  const profile = await extensionWorker.evaluate(async ({ tabId, selection, condition }) => {
+    const originals = new Map();
+    const timings = {};
+    const matchLookupCalls = [];
+    let criteriaQuery = '';
+    let multiVerseReferenceCount = 0;
+    const stateBefore = {
+      verseEntriesLoaded: Array.isArray(self.KJV_CORPUS_VERSES),
+      wordVerseIndexLoaded: !!self.KJV_CORPUS_WORD_VERSE_INDEX,
+      phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
+    };
+    if (stateBefore.verseEntriesLoaded || stateBefore.wordVerseIndexLoaded) {
+      throw new Error('The end-to-end profile requires a fresh, unloaded extension worker');
+    }
+
+    const round = value => Number(value.toFixed(3));
+    const names = [
+      'openSharedSelectionAction',
+      'openSelectedPdfBibleRefs',
+      'ensureKjvVerseEntriesLoaded',
+      'ensureKjvWordVerseIndexLoaded',
+      'ensureKjvVerseCorpusLoaded',
+      'extractKjvPassageSearchQuery',
+      'findSingleKjvCriteriaQueryMatch',
+      'openBlbMultiVerseRefs',
+      'openKjvCriteriaQueryDestination',
+      'openBlbDestination'
+    ];
+    for (const name of names) {
+      const original = globalThis[name];
+      if (typeof original !== 'function') continue;
+      originals.set(name, original);
+      globalThis[name] = async function (...args) {
+        const started = performance.now();
+        try {
+          const result = await original.apply(this, args);
+          if (name === 'openKjvCriteriaQueryDestination') criteriaQuery = String(args[0] || '');
+          if (name === 'openBlbMultiVerseRefs') {
+            multiVerseReferenceCount = Array.isArray(args[0]) ? args[0].length : 0;
+          }
+          return result;
+        } finally {
+          const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0 };
+          const elapsed = performance.now() - started;
+          if (name === 'findSingleKjvCriteriaQueryMatch') matchLookupCalls.push({query:String(args[0] || ''), durationMs:round(elapsed)});
+          item.calls++;
+          item.totalMs += elapsed;
+          item.maxMs = Math.max(item.maxMs, elapsed);
+          timings[name] = item;
+        }
+      };
+    }
+
+    const beforeTabs = await chrome.tabs.query({});
+    const beforeIds = new Set(beforeTabs.map(tab => tab.id));
+    const startedAt = performance.now();
+    let response = null;
+    let actionError = '';
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'ISOLATED',
+        args: [selection],
+        func: async text => chrome.runtime.sendMessage({
+          type: 'blbSuiteOpenSelectionText',
+          text,
+          requestId: 'cpu-profile-' + Math.random().toString(36).slice(2),
+          tabBehavior: { activeIfNew: true, activateExisting: true }
+        })
+      });
+      response = results?.[0]?.result || null;
+    } catch (error) {
+      actionError = String(error);
+    }
+    const actionDurationMs = round(performance.now() - startedAt);
+    const afterTabs = await chrome.tabs.query({});
+    const newTabs = afterTabs.filter(tab => !beforeIds.has(tab.id)).map(tab => ({
+      url: String(tab.url || tab.pendingUrl || ''),
+      status: String(tab.status || '')
+    }));
+    const stateAfter = {
+      verseEntriesLoaded: Array.isArray(self.KJV_CORPUS_VERSES),
+      wordVerseIndexLoaded: !!self.KJV_CORPUS_WORD_VERSE_INDEX,
+      phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
+    };
+
+    for (const [name, original] of originals) globalThis[name] = original;
+    return {
+      condition,
+      selection,
+      actionDurationMs,
+      response,
+      actionError,
+      criteriaQuery,
+      multiVerseReferenceCount,
+      matchLookupCalls,
+      timings: Object.fromEntries(Object.entries(timings).map(([name, item]) => [name, {
+        calls: item.calls,
+        totalMs: round(item.totalMs),
+        maxMs: round(item.maxMs)
+      }])),
+      stateBefore,
+      stateAfter,
+      newTabs
+    };
+  }, {
+    tabId,
+    selection: SELECTION,
+    condition: process.env.BLB_SELECTION_PROFILE_CONDITION || 'unspecified'
+  });
+
+  console.log('BLB_FULL_SELECTION_ACTION_PROFILE ' + JSON.stringify(profile));
+  expect(profile.actionError).toBe('');
+  expect(profile.response?.ok).toBe(true);
+  expect(profile.multiVerseReferenceCount).toBeGreaterThanOrEqual(2);
+  expect(profile.criteriaQuery.length).toBeGreaterThan(0);
+  expect(profile.timings.openSelectedPdfBibleRefs?.calls).toBeGreaterThan(0);
+  expect(profile.timings.openBlbMultiVerseRefs?.calls).toBeGreaterThan(0);
+  expect(profile.timings.openKjvCriteriaQueryDestination?.calls).toBeGreaterThan(0);
+  expect(profile.newTabs.length).toBeGreaterThan(0);
+  expect(profile.newTabs.some(tab => /blueletterbible\.org/i.test(tab.url) || /multiverse-post\.html/i.test(tab.url))).toBe(true);
+  expect(profile.stateAfter.verseEntriesLoaded).toBe(true);
+  expect(profile.stateAfter.wordVerseIndexLoaded).toBe(true);
+  expect(profile.stateAfter.phraseIndexLoaded).toBe(false);
+
+  const outputPath = process.env.BLB_SELECTION_PROFILE_OUTPUT;
+  if (outputPath) {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.appendFileSync(outputPath, JSON.stringify(profile) + '\n');
+    await testInfo.attach('full-selection-action-profile.json', {
+      body: Buffer.from(JSON.stringify(profile, null, 2)),
+      contentType: 'application/json'
+    });
+  }
 });
