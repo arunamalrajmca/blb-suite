@@ -977,6 +977,87 @@ async function findSingleKjvCriteriaQueryMatch(value) {
   return soleMatch;
 }
 
+async function findSingleKjvCriteriaQueryMatches(values) {
+  const sources = Array.isArray(values) ? values : [];
+  await ensureKjvVerseEntriesLoaded();
+  if (!Array.isArray(KJV_CORPUS_VERSES)) return sources.map(() => null);
+
+  // Prepare every candidate with the same validation and term extraction used
+  // by findSingleKjvCriteriaQueryMatch. Identical normalized term sets can
+  // share one state without changing their result.
+  const states = [];
+  const stateByTerms = new Map();
+  const resultStates = sources.map(value => {
+    const source = String(value || '').trim();
+    if (!source) return null;
+    const normalizedSource = quoteBlbCriteriaClauses(source);
+    if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+        /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
+    const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
+      .map(match => match[1].trim()).filter(Boolean);
+    const terms = (quotedTerms.length ? quotedTerms : [source])
+      .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+    if (!terms.length) return null;
+
+    const key = JSON.stringify(terms);
+    let state = stateByTerms.get(key);
+    if (!state) {
+      state = {
+        terms,
+        matches:terms.map(() => null),
+        counts:terms.map(() => 0),
+        ambiguous:false
+      };
+      stateByTerms.set(key, state);
+      states.push(state);
+    }
+    return state;
+  });
+
+  // Both residual candidates are checked during one traversal. Normalize each
+  // corpus verse once, then update each candidate's independent uniqueness
+  // state. A query that becomes ambiguous can be skipped for the rest of the
+  // corpus without affecting the other query.
+  for (const entry of KJV_CORPUS_VERSES) {
+    if (!entry) continue;
+    if (states.every(state => state.ambiguous)) break;
+    const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+    for (const state of states) {
+      if (state.ambiguous) continue;
+      for (let i = 0; i < state.terms.length; i++) {
+        if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+        state.counts[i]++;
+        if (state.counts[i] > 1) {
+          state.ambiguous = true;
+          break;
+        }
+        state.matches[i] = entry;
+      }
+    }
+  }
+
+  const resolved = new Map();
+  for (const state of states) {
+    if (state.ambiguous) {
+      resolved.set(state, null);
+      continue;
+    }
+    let soleMatch = null;
+    for (const match of state.matches) {
+      if (!match) continue;
+      if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+          Number(soleMatch[1]) !== Number(match[1]) ||
+          Number(soleMatch[2]) !== Number(match[2]))) {
+        soleMatch = null;
+        break;
+      }
+      soleMatch = match;
+    }
+    resolved.set(state, soleMatch);
+  }
+  return resultStates.map(state => state ? (resolved.get(state) || null) : null);
+}
+
 async function openKjvCriteriaQueryDestination(query, tabBehavior = {}, preResolvedSingleMatch = undefined) {
   // Mixed-reference routing may already have checked this exact Criteria query
   // while deciding whether its unique verse belongs in the MultiVerse set.
@@ -7075,11 +7156,16 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // Try the literal residual first, then the corpus-validated Criteria query
     // that would otherwise be opened. This includes unique matches discovered
     // from reconstructed prose clauses in the same MultiVerse request.
-    const uniqueResidualMatch = (residualPhrase
-      ? await findSingleKjvCriteriaQueryMatch(residualPhrase)
-      : null) || (residualCriteriaQuery
-      ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
-      : null);
+    let uniqueResidualMatch = null;
+    if (residualPhrase && residualCriteriaQuery) {
+      const [literalResidualMatch, criteriaResidualMatch] =
+        await findSingleKjvCriteriaQueryMatches([residualPhrase, residualCriteriaQuery]);
+      uniqueResidualMatch = literalResidualMatch || criteriaResidualMatch;
+    } else if (residualPhrase) {
+      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualPhrase);
+    } else if (residualCriteriaQuery) {
+      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery);
+    }
 
     let multiverseRefs = combinedRefs;
     let residualVerseAdded = false;
