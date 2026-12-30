@@ -4139,7 +4139,7 @@ test('research: deterministic corpus-derived shared scan equivalence', async ({ 
     for (let i = 0; i < verseCount && phraseQueries.length < 48; i += stride) {
       const entry = KJV_CORPUS_VERSES[i];
       if (!entry || !entry[3]) continue;
-      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\\s+/).filter(Boolean);
+      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\s+/).filter(Boolean);
       if (words.length < 5) continue;
       const start = (phraseQueries.length * 7) % (words.length - 3);
       const phrase = words.slice(start, start + 4).join(' ');
@@ -4166,8 +4166,8 @@ test('research: deterministic corpus-derived shared scan equivalence', async ({ 
 
     const prepare = source => {
       const normalizedSource = quoteBlbCriteriaClauses(source);
-      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
-          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+          /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
       const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
         .map(match => match[1].trim()).filter(Boolean);
       const terms = (quotedTerms.length ? quotedTerms : [source])
