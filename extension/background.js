@@ -1019,7 +1019,8 @@ async function findSingleKjvCriteriaQueryMatches(values) {
   // to narrow exact phrase verification to candidate verses. Keep the
   // established full-corpus implementation as a compatibility fallback for
   // any caller that has loaded verse entries without the word index.
-  if (KJV_CORPUS_WORD_VERSE_INDEX && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object') {
+  if (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' &&
+      KJV_CORPUS_WORD_VERSE_INDEX && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object') {
     const resolved = new Map();
     for (const state of states) {
       let soleMatch = null;
