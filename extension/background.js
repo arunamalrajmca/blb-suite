@@ -1024,7 +1024,7 @@ async function findSingleKjvCriteriaQueryMatches(values) {
     for (const state of states) {
       let soleMatch = null;
       for (const term of state.terms) {
-        const words = [...new Set(term.split(/\\s+/).filter(Boolean))];
+        const words = [...new Set(term.split(/\s+/).filter(Boolean))];
         if (!words.length) continue;
         const postings = words.map(decodeKjvResidualWordVerseIndexes);
         if (postings.some(indexes => !indexes.length)) continue;
