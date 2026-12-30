@@ -2469,6 +2469,94 @@ test('shared KJV residual matcher matches independent results across corpus-deri
 });
 
 
+test('KJV word-to-verse postings exactly cover the normalized verse corpus', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const audit = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    if (!Array.isArray(KJV_CORPUS_VERSES) || !KJV_CORPUS_WORD_VERSE_INDEX) {
+      throw new Error('KJV verse corpus or word-to-verse index did not load');
+    }
+
+    // Rebuild the expected index independently from the canonical normalized
+    // verse text. A word is posted once per verse, even if repeated in that verse.
+    const expected = new Map();
+    let tokenOccurrences = 0;
+    for (let verseIndex = 0; verseIndex < KJV_CORPUS_VERSES.length; verseIndex++) {
+      const entry = KJV_CORPUS_VERSES[verseIndex];
+      if (!Array.isArray(entry) || entry.length !== 4 || typeof entry[3] !== 'string') {
+        throw new Error('Malformed KJV verse entry at index ' + verseIndex);
+      }
+      const words = new Set(entry[3].split(/\\s+/).filter(Boolean));
+      for (const word of words) {
+        tokenOccurrences++;
+        if (!expected.has(word)) expected.set(word, []);
+        expected.get(word).push(verseIndex);
+      }
+    }
+
+    const actualWords = Object.keys(KJV_CORPUS_WORD_VERSE_INDEX);
+    const mismatches = [];
+    let totalPostings = 0;
+    let nonAscendingPostings = 0;
+    let outOfRangePostings = 0;
+    let emptyPostingLists = 0;
+    for (const word of actualWords) {
+      const actual = decodeKjvResidualWordVerseIndexes(word);
+      totalPostings += actual.length;
+      if (!actual.length) emptyPostingLists++;
+      for (let i = 0; i < actual.length; i++) {
+        if (actual[i] < 0 || actual[i] >= KJV_CORPUS_VERSES.length) outOfRangePostings++;
+        if (i > 0 && actual[i] <= actual[i - 1]) nonAscendingPostings++;
+      }
+      const wanted = expected.get(word) || [];
+      if (actual.length !== wanted.length) {
+        mismatches.push({word, kind:'length', actual:actual.length, expected:wanted.length});
+        continue;
+      }
+      for (let i = 0; i < wanted.length; i++) {
+        if (actual[i] !== wanted[i]) {
+          mismatches.push({word, kind:'verse-index', position:i, actual:actual[i], expected:wanted[i]});
+          break;
+        }
+      }
+    }
+    let missingWords = 0;
+    for (const word of expected.keys()) {
+      if (!Object.prototype.hasOwnProperty.call(KJV_CORPUS_WORD_VERSE_INDEX, word)) {
+        missingWords++;
+        if (mismatches.length < 20) mismatches.push({word, kind:'missing-word'});
+      }
+    }
+    const extraWords = actualWords.filter(word => !expected.has(word)).length;
+    return {
+      verseCount:KJV_CORPUS_VERSES.length,
+      expectedWordCount:expected.size,
+      actualWordCount:actualWords.length,
+      tokenOccurrences,
+      totalPostings,
+      missingWords,
+      extraWords,
+      nonAscendingPostings,
+      outOfRangePostings,
+      emptyPostingLists,
+      mismatches:mismatches.length,
+      firstMismatches:mismatches.slice(0, 10)
+    };
+  });
+
+  console.log('BLB_KJV_WORD_VERSE_INDEX_INTEGRITY ' + JSON.stringify(audit));
+  expect(audit.verseCount).toBe(31102);
+  expect(audit.expectedWordCount).toBe(audit.actualWordCount);
+  expect(audit.missingWords).toBe(0);
+  expect(audit.extraWords).toBe(0);
+  expect(audit.totalPostings).toBe(audit.tokenOccurrences);
+  expect(audit.nonAscendingPostings).toBe(0);
+  expect(audit.outOfRangePostings).toBe(0);
+  expect(audit.emptyPostingLists).toBe(0);
+  expect(audit.mismatches).toBe(0);
+});
+
+
 test('test-only rarest-word candidate pruning matches the shared full-corpus matcher', async ({ extensionWorker }, testInfo) => {
   test.setTimeout(180000);
   const condition = process.env.BLB_KJV_PRUNING_CONDITION || 'normal';
