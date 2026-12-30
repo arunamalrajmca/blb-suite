@@ -1966,3 +1966,85 @@ jobs:
           path: ${{ runner.temp }}/full-selection-*.jsonl
           if-no-files-found: ignore
           retention-days: 30
+
+
+  multiverse-handoff-profile:
+    name: MultiVerse handoff internal profile
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, '[Performance] MultiVerse handoff profile') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Profile normal CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION: normal
+          BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT: ${{ runner.temp }}/multiverse-handoff-normal.jsonl
+        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'profiles MultiVerse handoff internals through extension tab reservation' --repeat-each=10 --workers=1 --reporter=line
+      - name: Profile approximately 4x constrained CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION: cpu-quota-25-percent
+          BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT: ${{ runner.temp }}/multiverse-handoff-4x.jsonl
+        run: |
+          sudo systemd-run --scope -p CPUQuota=25% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION=cpu-quota-25-percent BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT="$RUNNER_TEMP/multiverse-handoff-4x.jsonl" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'profiles MultiVerse handoff internals through extension tab reservation' --repeat-each=10 --workers=1 --reporter=line
+      - name: Profile approximately 8x constrained CPU
+        env:
+          BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
+          BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION: cpu-quota-12_5-percent
+          BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT: ${{ runner.temp }}/multiverse-handoff-8x.jsonl
+        run: |
+          sudo systemd-run --scope -p CPUQuota=12.5% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION=cpu-quota-12_5-percent BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT="$RUNNER_TEMP/multiverse-handoff-8x.jsonl" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'profiles MultiVerse handoff internals through extension tab reservation' --repeat-each=10 --workers=1 --reporter=line
+      - name: Summarize MultiVerse handoff profiles
+        if: always()
+        env:
+          NORMAL: ${{ runner.temp }}/multiverse-handoff-normal.jsonl
+          FOUR_X: ${{ runner.temp }}/multiverse-handoff-4x.jsonl
+          EIGHT_X: ${{ runner.temp }}/multiverse-handoff-8x.jsonl
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const groups = { normal: process.env.NORMAL, '4x constrained': process.env.FOUR_X, '8x constrained': process.env.EIGHT_X };
+          const median = values => { const a=[...values].sort((x,y)=>x-y); return a.length ? a[Math.floor(a.length/2)] : null; };
+          const stages = ['openBlbMultiVerseRefs','openBlbMultiVerseRefsSingleBatch','openBlbDestinationByIdentity','grantMultiVersePostSlot','updateTrackedMultiVerseTabs','getTrackedMultiVerseTabs','findMatchingMultiVerseTab','updateTabWithTransientRetry'];
+          const lines = ['## MultiVerse handoff internal profile', '', '| Condition | Samples | Action median | Single-batch median | Destination coordinator | POST-slot reservation | Tracking update |', '|---|---:|---:|---:|---:|---:|---:|'];
+          for (const [name,path] of Object.entries(groups)) {
+            if (!fs.existsSync(path)) { lines.push('| '+name+' | 0 | unavailable | unavailable | unavailable | unavailable | unavailable |'); continue; }
+            const rows=fs.readFileSync(path,'utf8').split(/\r?\n/).filter(Boolean).map(JSON.parse);
+            const value=(row,key)=>row.timings[key]?.totalMs;
+            const med=key=>median(rows.map(row=>value(row,key)).filter(Number.isFinite));
+            lines.push('| '+name+' | '+rows.length+' | '+median(rows.map(row=>row.actionDurationMs))+' ms | '+med('openBlbMultiVerseRefsSingleBatch')+' ms | '+med('openBlbDestinationByIdentity')+' ms | '+med('grantMultiVersePostSlot')+' ms | '+med('updateTrackedMultiVerseTabs')+' ms |');
+            for (const key of stages) {
+              const samples=rows.map(row=>value(row,key)).filter(Number.isFinite);
+              console.log(name+' '+key+' median='+median(samples)+'ms samples='+samples.length);
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+          console.log(lines.join('\n'));
+          NODE
+      - name: Upload MultiVerse handoff profiles
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: blb-multiverse-handoff-profile
+          path: ${{ runner.temp }}/multiverse-handoff-*.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
