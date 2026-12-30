@@ -1912,7 +1912,7 @@ jobs:
       - name: Verify no duplicate KJV residual uniqueness scan
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
-        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'multi-reference residual Criteria routing reuses its completed unique-match lookup' --workers=1 --reporter=line
+        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'multi-reference residual Criteria routing shares the literal and Criteria uniqueness scans' --workers=1 --reporter=line
       - name: Profile normal CPU
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
