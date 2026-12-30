@@ -51,6 +51,7 @@ function fixture(selector = selectorSource, registry = registrySource) {
   put(root, "package.json", JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { test: "before" } }) + "\n");
   put(root, "extension/content.js");
   put(root, "extension/background.js");
+  put(root, "tests/browser/kjv-residual-candidate-pruning.spec.js");
   put(root, "extension/generic-clause-discovery.js");
   put(root, "extension/study-session-service.js");
   put(root, "extension/popup.js");
