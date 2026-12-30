@@ -7771,8 +7771,9 @@ async function isPageButtonEnabledForHostname(hostname) {
   if (!siteKey || (siteKey !== BLB_HOSTNAME && siteKey.endsWith('.blueletterbible.org'))) return false;
   // Stale preferences must never bypass the sensitive-site policy.
   if (isSensitiveSiteHostname(siteKey)) return false;
-  const data = await chrome.storage.local.get({masterEnabled:true, pageSelectionButtonSites:{}});
-  if (data.masterEnabled === false) return false;
+  // Both web and PDF callers check the live master switch before reaching
+  // this site-preference lookup. Do not read it a second time here.
+  const data = await chrome.storage.local.get({pageSelectionButtonSites:{}});
   const sites = data.pageSelectionButtonSites && typeof data.pageSelectionButtonSites === 'object' ? data.pageSelectionButtonSites : {};
   // Right-click follows the saved Show on BLB setting for this site.
   // Without an explicit preference, the feature is OFF.
