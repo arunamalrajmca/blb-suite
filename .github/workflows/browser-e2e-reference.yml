@@ -811,6 +811,7 @@ jobs:
             test-results/kjv-word-index-json-representation-profile.json
             test-results/kjv-verse-corpus-format-ab-profile.json
             test-results/kjv-corpus-initialization-phase-profile.json
+            test-results/kjv-residual-candidate-pruning-profile.json
             test-results/legacy-criteria-qualification-attribution.json
             test-results/legacy-criteria-qualification-cold-workers.json
             playwright-report/
