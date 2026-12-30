@@ -304,7 +304,7 @@ try {
     'tests/browser/study-reference-capture.spec.js',
     'tests/browser/case-sensitive-routing-behavior.spec.js',
     'tests/browser/kjv-corpus-lazy-loading.spec.js',
-    "tests/browser/kjv-residual-candidate-pruning.spec.js",
+    'tests/browser/kjv-residual-candidate-pruning.spec.js',
     'tests/browser/generic-selection-extraction.spec.js',
     'tests/browser/arbitrary-webpage-selection-matrix.spec.js',
     'tests/browser/explicit-reference-phrase-index-guard.spec.js',
