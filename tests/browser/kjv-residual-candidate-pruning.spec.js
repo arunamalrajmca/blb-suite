@@ -15,7 +15,7 @@ test('production shared KJV residual matcher matches the full-scan oracle', asyn
     for (let i = 0; i < corpus.length && phrases.length < 64; i += stride) {
       const entry = corpus[i];
       if (!entry?.[3]) continue;
-      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\\s+/).filter(Boolean);
+      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\s+/).filter(Boolean);
       if (words.length < 5) continue;
       const start = (phrases.length * 11) % (words.length - 3);
       const phrase = words.slice(start, start + 4).join(' ');
