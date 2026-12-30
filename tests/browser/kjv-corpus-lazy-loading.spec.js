@@ -2540,13 +2540,19 @@ test('KJV word-to-verse postings exactly cover the normalized verse corpus', asy
       outOfRangePostings,
       emptyPostingLists,
       mismatches:mismatches.length,
-      firstMismatches:mismatches.slice(0, 10)
+      firstMismatches:mismatches.slice(0, 10),
+      actualWordSamples:actualWords.slice(0, 20),
+      extraWordSamples:actualWords.filter(word => !expected.has(word)).slice(0, 20),
+      missingWordSamples:[...expected.keys()].filter(word => !Object.prototype.hasOwnProperty.call(KJV_CORPUS_WORD_VERSE_INDEX, word)).slice(0, 20),
+      indexType:Object.prototype.toString.call(KJV_CORPUS_WORD_VERSE_INDEX),
+      selfIndexType:Object.prototype.toString.call(self.KJV_CORPUS_WORD_VERSE_INDEX),
+      selfIndexWordCount:Object.keys(self.KJV_CORPUS_WORD_VERSE_INDEX || {}).length
     };
   });
 
   console.log('BLB_KJV_WORD_VERSE_INDEX_INTEGRITY ' + JSON.stringify(audit));
   expect(audit.verseCount).toBe(31102);
-  expect(audit.expectedWordCount).toBe(audit.actualWordCount);
+  expect(audit.expectedWordCount, JSON.stringify(audit)).toBe(audit.actualWordCount);
   expect(audit.missingWords).toBe(0);
   expect(audit.extraWords).toBe(0);
   expect(audit.totalPostings).toBe(audit.tokenOccurrences);
