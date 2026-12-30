@@ -20,7 +20,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
   const profile = await extensionWorker.evaluate(async ({ tabId, selection, condition }) => {
     const originals = new Map();
     const timings = {};
-    let classification = null;
+    let classification = null;\n    let criteriaQuery = '';\n    let multiVerseReferenceCount = 0;
     const stateBefore = {
       verseEntriesLoaded: Array.isArray(self.KJV_CORPUS_VERSES),
       wordVerseIndexLoaded: !!self.KJV_CORPUS_WORD_VERSE_INDEX,
@@ -32,7 +32,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
 
     const round = value => Number(value.toFixed(3));
     const names = [
-      'classifySelectionForBlb',
+      'classifySelectionForBlb',\n      'openSelectedPdfBibleRefs',
       'extractKjvPassageSearchQuery',
       'findSingleKjvCriteriaQueryMatch',
       'ensureKjvVerseEntriesLoaded',
@@ -51,7 +51,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
         const started = performance.now();
         try {
           const result = await original.apply(this, args);
-          if (name === 'classifySelectionForBlb') {
+          if (name === 'openKjvCriteriaQueryDestination') criteriaQuery = String(args[0] || '');\n          if (name === 'openBlbMultiVerseRefs') multiVerseReferenceCount = Array.isArray(args[0]) ? args[0].length : 0;\n          if (name === 'classifySelectionForBlb') {
             classification = {
               valid: !!result?.valid,
               type: String(result?.type || ''),
