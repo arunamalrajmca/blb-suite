@@ -1,0 +1,53 @@
+name: PR 1593 Shared KJV Residual Scan Profile
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr1593-shared-kjv-residual-profile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  profile:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 1593 && github.event.pull_request.head.ref == 'research/shared-kjv-residual-scan') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: pr1593-playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run shared residual scan profile
+        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep "research: two residual uniqueness queries share one KJV corpus traversal" --workers=1
+
+      - name: Upload shared residual scan timing profile
+        uses: actions/upload-artifact@v7
+        with:
+          name: pr1593-shared-kjv-residual-scan-profile
+          path: test-results/shared-kjv-residual-scan-profile.json
+          if-no-files-found: error
+          retention-days: 14
