@@ -4003,3 +4003,156 @@ test('profiles the complete mixed-reference selection action through first BLB t
     });
   }
 });
+
+
+test('profiles MultiVerse handoff internals through extension tab reservation', async ({
+  page, extensionStorage, extensionWorker
+}, testInfo) => {
+  test.setTimeout(90000);
+  await extensionStorage.set({ masterEnabled: true });
+  await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
+  await page.bringToFront();
+
+  const tabId = await extensionWorker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs.find(item => new URL(item.url || '').hostname === 'example.com');
+    if (!tab?.id) throw new Error('The active example.com content-script tab was not found');
+    return tab.id;
+  });
+
+  const pageEvents = [];
+  const capturePage = observedPage => {
+    const record = { url: observedPage.url(), events: [] };
+    pageEvents.push(record);
+    const add = event => {
+      record.url = observedPage.url();
+      record.events.push({ ...event, at: Date.now() });
+    };
+    observedPage.on('domcontentloaded', () => add({ stage: 'domcontentloaded' }));
+    observedPage.on('load', () => add({ stage: 'load' }));
+    observedPage.on('console', message => {
+      const value = message.text();
+      const prefix = '[BLB MV timing] ';
+      if (!value.startsWith(prefix)) return;
+      try {
+        const timing = JSON.parse(value.slice(prefix.length));
+        add({ stage: 'handoff-console', timing });
+      } catch (_) {
+        add({ stage: 'handoff-console-unparsed', message: value });
+      }
+    });
+  };
+  page.context().on('page', capturePage);
+
+  const profile = await extensionWorker.evaluate(async ({ tabId, selection, condition }) => {
+    const originals = new Map();
+    const timings = {};
+    const installed = [];
+    const names = [
+      'openBlbMultiVerseRefs',
+      'openBlbMultiVerseRefsSingleBatch',
+      'openBlbDestinationByIdentity',
+      'grantMultiVersePostSlot',
+      'updateTrackedMultiVerseTabs',
+      'getTrackedMultiVerseTabs',
+      'findMatchingMultiVerseTab',
+      'updateTabWithTransientRetry'
+    ];
+    const round = value => Number(value.toFixed(3));
+    for (const name of names) {
+      const original = globalThis[name];
+      if (typeof original !== 'function') continue;
+      originals.set(name, original);
+      installed.push(name);
+      globalThis[name] = async function (...args) {
+        const started = performance.now();
+        try {
+          return await original.apply(this, args);
+        } finally {
+          const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0 };
+          const elapsed = performance.now() - started;
+          item.calls++;
+          item.totalMs += elapsed;
+          item.maxMs = Math.max(item.maxMs, elapsed);
+          timings[name] = item;
+        }
+      };
+    }
+
+    const beforeTabs = await chrome.tabs.query({});
+    const beforeIds = new Set(beforeTabs.map(tab => tab.id));
+    const startedAt = performance.now();
+    let response = null;
+    let actionError = '';
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'ISOLATED',
+        args: [selection],
+        func: async text => chrome.runtime.sendMessage({
+          type: 'blbSuiteOpenSelectionText',
+          text,
+          requestId: 'mv-handoff-profile-' + Math.random().toString(36).slice(2),
+          tabBehavior: { activeIfNew: true, activateExisting: true }
+        })
+      });
+      response = results?.[0]?.result || null;
+    } catch (error) {
+      actionError = String(error);
+    }
+    const actionDurationMs = round(performance.now() - startedAt);
+    const afterTabs = await chrome.tabs.query({});
+    const newTabs = afterTabs.filter(tab => !beforeIds.has(tab.id)).map(tab => ({
+      id: tab.id,
+      url: String(tab.url || tab.pendingUrl || ''),
+      status: String(tab.status || '')
+    }));
+    for (const [name, original] of originals) globalThis[name] = original;
+
+    return {
+      condition,
+      selection,
+      actionDurationMs,
+      response,
+      actionError,
+      installed,
+      timings: Object.fromEntries(Object.entries(timings).map(([name, item]) => [name, {
+        calls: item.calls,
+        totalMs: round(item.totalMs),
+        maxMs: round(item.maxMs)
+      }])),
+      newTabs
+    };
+  }, {
+    tabId,
+    selection: 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.',
+    condition: process.env.BLB_MULTIVERSE_HANDOFF_PROFILE_CONDITION || 'unspecified'
+  });
+
+  await page.waitForTimeout(500);
+  page.context().off('page', capturePage);
+  profile.pageEvents = pageEvents;
+  console.log('BLB_MULTIVERSE_HANDOFF_PROFILE ' + JSON.stringify(profile));
+
+  expect(profile.actionError).toBe('');
+  expect(profile.response?.ok).toBe(true);
+  expect(profile.installed).toContain('openBlbMultiVerseRefsSingleBatch');
+  expect(profile.installed).toContain('openBlbDestinationByIdentity');
+  expect(profile.installed).toContain('grantMultiVersePostSlot');
+  expect(profile.timings.openBlbMultiVerseRefsSingleBatch?.calls).toBeGreaterThan(0);
+  expect(profile.timings.openBlbDestinationByIdentity?.calls).toBeGreaterThan(0);
+  expect(profile.timings.grantMultiVersePostSlot?.calls).toBeGreaterThan(0);
+  expect(profile.newTabs.some(tab => /multiverse-post\.html/i.test(tab.url))).toBe(true);
+
+  const outputPath = process.env.BLB_MULTIVERSE_HANDOFF_PROFILE_OUTPUT;
+  if (outputPath) {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.appendFileSync(outputPath, JSON.stringify(profile) + '\n');
+    await testInfo.attach('multiverse-handoff-profile.json', {
+      body: Buffer.from(JSON.stringify(profile, null, 2)),
+      contentType: 'application/json'
+    });
+  }
+});
