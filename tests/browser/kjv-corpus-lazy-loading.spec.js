@@ -2372,6 +2372,48 @@ test('single-reference selections combine a unique residual Criteria verse into 
   expect(result.destinations).toHaveLength(0);
 });
 
+test('multi-reference residual Criteria routing reuses its completed unique-match lookup', async ({ extensionWorker }) => {
+  const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
+  const result = await extensionWorker.evaluate(async selectionText => {
+    const originalFindSingle = findSingleKjvCriteriaQueryMatch;
+    const originalCriteriaDestination = openKjvCriteriaQueryDestination;
+    const originalOpen = openBlbDestination;
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const matchQueries = [];
+    const criteriaQueries = [];
+    findSingleKjvCriteriaQueryMatch = async function (query) {
+      matchQueries.push(String(query || ''));
+      return await originalFindSingle.apply(this, arguments);
+    };
+    openKjvCriteriaQueryDestination = async function (...args) {
+      criteriaQueries.push(String(args[0] || ''));
+      return await originalCriteriaDestination.apply(this, args);
+    };
+    openBlbDestination = async () => ({ok:true});
+    openBlbMultiVerseRefs = async () => ({ok:true});
+    try {
+      await openSelectedPdfBibleRefs(selectionText, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {matchQueries, criteriaQueries};
+    } finally {
+      findSingleKjvCriteriaQueryMatch = originalFindSingle;
+      openKjvCriteriaQueryDestination = originalCriteriaDestination;
+      openBlbDestination = originalOpen;
+      openBlbMultiVerseRefs = originalMultiVerse;
+    }
+  }, selection);
+
+  // The raw residual and the extracted Criteria query each need their own
+  // exact uniqueness check. The destination must reuse the second result
+  // instead of scanning the full corpus a third time.
+  expect(result.matchQueries).toHaveLength(2);
+  expect(result.criteriaQueries).toHaveLength(1);
+  expect(result.criteriaQueries[0]).toBe('"the free gift" OR "through christ"');
+});
+
+
 test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
