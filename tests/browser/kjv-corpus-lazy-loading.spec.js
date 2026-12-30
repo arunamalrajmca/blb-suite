@@ -2575,37 +2575,61 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
       }
     }
 
-    // Benchmark the real two-candidate mixed-reference shape, not a synthetic
-    // batch. Warm both implementations first, then alternate 15 paired runs.
+    // Benchmark the real two-candidate mixed-reference shape using batches.
+    // Candidate batches are longer because the earlier single-call timings were
+    // close to the browser timer's resolution limit. Each sample alternates order.
     const benchmarkQueries=[
       'teach that the free gift is offered through christ',
       '"the free gift" OR "through christ"'
     ];
+    const sampleCount=9;
+    const baselineIterations=12;
+    const candidateIterations=200;
+    const baselineMs=[],candidateMs=[],candidateWork=[];
     await findSingleKjvCriteriaQueryMatches(benchmarkQueries);
     candidateMany(benchmarkQueries);
-    const baselineMs=[],candidateMs=[],candidateWork=[];
-    for(let repetition=0;repetition<15;repetition++) {
+    const expectedSignature=(await findSingleKjvCriteriaQueryMatches(benchmarkQueries)).map(signature);
+    for(let sample=0;sample<sampleCount;sample++) {
       const runBaseline=async()=>{
         const started=performance.now();
-        const result=await findSingleKjvCriteriaQueryMatches(benchmarkQueries);
-        return {durationMs:performance.now()-started,result:result.map(signature)};
+        for(let iteration=0;iteration<baselineIterations;iteration++) {
+          const result=(await findSingleKjvCriteriaQueryMatches(benchmarkQueries)).map(signature);
+          if(JSON.stringify(result)!==JSON.stringify(expectedSignature)) {
+            throw new Error('Full-scan matcher changed result within benchmark sample');
+          }
+        }
+        return (performance.now()-started)/baselineIterations;
       };
       const runCandidate=()=>{
         const started=performance.now();
-        const result=candidateMany(benchmarkQueries);
-        return {durationMs:performance.now()-started,result:result.matches.map(signature),metrics:result.metrics};
+        let anchorPostingEntriesVisited=0;
+        let candidateVersesChecked=0;
+        for(let iteration=0;iteration<candidateIterations;iteration++) {
+          const result=candidateMany(benchmarkQueries);
+          if(JSON.stringify(result.matches.map(signature))!==JSON.stringify(expectedSignature)) {
+            throw new Error('Candidate matcher changed result within benchmark sample');
+          }
+          anchorPostingEntriesVisited+=result.metrics.anchorPostingEntriesVisited;
+          candidateVersesChecked+=result.metrics.candidateVersesChecked;
+        }
+        return {
+          durationMs:(performance.now()-started)/candidateIterations,
+          anchorPostingEntriesVisited:anchorPostingEntriesVisited/candidateIterations,
+          candidateVersesChecked:candidateVersesChecked/candidateIterations
+        };
       };
-      const baselineFirst=repetition%2===0;
-      const first=baselineFirst?await runBaseline():runCandidate();
-      const second=baselineFirst?runCandidate():await runBaseline();
-      const baseline=baselineFirst?first:second;
-      const candidate=baselineFirst?second:first;
-      if(JSON.stringify(baseline.result)!==JSON.stringify(candidate.result)) {
-        throw new Error('Candidate-pruning benchmark result diverged at repetition '+(repetition+1));
+      const baselineFirst=sample%2===0;
+      if(baselineFirst) {
+        baselineMs.push(await runBaseline());
+        const candidate=runCandidate();
+        candidateMs.push(candidate.durationMs);
+        candidateWork.push(candidate);
+      } else {
+        const candidate=runCandidate();
+        candidateMs.push(candidate.durationMs);
+        candidateWork.push(candidate);
+        baselineMs.push(await runBaseline());
       }
-      baselineMs.push(Number(baseline.durationMs.toFixed(3)));
-      candidateMs.push(Number(candidate.durationMs.toFixed(3)));
-      candidateWork.push(candidate.metrics);
     }
     const median=values=>{
       const sorted=[...values].sort((a,b)=>a-b);
@@ -2624,15 +2648,18 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
       firstMismatches:mismatches.slice(0,5),
       benchmark:{
         scenario:'two residual candidates from the mixed-reference selection route',
-        samples:15,
+        condition:process.env.BLB_KJV_PRUNING_CONDITION||'unspecified',
+        samples:sampleCount,
+        baselineIterationsPerSample:baselineIterations,
+        candidateIterationsPerSample:candidateIterations,
         baselineMedianMs:round(median(baselineMs)),
         baselineP90Ms:round(percentile90(baselineMs)),
         candidateMedianMs:round(median(candidateMs)),
         candidateP90Ms:round(percentile90(candidateMs)),
-        medianCandidateVersesChecked:median(candidateWork.map(item=>item.candidateVersesChecked)),
-        medianAnchorPostingEntriesVisited:median(candidateWork.map(item=>item.anchorPostingEntriesVisited)),
-        baselineSamplesMs:baselineMs,
-        candidateSamplesMs:candidateMs
+        medianCandidateVersesChecked:round(median(candidateWork.map(item=>item.candidateVersesChecked))),
+        medianAnchorPostingEntriesVisited:round(median(candidateWork.map(item=>item.anchorPostingEntriesVisited))),
+        baselineSamplesMs:baselineMs.map(round),
+        candidateSamplesMs:candidateMs.map(round)
       }
     };
   });
@@ -2644,7 +2671,9 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
   const output=JSON.stringify(profile,null,2);
   const fs=require('node:fs');
   const path=require('node:path');
-  const outputPath=path.resolve(process.cwd(),'test-results/kjv-residual-candidate-pruning-profile.json');
+  const outputPath=process.env.BLB_KJV_PRUNING_PROFILE_OUTPUT
+    ? path.resolve(process.env.BLB_KJV_PRUNING_PROFILE_OUTPUT)
+    : path.resolve(process.cwd(),'test-results/kjv-residual-candidate-pruning-profile.json');
   fs.mkdirSync(path.dirname(outputPath),{recursive:true});
   fs.writeFileSync(outputPath,output+'\n');
   await testInfo.attach('kjv-residual-candidate-pruning-profile.json',{
