@@ -3806,7 +3806,6 @@ test('profiles the complete mixed-reference selection action through first BLB t
         try {
           const result = await original.apply(this, args);
           if (name === 'openKjvCriteriaQueryDestination') criteriaQuery = String(args[0] || '');
-          if (name === 'findSingleKjvCriteriaQueryMatch') matchLookupCalls.push({query:String(args[0] || ''), durationMs:round(elapsed)});
           if (name === 'openBlbMultiVerseRefs') {
             multiVerseReferenceCount = Array.isArray(args[0]) ? args[0].length : 0;
           }
@@ -3814,6 +3813,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
         } finally {
           const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0 };
           const elapsed = performance.now() - started;
+          if (name === 'findSingleKjvCriteriaQueryMatch') matchLookupCalls.push({query:String(args[0] || ''), durationMs:round(elapsed)});
           item.calls++;
           item.totalMs += elapsed;
           item.maxMs = Math.max(item.maxMs, elapsed);
