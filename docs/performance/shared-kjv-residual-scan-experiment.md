@@ -16,6 +16,8 @@ The browser regression test uses the actual production selection route to captur
 - The current implementation: two independent calls to `findSingleKjvCriteriaQueryMatch`.
 - A test-only prototype: prepare both queries independently, then traverse `KJV_CORPUS_VERSES` once, normalize each verse once, and track each query's matching terms and uniqueness independently.
 
+The expanded differential suite now also derives at least 40 exact four-word phrases from evenly sampled KJV corpus verses, builds OR combinations from those phrases, and compares all generated queries in one shared traversal against the production matcher. It includes common ambiguous wording, no-match wording, AND/NOT forms, empty quotes, and a known same-verse OR case. This is deterministic corpus-derived coverage, not random fuzzing.
+
 The prototype preserves the existing rules:
 - Each quoted phrase is evaluated as an OR term.
 - A query is not a unique direct-open candidate if any term matches more than one verse.
@@ -29,4 +31,4 @@ The initial timing test asserts that both independently computed results and the
 
 This is research-only. It does not modify extension production code or route any user selection through the prototype. The fixed selection is a representative case, not proof that every query shape has equivalent behavior. A production change would require broader differential tests for Boolean operators, invalid queries, multiple quoted terms, unique matches, no matches, and ambiguous matches, plus end-to-end performance measurements under normal and constrained CPU conditions.
 
-The timing experiment measures corpus traversal only after the corpus has loaded. The existing complete-selection profile test records the end-to-end action (including cold initialization and tab creation) as a separate baseline; it does not yet compare a production shared-scan implementation because none exists. The differential matrix is still a test prototype, not proof for every Criteria grammar or malformed-query shape.
+The timing experiment measures corpus traversal only after the corpus has loaded. The existing complete-selection profile test records the end-to-end action (including cold initialization and tab creation) as a separate baseline; it does not yet compare a production shared-scan implementation because none exists. The differential matrix and corpus-derived comparison are still test prototypes, not proof for every Criteria grammar or malformed-query shape. They deliberately compare against the current production matcher, so they establish behavioral equivalence only for the tested query set.
