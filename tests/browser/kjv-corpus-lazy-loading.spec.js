@@ -4127,3 +4127,115 @@ test('research: shared residual scan matches independent lookups across query cl
   expect(result.map(item => item.name)).toEqual(matrix.map(item => item.name));
   console.log('SHARED_KJV_RESIDUAL_SCAN_DIFFERENTIAL_MATRIX ' + JSON.stringify(result));
 });
+
+
+test('research: deterministic corpus-derived shared scan equivalence', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseEntriesLoaded();
+    const phraseQueries = [];
+    const verseCount = KJV_CORPUS_VERSES.length;
+    const stride = Math.max(1, Math.floor(verseCount / 48));
+    for (let i = 0; i < verseCount && phraseQueries.length < 48; i += stride) {
+      const entry = KJV_CORPUS_VERSES[i];
+      if (!entry || !entry[3]) continue;
+      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\\s+/).filter(Boolean);
+      if (words.length < 5) continue;
+      const start = (phraseQueries.length * 7) % (words.length - 3);
+      const phrase = words.slice(start, start + 4).join(' ');
+      if (phrase && !phraseQueries.includes(phrase)) phraseQueries.push(phrase);
+    }
+    if (phraseQueries.length < 40) {
+      throw new Error('Insufficient corpus-derived phrase fixtures: ' + phraseQueries.length);
+    }
+
+    const queries = [
+      ...phraseQueries.map(phrase => '"' + phrase + '"'),
+      ...Array.from({length:24}, (_, i) => {
+        const first = phraseQueries[i];
+        const second = phraseQueries[(i + 1) % phraseQueries.length];
+        return '"' + first + '" OR "' + second + '"';
+      }),
+      '"the Lord"',
+      '"zqxv impossible kjv phrase"',
+      '"faith" AND "grace"',
+      '"the Lord" NOT "God"',
+      '""',
+      '"for God so loved the world" OR "gave his only begotten Son"'
+    ];
+
+    const prepare = source => {
+      const normalizedSource = quoteBlbCriteriaClauses(source);
+      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
+          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean);
+      const terms = (quotedTerms.length ? quotedTerms : [source])
+        .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+      return terms.length ? terms : null;
+    };
+    const signature = match => match
+      ? [Number(match[0]), Number(match[1]), Number(match[2])]
+      : null;
+
+    const states = queries.map(source => {
+      const terms = prepare(source);
+      return terms ? {terms, matches:terms.map(() => null), counts:terms.map(() => 0), ambiguous:false} : null;
+    });
+    for (const entry of KJV_CORPUS_VERSES) {
+      if (!entry) continue;
+      const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+      for (const state of states) {
+        if (!state || state.ambiguous) continue;
+        for (let i = 0; i < state.terms.length; i++) {
+          if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+          state.counts[i]++;
+          if (state.counts[i] > 1) {
+            state.ambiguous = true;
+            break;
+          }
+          state.matches[i] = entry;
+        }
+      }
+    }
+    const shared = states.map(state => {
+      if (!state || state.ambiguous) return null;
+      let soleMatch = null;
+      for (const match of state.matches) {
+        if (!match) continue;
+        if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+            Number(soleMatch[1]) !== Number(match[1]) ||
+            Number(soleMatch[2]) !== Number(match[2]))) return null;
+        soleMatch = match;
+      }
+      return signature(soleMatch);
+    });
+
+    const expected = [];
+    for (const query of queries) {
+      expected.push(signature(await findSingleKjvCriteriaQueryMatch(query)));
+    }
+    const mismatches = [];
+    for (let i = 0; i < queries.length; i++) {
+      if (JSON.stringify(expected[i]) !== JSON.stringify(shared[i])) {
+        mismatches.push({query:queries[i],expected:expected[i],shared:shared[i]});
+      }
+    }
+    if (mismatches.length) {
+      throw new Error('Corpus-derived shared scan mismatches: ' + JSON.stringify(mismatches.slice(0,10)));
+    }
+    return {
+      corpusVerses:verseCount,
+      uniquePhraseFixtures:phraseQueries.length,
+      totalQueries:queries.length,
+      matchingQueries:expected.filter(Boolean).length,
+      ambiguousOrUnmatchedQueries:expected.filter(value => value === null).length,
+      mismatches:mismatches.length
+    };
+  });
+
+  expect(result.uniquePhraseFixtures).toBeGreaterThanOrEqual(40);
+  expect(result.totalQueries).toBeGreaterThanOrEqual(70);
+  expect(result.mismatches).toBe(0);
+  console.log('SHARED_KJV_RESIDUAL_SCAN_CORPUS_DIFFERENTIAL ' + JSON.stringify(result));
+});
