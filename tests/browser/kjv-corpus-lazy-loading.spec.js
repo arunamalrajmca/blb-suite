@@ -2471,7 +2471,9 @@ test('shared KJV residual matcher matches independent results across corpus-deri
 
 test('test-only rarest-word candidate pruning matches the shared full-corpus matcher', async ({ extensionWorker }, testInfo) => {
   test.setTimeout(180000);
-  const profile = await extensionWorker.evaluate(async () => {
+  const condition = process.env.BLB_KJV_PRUNING_CONDITION || 'normal';
+  const runFullDifferential = condition === 'normal';
+  const profile = await extensionWorker.evaluate(async ({ runFullDifferential, condition }) => {
     await ensureKjvVerseCorpusLoaded();
 
     // Independent prototype: use the existing sorted word→verse postings to
@@ -2563,28 +2565,35 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
       '"God commendeth his love toward us"',
       '"young man named Eutychus"'
     ];
-    const expected=differentialQueries.map(query=>signature(null));
-    for(let i=0;i<differentialQueries.length;i++) {
-      expected[i]=signature(await findSingleKjvCriteriaQueryMatch(differentialQueries[i]));
-    }
-    const actual=candidateMany(differentialQueries).matches.map(signature);
+    // Run the exhaustive differential matrix once on normal CPU. Repeating
+    // 107 full-corpus lookups under an 8x CPU quota measures fixture overhead
+    // more than candidate pruning and can consume the entire Playwright timeout.
+    const expected=[];
     const mismatches=[];
-    for(let i=0;i<differentialQueries.length;i++) {
-      if(JSON.stringify(expected[i])!==JSON.stringify(actual[i])) {
-        mismatches.push({query:differentialQueries[i],expected:expected[i],actual:actual[i]});
+    if(runFullDifferential) {
+      for(let i=0;i<differentialQueries.length;i++) {
+        expected[i]=signature(await findSingleKjvCriteriaQueryMatch(differentialQueries[i]));
+      }
+      const actual=candidateMany(differentialQueries).matches.map(signature);
+      for(let i=0;i<differentialQueries.length;i++) {
+        if(JSON.stringify(expected[i])!==JSON.stringify(actual[i])) {
+          mismatches.push({query:differentialQueries[i],expected:expected[i],actual:actual[i]});
+        }
       }
     }
 
-    // Benchmark the real two-candidate mixed-reference shape using batches.
-    // Candidate batches are longer because the earlier single-call timings were
-    // close to the browser timer's resolution limit. Each sample alternates order.
+    // Benchmark the actual two-candidate mixed-reference shape. Retain nine
+    // paired samples but scale repetitions so the full-scan baseline fits the
+    // constrained-runner timeout while preserving enough work per measurement.
     const benchmarkQueries=[
       'teach that the free gift is offered through christ',
       '"the free gift" OR "through christ"'
     ];
     const sampleCount=9;
-    const baselineIterations=12;
-    const candidateIterations=200;
+    const baselineIterations=condition==='cpu-quota-12_5-percent'?2:
+      condition==='cpu-quota-25-percent'?6:12;
+    const candidateIterations=condition==='cpu-quota-12_5-percent'?50:
+      condition==='cpu-quota-25-percent'?100:200;
     const baselineMs=[],candidateMs=[],candidateWork=[];
     await findSingleKjvCriteriaQueryMatches(benchmarkQueries);
     candidateMany(benchmarkQueries);
@@ -2642,8 +2651,9 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
     const round=value=>Number(value.toFixed(3));
     return {
       corpusVerseCount:KJV_CORPUS_VERSES.length,
-      differentialQueryCount:differentialQueries.length,
-      corpusDerivedPhraseCount:phraseQueries.length,
+      differentialQueryCount:runFullDifferential?differentialQueries.length:0,
+      corpusDerivedPhraseCount:runFullDifferential?phraseQueries.length:0,
+      differentialExecuted:runFullDifferential,
       mismatches:mismatches.length,
       firstMismatches:mismatches.slice(0,5),
       benchmark:{
@@ -2661,12 +2671,16 @@ test('test-only rarest-word candidate pruning matches the shared full-corpus mat
         candidateSamplesMs:candidateMs.map(round)
       }
     };
-  });
+  }, {runFullDifferential,condition});
 
-  profile.benchmark.condition=process.env.BLB_KJV_PRUNING_CONDITION||'unspecified';
+  profile.benchmark.condition=condition;
   expect(profile.corpusVerseCount).toBe(31102);
-  expect(profile.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
-  expect(profile.differentialQueryCount).toBeGreaterThanOrEqual(75);
+  if(runFullDifferential) {
+    expect(profile.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
+    expect(profile.differentialQueryCount).toBeGreaterThanOrEqual(75);
+  } else {
+    expect(profile.differentialQueryCount).toBe(0);
+  }
   expect(profile.mismatches).toBe(0);
   const output=JSON.stringify(profile,null,2);
   const fs=require('node:fs');
