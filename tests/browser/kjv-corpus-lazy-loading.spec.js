@@ -3889,6 +3889,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
       'ensureKjvWordVerseIndexLoaded',
       'ensureKjvVerseCorpusLoaded',
       'extractKjvPassageSearchQuery',
+      'findSingleKjvCriteriaQueryMatches',
       'findSingleKjvCriteriaQueryMatch',
       'openBlbMultiVerseRefs',
       'openKjvCriteriaQueryDestination',
@@ -3910,7 +3911,14 @@ test('profiles the complete mixed-reference selection action through first BLB t
         } finally {
           const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0 };
           const elapsed = performance.now() - started;
-          if (name === 'findSingleKjvCriteriaQueryMatch') matchLookupCalls.push({query:String(args[0] || ''), durationMs:round(elapsed)});
+          if (name === 'findSingleKjvCriteriaQueryMatches' || name === 'findSingleKjvCriteriaQueryMatch') {
+            matchLookupCalls.push({
+              matcher: name,
+              query: name === 'findSingleKjvCriteriaQueryMatches' ? null : String(args[0] || ''),
+              candidateCount: name === 'findSingleKjvCriteriaQueryMatches' && Array.isArray(args[0]) ? args[0].length : null,
+              durationMs: round(elapsed)
+            });
+          }
           item.calls++;
           item.totalMs += elapsed;
           item.maxMs = Math.max(item.maxMs, elapsed);
@@ -3983,6 +3991,7 @@ test('profiles the complete mixed-reference selection action through first BLB t
   expect(profile.multiVerseReferenceCount).toBeGreaterThanOrEqual(2);
   expect(profile.criteriaQuery.length).toBeGreaterThan(0);
   expect(profile.timings.openSelectedPdfBibleRefs?.calls).toBeGreaterThan(0);
+  expect(profile.timings.findSingleKjvCriteriaQueryMatches?.calls).toBeGreaterThan(0);
   expect(profile.timings.openBlbMultiVerseRefs?.calls).toBeGreaterThan(0);
   expect(profile.timings.openKjvCriteriaQueryDestination?.calls).toBeGreaterThan(0);
   expect(profile.newTabs.length).toBeGreaterThan(0);
