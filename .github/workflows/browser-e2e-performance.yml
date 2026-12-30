@@ -1916,21 +1916,21 @@ jobs:
           BLB_SELECTION_PROFILE_CONDITION: normal
           BLB_SELECTION_PROFILE_OUTPUT: ${{ runner.temp }}/full-selection-normal.jsonl
         run: |
-          npx playwright test tests/browser/full-selection-action-cpu-profile.spec.js --repeat-each=15 --workers=1 --reporter=line
+          npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --repeat-each=15 --workers=1 --reporter=line
       - name: Profile approximately 4x constrained CPU
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
           BLB_SELECTION_PROFILE_CONDITION: cpu-quota-25-percent
           BLB_SELECTION_PROFILE_OUTPUT: ${{ runner.temp }}/full-selection-4x.jsonl
         run: |
-          sudo systemd-run --scope -p CPUQuota=25% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_SELECTION_PROFILE_CONDITION=cpu-quota-25-percent BLB_SELECTION_PROFILE_OUTPUT="$RUNNER_TEMP/full-selection-4x.jsonl" npx playwright test tests/browser/full-selection-action-cpu-profile.spec.js --repeat-each=15 --workers=1 --reporter=line
+          sudo systemd-run --scope -p CPUQuota=25% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_SELECTION_PROFILE_CONDITION=cpu-quota-25-percent BLB_SELECTION_PROFILE_OUTPUT="$RUNNER_TEMP/full-selection-4x.jsonl" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --repeat-each=15 --workers=1 --reporter=line
       - name: Profile approximately 8x constrained CPU
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
           BLB_SELECTION_PROFILE_CONDITION: cpu-quota-12_5-percent
           BLB_SELECTION_PROFILE_OUTPUT: ${{ runner.temp }}/full-selection-8x.jsonl
         run: |
-          sudo systemd-run --scope -p CPUQuota=12.5% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_SELECTION_PROFILE_CONDITION=cpu-quota-12_5-percent BLB_SELECTION_PROFILE_OUTPUT="$RUNNER_TEMP/full-selection-8x.jsonl" npx playwright test tests/browser/full-selection-action-cpu-profile.spec.js --repeat-each=15 --workers=1 --reporter=line
+          sudo systemd-run --scope -p CPUQuota=12.5% -- sudo -u "$(id -un)" env HOME="$HOME" CI=true BLB_EXTENSION_PATH="$GITHUB_WORKSPACE/extension" BLB_SELECTION_PROFILE_CONDITION=cpu-quota-12_5-percent BLB_SELECTION_PROFILE_OUTPUT="$RUNNER_TEMP/full-selection-8x.jsonl" npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --repeat-each=15 --workers=1 --reporter=line
       - name: Summarize full selection action profiles
         if: always()
         env:
