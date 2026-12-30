@@ -1014,10 +1014,71 @@ async function findSingleKjvCriteriaQueryMatches(values) {
     return state;
   });
 
-  // Both residual candidates are checked during one traversal. Normalize each
-  // corpus verse once, then update each candidate's independent uniqueness
-  // state. A query that becomes ambiguous can be skipped for the rest of the
-  // corpus without affecting the other query.
+  // The mixed-reference path has already loaded the verified word→verse
+  // postings with ensureKjvVerseCorpusLoaded(). Use the rarest posting list
+  // to narrow exact phrase verification to candidate verses. Keep the
+  // established full-corpus implementation as a compatibility fallback for
+  // any caller that has loaded verse entries without the word index.
+  if (KJV_CORPUS_WORD_VERSE_INDEX && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object') {
+    const resolved = new Map();
+    for (const state of states) {
+      let soleMatch = null;
+      for (const term of state.terms) {
+        const words = [...new Set(term.split(/\\s+/).filter(Boolean))];
+        if (!words.length) continue;
+        const postings = words.map(decodeKjvResidualWordVerseIndexes);
+        if (postings.some(indexes => !indexes.length)) continue;
+
+        let anchor = 0;
+        for (let i = 1; i < postings.length; i++) {
+          if (postings[i].length < postings[anchor].length) anchor = i;
+        }
+
+        const needle = ' ' + term + ' ';
+        let termMatch = null;
+        for (const verseIndex of postings[anchor]) {
+          let containsEveryWord = true;
+          for (let i = 0; i < postings.length; i++) {
+            if (i !== anchor && !hasSortedKjvVerseIndex(postings[i], verseIndex)) {
+              containsEveryWord = false;
+              break;
+            }
+          }
+          if (!containsEveryWord) continue;
+
+          const entry = KJV_CORPUS_VERSES[verseIndex];
+          const verseText = entry
+            ? ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' '
+            : '';
+          if (!verseText.includes(needle)) continue;
+          // A single OR term matching multiple verses makes the whole query
+          // ambiguous, exactly as in the original full-corpus matcher.
+          if (termMatch) {
+            termMatch = null;
+            soleMatch = null;
+            state.ambiguous = true;
+            break;
+          }
+          termMatch = entry;
+        }
+        if (state.ambiguous) break;
+        if (!termMatch) continue;
+        if (soleMatch && (Number(soleMatch[0]) !== Number(termMatch[0]) ||
+            Number(soleMatch[1]) !== Number(termMatch[1]) ||
+            Number(soleMatch[2]) !== Number(termMatch[2]))) {
+          soleMatch = null;
+          state.ambiguous = true;
+          break;
+        }
+        soleMatch = termMatch;
+      }
+      resolved.set(state, state.ambiguous ? null : soleMatch);
+    }
+    return resultStates.map(state => state ? (resolved.get(state) || null) : null);
+  }
+
+  // Compatibility fallback: callers without the word→verse index retain the
+  // original shared traversal and exact uniqueness behavior.
   for (const entry of KJV_CORPUS_VERSES) {
     if (!entry) continue;
     if (states.every(state => state.ambiguous)) break;
