@@ -4019,5 +4019,8 @@ test('research: two residual uniqueness queries share one KJV corpus traversal',
   expect(result.queries).toHaveLength(2);
   expect(result.samples).toBe(15);
   expect(result.sharedResult).toEqual(result.expected);
+  const profilePath = path.join(process.cwd(), 'test-results', 'shared-kjv-residual-scan-profile.json');
+  fs.mkdirSync(path.dirname(profilePath), {recursive:true});
+  fs.writeFileSync(profilePath, JSON.stringify(result, null, 2) + '\n');
   console.log('SHARED_KJV_RESIDUAL_SCAN_PROFILE ' + JSON.stringify(result));
 });
