@@ -1,0 +1,71 @@
+const { test, expect } = require('./fixtures');
+
+test('production shared KJV residual matcher matches the full-scan oracle', async ({ extensionWorker }) => {
+  test.setTimeout(180000);
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const corpus = self.KJV_CORPUS_VERSES;
+    if (!Array.isArray(corpus) || corpus.length !== 31102 ||
+        !self.KJV_CORPUS_WORD_VERSE_INDEX) {
+      throw new Error('The production matcher differential requires the complete KJV corpus and word index');
+    }
+
+    const phrases = [];
+    const stride = Math.max(1, Math.floor(corpus.length / 64));
+    for (let i = 0; i < corpus.length && phrases.length < 64; i += stride) {
+      const entry = corpus[i];
+      if (!entry?.[3]) continue;
+      const words = normalizeOmniboxSearchPhrase(entry[3]).split(/\\s+/).filter(Boolean);
+      if (words.length < 5) continue;
+      const start = (phrases.length * 11) % (words.length - 3);
+      const phrase = words.slice(start, start + 4).join(' ');
+      if (phrase && !phrases.includes(phrase)) phrases.push(phrase);
+    }
+    if (phrases.length < 50) throw new Error('Insufficient corpus-derived differential phrases');
+
+    const queries = [
+      ...phrases.map(phrase => '"' + phrase + '"'),
+      ...Array.from({length:32}, (_, i) =>
+        '"' + phrases[i] + '" OR "' + phrases[(i + 1) % phrases.length] + '"'),
+      '"the Lord"',
+      '"zqxv impossible kjv phrase"',
+      '"faith" AND "grace"',
+      '"the Lord" NOT "God"',
+      '""',
+      '"for God so loved the world" OR "gave his only begotten Son"',
+      '"young man named Eutychus" OR "God commendeth his love toward us"',
+      '"the" OR "young man named Eutychus"',
+      '"the"',
+      '"and"',
+      '"JESUS CHRIST"'
+    ];
+
+    const signature = match => match
+      ? [Number(match[0]), Number(match[1]), Number(match[2])]
+      : null;
+    const expected = [];
+    for (const query of queries) {
+      expected.push(signature(await findSingleKjvCriteriaQueryMatch(query)));
+    }
+    const actual = (await findSingleKjvCriteriaQueryMatches(queries)).map(signature);
+    const mismatches = [];
+    for (let i = 0; i < queries.length; i++) {
+      if (JSON.stringify(expected[i]) !== JSON.stringify(actual[i])) {
+        mismatches.push({query:queries[i], expected:expected[i], actual:actual[i]});
+      }
+    }
+    return {
+      verseCount: corpus.length,
+      wordCount: Object.keys(self.KJV_CORPUS_WORD_VERSE_INDEX).length,
+      queryCount: queries.length,
+      corpusDerivedPhraseCount: phrases.length,
+      mismatches
+    };
+  });
+
+  expect(result.verseCount).toBe(31102);
+  expect(result.wordCount).toBe(12843);
+  expect(result.queryCount).toBeGreaterThanOrEqual(100);
+  expect(result.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
+  expect(result.mismatches, JSON.stringify(result.mismatches.slice(0, 10))).toEqual([]);
+});
