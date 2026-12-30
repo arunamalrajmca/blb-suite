@@ -51,3 +51,17 @@ counts. The 4× and 8× runs omit the expensive full differential matrix but com
 each benchmark result against the production matcher. The experiment does not alter
 production routing or matcher behavior. Measurements are CI Chromium results and
 should be treated as comparative research, not device guarantees.
+
+### Word-to-verse index integrity
+
+The source index was independently decoded and compared against a fresh index
+rebuilt from every normalized KJV verse. The comparison covered all 31,102 verses,
+12,843 distinct words, and 617,096 word→verse postings. There were no missing or
+extra words or postings, duplicate keys, empty posting lists, out-of-order indexes,
+or out-of-range verse indexes.
+
+A permanent browser regression test now repeats this audit against the index loaded
+through the extension's runtime loader. It independently rebuilds the expected
+postings from canonical verse text and requires exact equality, sorted order, and
+valid verse-index bounds. The focused browser suite passed this test (40 passed,
+7 skipped, 0 failed).
