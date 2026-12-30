@@ -2468,6 +2468,191 @@ test('shared KJV residual matcher matches independent results across corpus-deri
   expect(result.mismatches).toBe(0);
 });
 
+
+test('test-only rarest-word candidate pruning matches the shared full-corpus matcher', async ({ extensionWorker }, testInfo) => {
+  test.setTimeout(180000);
+  const profile = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+
+    // Independent prototype: use the existing sorted word→verse postings to
+    // narrow each phrase to verses containing every word, then verify the
+    // complete contiguous phrase against canonical normalized verse text.
+    // This deliberately does not modify or replace the production matcher.
+    const candidateMatch = (query, metrics) => {
+      const source = String(query || '').trim();
+      if (!source) return null;
+      const normalizedSource = quoteBlbCriteriaClauses(source);
+      if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+          /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
+      const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean);
+      const terms = (quotedTerms.length ? quotedTerms : [source])
+        .map(normalizeOmniboxSearchPhrase).filter(Boolean);
+      if (!terms.length) return null;
+
+      let soleMatch = null;
+      for (const term of terms) {
+        const words = [...new Set(term.split(/\s+/).filter(Boolean))];
+        if (!words.length) continue;
+        const postings = words.map(word => decodeKjvResidualWordVerseIndexes(word));
+        if (postings.some(indexes => !indexes.length)) continue;
+        let anchor = 0;
+        for (let i = 1; i < postings.length; i++) {
+          if (postings[i].length < postings[anchor].length) anchor = i;
+        }
+        const needle = ' ' + term + ' ';
+        let termMatch = null;
+        for (const verseIndex of postings[anchor]) {
+          metrics.anchorPostingEntriesVisited++;
+          let containsEveryWord = true;
+          for (let i = 0; i < postings.length; i++) {
+            if (i !== anchor && !hasSortedKjvVerseIndex(postings[i], verseIndex)) {
+              containsEveryWord = false;
+              break;
+            }
+          }
+          if (!containsEveryWord) continue;
+          metrics.candidateVersesChecked++;
+          const entry = KJV_CORPUS_VERSES[verseIndex];
+          const verseText = entry ? ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ' : '';
+          if (!verseText.includes(needle)) continue;
+          if (termMatch) return null;
+          termMatch = entry;
+        }
+        if (!termMatch) continue;
+        if (soleMatch && (Number(soleMatch[0]) !== Number(termMatch[0]) ||
+            Number(soleMatch[1]) !== Number(termMatch[1]) ||
+            Number(soleMatch[2]) !== Number(termMatch[2]))) return null;
+        soleMatch = termMatch;
+      }
+      return soleMatch;
+    };
+
+    const candidateMany = values => {
+      const metrics = {anchorPostingEntriesVisited:0,candidateVersesChecked:0};
+      const matches = values.map(value => candidateMatch(value, metrics));
+      return {matches,metrics};
+    };
+    const signature = match => match
+      ? [Number(match[0]),Number(match[1]),Number(match[2])] : null;
+
+    const phraseQueries = [];
+    const stride = Math.max(1,Math.floor(KJV_CORPUS_VERSES.length/64));
+    for (let i=0;i<KJV_CORPUS_VERSES.length && phraseQueries.length<64;i+=stride) {
+      const entry=KJV_CORPUS_VERSES[i];
+      if (!entry || !entry[3]) continue;
+      const words=normalizeOmniboxSearchPhrase(entry[3]).split(/\s+/).filter(Boolean);
+      if (words.length<5) continue;
+      const start=(phraseQueries.length*11)%(words.length-3);
+      const phrase=words.slice(start,start+4).join(' ');
+      if (phrase && !phraseQueries.includes(phrase)) phraseQueries.push(phrase);
+    }
+    if (phraseQueries.length<50) throw new Error('Insufficient corpus-derived candidate-pruning fixtures');
+    const differentialQueries=[
+      ...phraseQueries.map(phrase=>'"'+phrase+'"'),
+      ...Array.from({length:32},(_,i)=>'"'+phraseQueries[i]+'" OR "'+phraseQueries[(i+1)%phraseQueries.length]+'"'),
+      '"the Lord"',
+      '"zqxv impossible kjv phrase"',
+      '"faith" AND "grace"',
+      '"the Lord" NOT "God"',
+      '""',
+      '"for God so loved the world" OR "gave his only begotten Son"',
+      '"for God so loved the world" OR "gave his only begotten Son"',
+      '"the free gift" OR "through christ"',
+      'teach that the free gift is offered through christ',
+      '"God commendeth his love toward us"',
+      '"young man named Eutychus"'
+    ];
+    const expected=differentialQueries.map(query=>signature(null));
+    for(let i=0;i<differentialQueries.length;i++) {
+      expected[i]=signature(await findSingleKjvCriteriaQueryMatch(differentialQueries[i]));
+    }
+    const actual=candidateMany(differentialQueries).matches.map(signature);
+    const mismatches=[];
+    for(let i=0;i<differentialQueries.length;i++) {
+      if(JSON.stringify(expected[i])!==JSON.stringify(actual[i])) {
+        mismatches.push({query:differentialQueries[i],expected:expected[i],actual:actual[i]});
+      }
+    }
+
+    // Benchmark the real two-candidate mixed-reference shape, not a synthetic
+    // batch. Warm both implementations first, then alternate 15 paired runs.
+    const benchmarkQueries=[
+      'teach that the free gift is offered through christ',
+      '"the free gift" OR "through christ"'
+    ];
+    await findSingleKjvCriteriaQueryMatches(benchmarkQueries);
+    candidateMany(benchmarkQueries);
+    const baselineMs=[],candidateMs=[],candidateWork=[];
+    for(let repetition=0;repetition<15;repetition++) {
+      const runBaseline=async()=>{
+        const started=performance.now();
+        const result=await findSingleKjvCriteriaQueryMatches(benchmarkQueries);
+        return {durationMs:performance.now()-started,result:result.map(signature)};
+      };
+      const runCandidate=()=>{
+        const started=performance.now();
+        const result=candidateMany(benchmarkQueries);
+        return {durationMs:performance.now()-started,result:result.matches.map(signature),metrics:result.metrics};
+      };
+      const baselineFirst=repetition%2===0;
+      const first=baselineFirst?await runBaseline():runCandidate();
+      const second=baselineFirst?runCandidate():await runBaseline();
+      const baseline=baselineFirst?first:second;
+      const candidate=baselineFirst?second:first;
+      if(JSON.stringify(baseline.result)!==JSON.stringify(candidate.result)) {
+        throw new Error('Candidate-pruning benchmark result diverged at repetition '+(repetition+1));
+      }
+      baselineMs.push(Number(baseline.durationMs.toFixed(3)));
+      candidateMs.push(Number(candidate.durationMs.toFixed(3)));
+      candidateWork.push(candidate.metrics);
+    }
+    const median=values=>{
+      const sorted=[...values].sort((a,b)=>a-b);
+      return sorted[Math.floor(sorted.length/2)];
+    };
+    const percentile90=values=>{
+      const sorted=[...values].sort((a,b)=>a-b);
+      return sorted[Math.ceil(sorted.length*0.9)-1];
+    };
+    const round=value=>Number(value.toFixed(3));
+    return {
+      corpusVerseCount:KJV_CORPUS_VERSES.length,
+      differentialQueryCount:differentialQueries.length,
+      corpusDerivedPhraseCount:phraseQueries.length,
+      mismatches:mismatches.length,
+      firstMismatches:mismatches.slice(0,5),
+      benchmark:{
+        scenario:'two residual candidates from the mixed-reference selection route',
+        samples:15,
+        baselineMedianMs:round(median(baselineMs)),
+        baselineP90Ms:round(percentile90(baselineMs)),
+        candidateMedianMs:round(median(candidateMs)),
+        candidateP90Ms:round(percentile90(candidateMs)),
+        medianCandidateVersesChecked:median(candidateWork.map(item=>item.candidateVersesChecked)),
+        medianAnchorPostingEntriesVisited:median(candidateWork.map(item=>item.anchorPostingEntriesVisited)),
+        baselineSamplesMs:baselineMs,
+        candidateSamplesMs:candidateMs
+      }
+    };
+  });
+
+  expect(profile.corpusVerseCount).toBe(31102);
+  expect(profile.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
+  expect(profile.differentialQueryCount).toBeGreaterThanOrEqual(75);
+  expect(profile.mismatches).toBe(0);
+  const output=JSON.stringify(profile,null,2);
+  const fs=require('node:fs');
+  const path=require('node:path');
+  const outputPath=path.resolve(process.cwd(),'test-results/kjv-residual-candidate-pruning-profile.json');
+  fs.mkdirSync(path.dirname(outputPath),{recursive:true});
+  fs.writeFileSync(outputPath,output+'\n');
+  await testInfo.attach('kjv-residual-candidate-pruning-profile.json',{
+    body:Buffer.from(output),contentType:'application/json'
+  });
+  console.log('KJV_RESIDUAL_CANDIDATE_PRUNING_PROFILE '+output);
+});
+
 test('multi-reference shared residual scan preserves a unique Criteria verse', async ({ extensionWorker }) => {
   const result=await extensionWorker.evaluate(async()=>{
     const originalFindMany=findSingleKjvCriteriaQueryMatches;

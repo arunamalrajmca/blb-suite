@@ -29,3 +29,22 @@ The production PR adds direct differential coverage for at least 40 corpus-deriv
 ## Scope
 
 This changes only the mixed-reference residual matching implementation. It does not change Criteria grammar, KJV phrase matching rules, candidate priority, MultiVerse routing, or user-visible behavior.
+
+
+## Candidate-pruning research prototype
+
+A separate test-only experiment compares the production shared full-corpus scan with a
+candidate-pruned matcher. For each exact phrase, the prototype reads the existing
+sorted word→verse postings, iterates the rarest word's posting list, checks that each
+candidate verse appears in the other word postings, and verifies the complete
+contiguous phrase against normalized canonical KJV verse text. OR terms retain the
+production uniqueness rule: every term may match at most one verse, and all unique
+term matches must identify the same verse.
+
+The browser test includes corpus-derived phrases, OR combinations, common and rare
+terms, absent terms, invalid AND/NOT forms, duplicate queries, and the actual
+two-candidate mixed-reference residual shape. It first performs differential
+comparison against the production matcher, then records 15 alternating warm-cache
+paired timings and candidate-work counts. The experiment does not alter production
+routing or matcher behavior. Measurements are CI Chromium results and should be
+treated as comparative research, not device guarantees.
