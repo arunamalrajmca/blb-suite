@@ -26,6 +26,7 @@ export const featureSpecs = [
   {
     paths: ["extension/background.js", "extension/pdf-background-helpers.js", "extension/manifest.json"],
     specs: [
+      "tests/browser/kjv-residual-candidate-pruning.spec.js",
       "tests/browser/conditional-content-script-registration.spec.js",
       "tests/browser/popup-master-toggle-regression.spec.js",
   "tests/browser/popup-page-language-detection.spec.js",
@@ -213,6 +214,7 @@ export const featureSpecs = [
 
 
 export const mappedSpecs = new Set([
+  "tests/browser/kjv-residual-candidate-pruning.spec.js",
   "tests/browser/criteria-validation-yield-policy.spec.js",
   "tests/browser/shared-kjv-relevance-context-profile.spec.js",
   "tests/browser/double-click-reference-routing.spec.js","tests/browser/conditional-content-script-registration.spec.js", "tests/browser/redirect-hostnames.spec.js",
@@ -323,6 +325,7 @@ export const togglePermissionSpecs = new Set([
 ]);
 
 export const groupARequiredSpecs = new Set([
+  "tests/browser/kjv-residual-candidate-pruning.spec.js",
   "tests/browser/redirect-hostnames.spec.js",
   "tests/browser/omnibox-boolean-operators.spec.js",
   "tests/browser/e2e-core-user-actions.spec.js",
