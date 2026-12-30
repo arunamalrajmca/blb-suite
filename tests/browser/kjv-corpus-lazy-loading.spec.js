@@ -4042,7 +4042,7 @@ test('research: end-to-end selection action shared-scan A/B', async ({ extension
   test.setTimeout(180000);
   const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
   const profile = await extensionWorker.evaluate(async selectionText => {
-    if (!Array.isArray(KJV_CORPUS_VERSES)) await ensureKjvVerseEntriesLoaded();
+    await ensureKjvVerseEntriesLoaded();
     const originalFind = findSingleKjvCriteriaQueryMatch;
     const originalOpenBlb = openBlbDestination;
     const originalOpenMulti = openBlbMultiVerseRefs;
