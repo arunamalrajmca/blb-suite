@@ -3965,7 +3965,8 @@ test('profiles the complete mixed-reference selection action through first BLB t
       timings: Object.fromEntries(Object.entries(timings).map(([name, item]) => [name, {
         calls: item.calls,
         totalMs: round(item.totalMs),
-        maxMs: round(item.maxMs)
+        maxMs: round(item.maxMs),
+        samples: item.samples
       }])),
       stateBefore,
       stateAfter,
@@ -4069,11 +4070,17 @@ test('profiles MultiVerse handoff internals through extension tab reservation', 
         try {
           return await original.apply(this, args);
         } finally {
-          const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0 };
+          const item = timings[name] || { calls: 0, totalMs: 0, maxMs: 0, samples: [] };
           const elapsed = performance.now() - started;
           item.calls++;
           item.totalMs += elapsed;
           item.maxMs = Math.max(item.maxMs, elapsed);
+          const sample = { durationMs: round(elapsed) };
+          if (name === 'getTrackedMultiVerseTabs' || name === 'grantMultiVersePostSlot' ||
+              name === 'updateTrackedMultiVerseTabs') {
+            sample.callsite = String(new Error().stack || '').split('\\n').slice(2, 7);
+          }
+          item.samples.push(sample);
           timings[name] = item;
         }
       };
