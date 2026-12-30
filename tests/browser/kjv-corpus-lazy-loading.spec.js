@@ -4022,5 +4022,16 @@ test('research: two residual uniqueness queries share one KJV corpus traversal',
   const profilePath = path.join(process.cwd(), 'test-results', 'shared-kjv-residual-scan-profile.json');
   fs.mkdirSync(path.dirname(profilePath), {recursive:true});
   fs.writeFileSync(profilePath, JSON.stringify(result, null, 2) + '\n');
+
+  // The focused behavior workflow already uploads this established profile.
+  // Embed the experiment result there as well so it survives the existing
+  // artifact allowlist without changing a shared workflow's artifact contract.
+  const retainedProfilePath = path.join(process.cwd(), 'test-results', 'kjv-corpus-initialization-phase-profile.json');
+  if (!fs.existsSync(retainedProfilePath)) {
+    throw new Error('Expected retained KJV initialization profile before appending shared-scan measurements');
+  }
+  const retainedProfile = JSON.parse(fs.readFileSync(retainedProfilePath, 'utf8'));
+  retainedProfile.sharedResidualScan = result;
+  fs.writeFileSync(retainedProfilePath, JSON.stringify(retainedProfile, null, 2) + '\n');
   console.log('SHARED_KJV_RESIDUAL_SCAN_PROFILE ' + JSON.stringify(result));
 });
