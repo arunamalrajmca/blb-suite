@@ -28,7 +28,7 @@ The existing dedicated GitHub Actions job takes 15 fresh-worker samples in each 
 - approximately 4× constrained CPU (`CPUQuota=25%`);
 - approximately 8× constrained CPU (`CPUQuota=12.5%`).
 
-The job also runs the focused regression that verifies the mixed-reference Criteria route reuses its completed unique-match lookup.
+The job also runs the focused regression that verifies both residual candidates are passed to the shared matcher in one batch, with no independent single-query scans.
 
 ## Comparison and interpretation
 
