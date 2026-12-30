@@ -42,9 +42,12 @@ production uniqueness rule: every term may match at most one verse, and all uniq
 term matches must identify the same verse.
 
 The browser test includes corpus-derived phrases, OR combinations, common and rare
-terms, absent terms, invalid AND/NOT forms, duplicate queries, and the actual
-two-candidate mixed-reference residual shape. It first performs differential
-comparison against the production matcher, then records 15 alternating warm-cache
-paired timings and candidate-work counts. The experiment does not alter production
-routing or matcher behavior. Measurements are CI Chromium results and should be
-treated as comparative research, not device guarantees.
+terms, absent terms, repeated tokens, first/last corpus verses, capitalization and
+punctuation normalization, invalid AND/NOT forms, duplicate queries, and the actual
+two-candidate mixed-reference residual shape. It performs the full differential
+comparison against the production matcher on normal CPU, then records nine
+alternating warm-cache paired timing samples per CPU condition and candidate-work
+counts. The 4× and 8× runs omit the expensive full differential matrix but compare
+each benchmark result against the production matcher. The experiment does not alter
+production routing or matcher behavior. Measurements are CI Chromium results and
+should be treated as comparative research, not device guarantees.
