@@ -818,3 +818,44 @@ test('tutorial navigation failure is reported when tab and options fallbacks bot
     'Unable to open the tutorial page. Please try again.'
   );
 });
+
+test('PDF menu eligibility reads the live master switch once and immediately respects OFF', async ({
+  extensionStorage, extensionWorker
+}) => {
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'__blb_local_pdf__':true}
+  });
+
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.storage.local.get;
+    const reads = [];
+    Object.defineProperty(chrome.storage.local, 'get', {
+      configurable:true,
+      value:function (keys, ...rest) {
+        reads.push(keys);
+        return originalGet.apply(chrome.storage.local, [keys, ...rest]);
+      }
+    });
+    try {
+      const tab = {url:'file:///tmp/master-toggle-check.pdf', title:'master-toggle-check.pdf'};
+      const enabled = await shouldShowPdfSelectionContextMenu(tab);
+      await chrome.storage.local.set({masterEnabled:false});
+      const disabled = await shouldShowPdfSelectionContextMenu(tab);
+      return {enabled, disabled, reads};
+    } finally {
+      Object.defineProperty(chrome.storage.local, 'get', {
+        configurable:true,
+        value:originalGet
+      });
+    }
+  });
+
+  expect(result.enabled).toBe(true);
+  expect(result.disabled).toBe(false);
+  expect(result.reads).toEqual([
+    {masterEnabled:true},
+    {pageSelectionButtonSites:{}},
+    {masterEnabled:true}
+  ]);
+});
