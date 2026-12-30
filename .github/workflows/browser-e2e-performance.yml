@@ -1909,10 +1909,10 @@ jobs:
         run: npm install --prefer-offline --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Verify no duplicate KJV residual uniqueness scan
+      - name: Verify shared KJV residual scan routing
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
-        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'multi-reference residual Criteria routing reuses its completed unique-match lookup' --workers=1 --reporter=line
+        run: npx playwright test tests/browser/kjv-corpus-lazy-loading.spec.js --grep 'multi-reference residual Criteria routing shares the literal and Criteria uniqueness scans' --workers=1 --reporter=line
       - name: Profile normal CPU
         env:
           BLB_EXTENSION_PATH: ${{ github.workspace }}/extension
