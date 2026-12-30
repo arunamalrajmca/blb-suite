@@ -4244,6 +4244,124 @@ test('research: end-to-end selection action shared-scan A/B', async ({ extension
   console.log('SHARED_KJV_RESIDUAL_SCAN_END_TO_END_PROFILE '+output);
 });
 
+
+test('research: end-to-end shared-scan A/B preserves a unique residual verse', async ({ extensionWorker }) => {
+  test.setTimeout(180000);
+  const selection='Romans 6:23 and John 3:16 teach that God commendeth his love toward us.';
+  const profile=await extensionWorker.evaluate(async selectionText=>{
+    await ensureKjvVerseEntriesLoaded();
+    const originalFind=findSingleKjvCriteriaQueryMatch;
+    const originalOpen= openBlbDestination;
+    const originalMulti=openBlbMultiVerseRefs;
+    const originalCriteria=openKjvCriteriaQueryDestination;
+    const originalStudy=recordStudyRefs;
+    const round=value=>Number(value.toFixed(3));
+    const signature=match=>match?[Number(match[0]),Number(match[1]),Number(match[2])]:null;
+    const median=values=>{const sorted=[...values].sort((a,b)=>a-b);return round(sorted[Math.floor(sorted.length/2)]);};
+    const prepare=source=>{
+      const normalized=quoteBlbCriteriaClauses(source);
+      if(!normalized||/(?:^|\s)NOT\s+/i.test(normalized)||/"\s+(?:AND|NOT)\s+"/i.test(normalized))return null;
+      const quoted=[...normalized.matchAll(/"([^"]+)"/g)].map(m=>m[1].trim()).filter(Boolean);
+      const terms=(quoted.length?quoted:[source]).map(normalizeOmniboxSearchPhrase).filter(Boolean);
+      return terms.length?terms:null;
+    };
+    const sharedScan=queries=>{
+      const states=queries.map(query=>{
+        const terms=prepare(query);
+        return terms?{terms,matches:terms.map(()=>null),counts:terms.map(()=>0),ambiguous:false}:null;
+      });
+      for(const entry of KJV_CORPUS_VERSES){
+        if(!entry)continue;
+        const text=' '+normalizeOmniboxSearchPhrase(entry[3])+' ';
+        for(const state of states){
+          if(!state||state.ambiguous)continue;
+          for(let i=0;i<state.terms.length;i++){
+            if(!text.includes(' '+state.terms[i]+' '))continue;
+            if(++state.counts[i]>1){state.ambiguous=true;break;}
+            state.matches[i]=entry;
+          }
+        }
+      }
+      return states.map(state=>{
+        if(!state||state.ambiguous)return null;
+        let match=null;
+        for(const item of state.matches){
+          if(!item)continue;
+          if(match&&(Number(match[0])!==Number(item[0])||Number(match[1])!==Number(item[1])||Number(match[2])!==Number(item[2])))return null;
+          match=item;
+        }
+        return match;
+      });
+    };
+    const run=async(mode,expectedQueries=null)=>{
+      const queries=[],matches=[];
+      let index=0,sharedMs=0;
+      globalThis.findSingleKjvCriteriaQueryMatch=async function(query){
+        const q=String(query||'');queries.push(q);
+        if(mode==='baseline'){
+          const result=await originalFind.apply(this,arguments);matches.push(signature(result));return result;
+        }
+        if(q!==expectedQueries?.[index])throw new Error('Unique-case query mismatch: '+JSON.stringify({q,expected:expectedQueries?.[index],index}));
+        if(index===0){const started=performance.now();run.sharedResults=sharedScan(expectedQueries);sharedMs=performance.now()-started;}
+        const result=run.sharedResults[index++];matches.push(signature(result));return result;
+      };
+      const started=performance.now();
+      await openSelectedPdfBibleRefs(selectionText,{activeIfNew:true,activateExisting:true});
+      return {mode,queries,matches,durationMs:round(performance.now()-started),sharedMs:round(sharedMs)};
+    };
+    const baselineTimes=[],sharedTimes=[],samples=[];
+    let queries,expected;
+    try{
+      globalThis.openBlbDestination=async()=>({ok:true});
+      globalThis.openBlbMultiVerseRefs=async()=>({ok:true});
+      globalThis.openKjvCriteriaQueryDestination=async()=>({ok:true});
+      globalThis.recordStudyRefs=async()=>({ok:true});
+      const warmBaseline=await run('baseline');
+      queries=warmBaseline.queries;expected=warmBaseline.matches;
+      if(queries.length!==2)throw new Error('Expected two residual queries in unique-result fixture: '+JSON.stringify({queries,expected}));
+      if(!expected.some(Boolean))throw new Error('Unique-result fixture did not produce a unique KJV match: '+JSON.stringify({queries,expected}));
+      const warmShared=await run('shared',queries);
+      if(JSON.stringify(warmShared.matches)!==JSON.stringify(expected))throw new Error('Warm unique shared result differs: '+JSON.stringify({expected,actual:warmShared.matches}));
+      for(let i=0;i<15;i++){
+        const baselineFirst=i%2===0;
+        const pair=baselineFirst?[await run('baseline',queries),await run('shared',queries)]:[await run('shared',queries),await run('baseline',queries)];
+        const baseline=pair.find(x=>x.mode==='baseline'),shared=pair.find(x=>x.mode==='shared');
+        if(JSON.stringify(baseline.queries)!==JSON.stringify(queries)||JSON.stringify(shared.queries)!==JSON.stringify(queries)||
+           JSON.stringify(baseline.matches)!==JSON.stringify(expected)||JSON.stringify(shared.matches)!==JSON.stringify(expected)){
+          throw new Error('Unique residual A/B mismatch: '+JSON.stringify({baseline,shared,expected}));
+        }
+        baselineTimes.push(baseline.durationMs);sharedTimes.push(shared.durationMs);
+        samples.push({repetition:i+1,order:baselineFirst?'baseline-first':'shared-first',baselineActionMs:baseline.durationMs,sharedActionMs:shared.durationMs,sharedTraversalMs:shared.sharedMs});
+      }
+    }finally{
+      globalThis.findSingleKjvCriteriaQueryMatch=originalFind;
+      globalThis.openBlbDestination=originalOpen;
+      globalThis.openBlbMultiVerseRefs=originalMulti;
+      globalThis.openKjvCriteriaQueryDestination=originalCriteria;
+      globalThis.recordStudyRefs=originalStudy;
+    }
+    const baselineMedian=median(baselineTimes),sharedMedian=median(sharedTimes);
+    return {
+      scenario:'warm KJV corpus; actual mixed-reference selection route with unique residual match; destinations and study writes stubbed; 2 warmups + 15 alternating paired samples',
+      selection:selectionText,queries,expectedMatches:expected,sampleCount:samples.length,
+      baselineActionMedianMs:baselineMedian,sharedActionMedianMs:sharedMedian,
+      fullActionImprovementPercent:round((1-sharedMedian/baselineMedian)*100),
+      sharedTraversalMedianMs:median(samples.map(x=>x.sharedTraversalMs)),samples,
+      limitations:['Destination tab creation and study writes are stubbed identically in both arms.','Test-only shared matcher prototype; no production code changed.','One representative unique-result selection on Chromium CI, not a production-device benchmark.']
+    };
+  },selection);
+  expect(profile.sampleCount).toBe(15);
+  expect(profile.queries).toHaveLength(2);
+  expect(profile.expectedMatches.some(Boolean)).toBe(true);
+  const output=JSON.stringify(profile,null,2);
+  const retainedPath=path.join(process.cwd(),'test-results','kjv-corpus-initialization-phase-profile.json');
+  if(!fs.existsSync(retainedPath))throw new Error('Missing retained KJV initialization profile for unique-result A/B');
+  const retained=JSON.parse(fs.readFileSync(retainedPath,'utf8'));
+  retained.sharedResidualScanUniqueResultEndToEnd=profile;
+  fs.writeFileSync(retainedPath,JSON.stringify(retained,null,2)+'\n');
+  console.log('SHARED_KJV_RESIDUAL_SCAN_UNIQUE_RESULT_END_TO_END_PROFILE '+output);
+});
+
 test('research: shared residual scan matches independent lookups across query classes', async ({ extensionWorker }) => {
   const matrix = [
     {name:'unique phrase', queries:['"for God so loved the world"']},
