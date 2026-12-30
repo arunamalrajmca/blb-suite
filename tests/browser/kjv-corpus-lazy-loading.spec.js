@@ -1353,7 +1353,7 @@ test('interleaved 15-pair cold-start and first-corpus-use A/B against current ma
     }
     let assignmentLoader = source.slice(assignmentStart, assignmentEnd);
     const fetchStart = "  const response = await fetch(chrome.runtime.getURL(filename));";
-    const fetchEnd = "  const source = (await response.text()).replace(/\\r\\n?/g, '\\n');";
+    const fetchEnd = "  const source = (await response.text()).replace(/\\r\n?/g, '\n');";
     const extractStart = "  const start = source.indexOf(assignment);";
     const extractEnd = "  const json = source.slice(start + assignment.length, end).trim();";
     const parseLine = assignmentLoader.split('\n').find(line =>
@@ -4061,8 +4061,8 @@ test('research: end-to-end selection action shared-scan A/B', async ({ extension
     };
     const prepare = source => {
       const normalizedSource = quoteBlbCriteriaClauses(source);
-      if (!normalizedSource || /(?:^|\\s)NOT\\s+/i.test(normalizedSource) ||
-          /"\\s+(?:AND|NOT)\\s+"/i.test(normalizedSource)) return null;
+      if (!normalizedSource || /(?:^|\s)NOT\s+/i.test(normalizedSource) ||
+          /"\s+(?:AND|NOT)\s+"/i.test(normalizedSource)) return null;
       const quotedTerms = [...normalizedSource.matchAll(/"([^"]+)"/g)]
         .map(match => match[1].trim()).filter(Boolean);
       const terms = (quotedTerms.length ? quotedTerms : [source])
@@ -4235,12 +4235,12 @@ test('research: end-to-end selection action shared-scan A/B', async ({ extension
   const output=JSON.stringify(profile,null,2);
   const profilePath=path.join(process.cwd(),'test-results','shared-kjv-residual-scan-end-to-end-profile.json');
   fs.mkdirSync(path.dirname(profilePath),{recursive:true});
-  fs.writeFileSync(profilePath,output+'\\n');
+  fs.writeFileSync(profilePath,output+'\n');
   const retainedProfilePath=path.join(process.cwd(),'test-results','kjv-corpus-initialization-phase-profile.json');
   if (!fs.existsSync(retainedProfilePath)) throw new Error('Expected retained initialization profile for shared-scan A/B artifact');
   const retainedProfile=JSON.parse(fs.readFileSync(retainedProfilePath,'utf8'));
   retainedProfile.sharedResidualScanEndToEnd=profile;
-  fs.writeFileSync(retainedProfilePath,JSON.stringify(retainedProfile,null,2)+'\\n');
+  fs.writeFileSync(retainedProfilePath,JSON.stringify(retainedProfile,null,2)+'\n');
   console.log('SHARED_KJV_RESIDUAL_SCAN_END_TO_END_PROFILE '+output);
 });
 
