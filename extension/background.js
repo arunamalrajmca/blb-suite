@@ -1386,7 +1386,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
       }
       const singleMatch = findSingleKjvPhraseMatch(phrase);
       if (singleMatch) {
-        await openSingleKjvVerse(singleMatch, 'currentTab');
+        await openSingleKjvVerse(singleMatch, disposition);
       } else {
         const criteriaUrl = buildBlbCriteriaSearchUrl(phrase);
         if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
