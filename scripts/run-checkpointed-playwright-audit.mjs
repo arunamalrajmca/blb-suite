@@ -50,6 +50,7 @@ export function createShardManifest({ sourceSha, fingerprint, environmentFingerp
       tests: entries,
       passedTests: [],
       skippedTests: [],
+      failedTests: [],
       status: 'pending',
       exitCode: null
     }))
@@ -88,6 +89,9 @@ export function isCompatibleShardManifest(candidate, expected) {
         Array.isArray(shard.skippedTests) &&
         new Set(shard.skippedTests).size === shard.skippedTests.length &&
         shard.skippedTests.every(entry => shard.tests.includes(entry)) &&
+        (shard.failedTests === undefined || (Array.isArray(shard.failedTests) &&
+          new Set(shard.failedTests).size === shard.failedTests.length &&
+          shard.failedTests.every(entry => shard.tests.includes(entry)))) &&
         !shard.skippedTests.some(entry => shard.passedTests.includes(entry)) &&
         ['pending', 'failed', 'passed'].includes(shard.status) &&
         (shard.status !== 'passed' || (
@@ -289,6 +293,7 @@ async function runShard(entries, index, directory, workers) {
       let validReport = false;
       let passedEntries = [];
       let skippedEntries = [];
+      let failedEntries = [];
       try {
         const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
         const records = collectTestRecords(report);
@@ -300,6 +305,11 @@ async function runShard(entries, index, directory, workers) {
           skippedEntries = entries.filter((_entry, recordIndex) =>
             isExpectedSkippedBrowserTestRecord(records[recordIndex])
           );
+          var failedEntries = entries.filter((_entry, recordIndex) =>
+            !isSuccessfulBrowserTestRecord(records[recordIndex]) &&
+            !isExpectedSkippedBrowserTestRecord(records[recordIndex]) &&
+            records[recordIndex].status !== null
+          );
         }
       } catch {}
       fs.rmSync(temp, { recursive: true, force: true });
@@ -308,6 +318,7 @@ async function runShard(entries, index, directory, workers) {
         passed: code === 0 && !timedOut && validReport && passedEntries.length + skippedEntries.length === entries.length,
         passedEntries,
         skippedEntries,
+        failedEntries,
         error: spawnError ? String(spawnError) : timedOut ? 'Playwright shard exceeded the 25-minute timeout.' : null,
         validReport
       });
@@ -343,6 +354,7 @@ export async function runCheckpointedBrowserAudit({
   for (const shard of selectedShards) {
     shard.passedTests ||= shard.status === 'passed' ? [...shard.tests] : [];
     shard.skippedTests ||= [];
+    shard.failedTests ||= [];
     let remaining = shard.tests.filter(entry =>
       !shard.passedTests.includes(entry) && !shard.skippedTests.includes(entry)
     );
@@ -356,8 +368,11 @@ export async function runCheckpointedBrowserAudit({
     if (!remaining.length) {
       shard.passedTests = [];
       shard.skippedTests = [];
+      shard.failedTests = [];
       remaining = [...shard.tests];
     }
+    const failedSet = new Set(shard.failedTests);
+    remaining = [...remaining.filter(entry => failedSet.has(entry)), ...remaining.filter(entry => !failedSet.has(entry))];
     console.log('Running browser shard [' + shard.index + '/' + shardCount + '] (' + remaining.length +
       ' remaining tests; ' + shard.passedTests.length + ' already passed, ' + shard.skippedTests.length + ' expected skips).');
     const result = await executeShard(remaining, shard.index, directory, workers);
@@ -367,6 +382,7 @@ export async function runCheckpointedBrowserAudit({
     const newlySkipped = result.validReport === true ? (result.skippedEntries || []) : [];
     shard.passedTests = [...new Set([...shard.passedTests, ...newlyPassed])];
     shard.skippedTests = [...new Set([...shard.skippedTests, ...newlySkipped])];
+    shard.failedTests = result.validReport === true ? (result.failedEntries || []) : shard.failedTests;
     shard.status = result.passed &&
       shard.passedTests.length + shard.skippedTests.length === shard.tests.length ? 'passed' : 'failed';
     shard.exitCode = result.exitCode;
