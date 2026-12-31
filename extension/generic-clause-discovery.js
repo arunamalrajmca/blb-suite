@@ -401,9 +401,10 @@
 
     // A separator creates additional clause candidates only when it occurs
     // in the actual KJV verse wording. It never replaces the full matched span.
-    function verseDelimitedClauses(verseText, sourceUnit) {
+    function verseDelimitedClauses(verseText, sourceUnit, claimedUniqueSourcePositions) {
       const sourceWords=words(sourceUnit);
-      const clauses=new Set();
+      const sourceCounts=new Map();
+      for(const word of sourceWords) sourceCounts.set(word,(sourceCounts.get(word)||0)+1);
       const sourcePositionsByWord=new Map();
       for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
         let positions=sourcePositionsByWord.get(sourceWords[sourceStart]);
@@ -411,6 +412,7 @@
         positions.push(sourceStart);
       }
       const segments=String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi).map(words).filter(part=>part.length>=2);
+      const occurrences=[];
       for(const segment of segments) {
         const sourceStarts=sourcePositionsByWord.get(segment[0])||[];
         for(const sourceStart of sourceStarts) {
@@ -422,12 +424,27 @@
               break;
             }
           }
-          // A KJV separator authorizes the complete segment on its side of the
-          // separator, not arbitrary partial overlaps inside that segment.
-          // Partial overlaps admitted incidental fragments such as "that the"
-          // and "is offered" as additional Criteria clauses.
-          if(matches) clauses.add(segment.join(' '));
+          if(matches) occurrences.push({text:segment.join(' '),start:sourceStart,end:sourceStart+segment.length});
         }
+      }
+      // Prefer the longest complete KJV segment when two segments compete for
+      // the same uniquely occurring source word. A unique source occurrence
+      // can be assigned to only one extracted separator clause.
+      occurrences.sort((a,b)=>(b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text));
+      const clauses=new Set();
+      for(const occurrence of occurrences) {
+        let conflicts=false;
+        for(let position=occurrence.start;position<occurrence.end;position++) {
+          if(sourceCounts.get(sourceWords[position])===1 && claimedUniqueSourcePositions.has(position)) {
+            conflicts=true;
+            break;
+          }
+        }
+        if(conflicts) continue;
+        for(let position=occurrence.start;position<occurrence.end;position++) {
+          if(sourceCounts.get(sourceWords[position])===1) claimedUniqueSourcePositions.add(position);
+        }
+        clauses.add(occurrence.text);
       }
       return [...clauses];
     }
@@ -467,6 +484,7 @@
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
       const separatorClauses=new Set();
+      const claimedUniqueSourcePositions=new Set();
       if(matchedVerses.size) {
         // The relevance corpus is punctuation-normalized for compact indexing.
         // Separator expansion must use the authoritative KJV verse wording,
@@ -474,7 +492,7 @@
         const verseWordingById=await getOriginalCaseVerseWordingById(kjvVerses);
         for(const verseMatch of matchedVerses.values()) {
           const verseEntry=verseWordingById.get(verseMatch.id);
-          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
+          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit,claimedUniqueSourcePositions)) {
             separatorClauses.add(clause);
           }
         }
@@ -484,6 +502,10 @@
         let clauseMatch=separatorValidationCache.get(clause);
         if(clauseMatch===undefined) {
           clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
+          // Separator extraction already proves this exact clause occurs in
+          // an authoritative KJV verse. If the compact index misses it, use
+          // the exhaustive corpus matcher rather than silently dropping it.
+          if(!clauseMatch) clauseMatch=await validateKjvRelevance(clause,kjvVerses,null);
           separatorValidationCache.set(clause,clauseMatch||null);
         }
         if(!clauseMatch) continue;
