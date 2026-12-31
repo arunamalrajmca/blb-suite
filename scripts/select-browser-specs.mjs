@@ -119,7 +119,8 @@ const focusedKjvClauseExtraction = changed.includes("extension/generic-clause-di
     "scripts/select-browser-specs.mjs",
     "scripts/ci-routing-registry.mjs",
     "scripts/test-ci-routing-selector.js",
-    "tests/selector/browser-selector-decisions.test.mjs"
+    "tests/selector/browser-selector-decisions.test.mjs",
+    ".github/workflows/browser-e2e-groups.yml"
   ].includes(path));
 const focusedGenericClauseExtraction = changed.includes("extension/background.js")
   && changed.includes("extension/generic-clause-discovery.js")
