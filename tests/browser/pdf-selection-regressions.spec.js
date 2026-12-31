@@ -105,6 +105,62 @@ test.describe('PDF selection context-menu regressions', () => {
 });
 
 
+test('shared active-tab menu synchronizer preserves PDF preference and master-switch eligibility', async ({
+  extensionWorker, extensionStorage
+}) => {
+  const previous = await extensionWorker.evaluate(() => chrome.storage.local.get({
+    masterEnabled:true,
+    pageSelectionButtonSites:{}
+  }));
+  try {
+    await extensionStorage.set({
+      masterEnabled:true,
+      pageSelectionButtonSites:{'__blb_pdf_viewer__':true}
+    });
+
+    const result = await extensionWorker.evaluate(async () => {
+      const originalUpdate = chrome.contextMenus.update;
+      const originalKnownPresent = selectionMenuKnownPresent;
+      const originalTabsQuery = chrome.tabs.query;
+      const updates = [];
+      const pdfTab = {
+        id:987654,
+        url:'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html?file=notes.pdf',
+        title:'PDF Viewer'
+      };
+      try {
+        selectionMenuKnownPresent = true;
+        // Prevent unrelated browser focus events from replacing the synthetic
+        // tab while this test measures the shared active-tab synchronizer.
+        chrome.tabs.query = async () => [];
+        chrome.contextMenus.update = async (id, details) => {
+          updates.push({id,...details});
+        };
+        const enabled = await syncWebSelectionContextMenuVisibility(pdfTab,false);
+        await chrome.storage.local.set({masterEnabled:false});
+        const disabled = await syncWebSelectionContextMenuVisibility(pdfTab,false);
+        return {
+          isPdf:isPdfViewerTab(pdfTab),
+          enabled,disabled,
+          visibilityUpdates:updates.filter(item => typeof item.visible === 'boolean')
+        };
+      } finally {
+        chrome.contextMenus.update = originalUpdate;
+        chrome.tabs.query = originalTabsQuery;
+        selectionMenuKnownPresent = originalKnownPresent;
+      }
+    });
+
+    expect(result.isPdf).toBe(true);
+    expect(result.enabled).toBe(true);
+    expect(result.disabled).toBe(true);
+    expect(result.visibilityUpdates.map(item => item.visible)).toEqual([true,false]);
+  } finally {
+    await extensionStorage.set(previous);
+  }
+});
+
+
 test('local PDF context-menu handoff opens a selected full Bible reference through the PDF-safe path', async ({
   extensionWorker
 }) => {
