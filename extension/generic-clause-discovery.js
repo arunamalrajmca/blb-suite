@@ -182,7 +182,7 @@
     const units=sentenceUnits(source);
     const byQuery=new Map();
     const unitEvaluations=[];
-    let evaluatedPhraseCount=0, exactKjvMatchCount=0, separatorExpansionCount=0;
+    let evaluatedPhraseCount=0, rawCandidateCount=0, exactKjvMatchCount=0, separatorExpansionCount=0;
 
     const addCandidate=(phrase,unit,index,kind,relevance)=>{
       if(!relevance?.verses?.length || relevance.verses.every(verse=>excludedVerseIds.has(verse.id))) return;
@@ -320,6 +320,7 @@
     for(let index=0;index<units.length;index++) {
       const unit=units[index];
       const discoveredSpans=await findMatchingSpans(unit);
+      rawCandidateCount+=discoveredSpans.length;
       // Keep maximal contiguous source spans. A shorter span discovered only
       // because the same words happen to occur in another KJV verse must not
       // fragment a longer exact phrase. Shorter additions are introduced only
@@ -380,7 +381,7 @@
       // MultiVerse-coverage filtering. evaluatedClauseCount/rawCandidateCount
       // preserve the number of maximal spans inspected during extraction.
       discoveredClauseCount:candidates.length,
-      rawCandidateCount:evaluatedPhraseCount,retainedClauseCount:candidates.length,
+      rawCandidateCount,retainedClauseCount:candidates.length,
       candidateCount:candidates.length,separatorExpansionCount
     };
     if(!candidates.length) console.info('[KJV-ST] Generic clause discovery found no retained clauses.',diagnostics);
