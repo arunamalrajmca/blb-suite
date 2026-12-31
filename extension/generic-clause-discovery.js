@@ -453,18 +453,32 @@
       const unit=units[index];
       const discoveredSpans=await findMatchingSpans(unit);
       rawCandidateCount+=discoveredSpans.length;
-      // Keep maximal contiguous source spans. A shorter span discovered only
-      // because the same words happen to occur in another KJV verse must not
-      // fragment a longer exact phrase. Shorter additions are introduced only
-      // by the explicit separator expansion below.
-      const orderedSpans=discoveredSpans.slice().sort((a,b)=>a.start-b.start || b.end-a.end);
+      // A source word that occurs only once cannot be assigned to multiple
+      // extracted phrases. Prefer the longest exact KJV span, then source order,
+      // and reserve its unique source-word positions before considering overlaps.
+      const sourceWords=words(unit);
+      const sourceWordCounts=new Map();
+      for(const word of sourceWords) sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
+      const orderedSpans=discoveredSpans.slice().sort((a,b)=>
+        (b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text)
+      );
       const spans=[];
-      let furthestSpanEnd=-1;
+      const claimedSpanUniquePositions=new Set();
       for(const span of orderedSpans) {
-        if(span.end<=furthestSpanEnd) continue;
+        let conflicts=false;
+        for(let position=span.start;position<span.end;position++) {
+          if(sourceWordCounts.get(sourceWords[position])===1 && claimedSpanUniquePositions.has(position)) {
+            conflicts=true;
+            break;
+          }
+        }
+        if(conflicts) continue;
         spans.push(span);
-        furthestSpanEnd=span.end;
+        for(let position=span.start;position<span.end;position++) {
+          if(sourceWordCounts.get(sourceWords[position])===1) claimedSpanUniquePositions.add(position);
+        }
       }
+      spans.sort((a,b)=>a.start-b.start||a.end-b.end);
       const evaluations=[];
       // A verse can contain several overlapping source spans. Separator
       // expansion depends on the verse wording and source unit, not on how
