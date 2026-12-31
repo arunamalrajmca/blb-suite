@@ -36,7 +36,6 @@ for (const scriptFile of BLB_BACKGROUND_STARTUP_IMPORTS) {
 const BLBPDFBackgroundHelpers = BLBPDFBackgroundHelpersModule.createPdfBackgroundHelpers({
   chrome,
   hostnameFromTabUrl,
-  isSuiteEnabled: (...args) => isSuiteEnabled(...args),
   isPageButtonEnabledForHostname: (...args) => isPageButtonEnabledForHostname(...args)
 });
 let {
@@ -7786,9 +7785,9 @@ async function shouldShowBlbContextMenu(tab, selectionText) {
   // item as well creates duplicate "Show on BLB" entries in Chromium's
   // extension submenu because both items share the same visible title.
   if (isPdfViewerTab(tab)) return false;
-  // Use the same predicate before exposing the persistent menu and again at
-  // click time after a worker wake; stale visibility must never authorize an action.
-  if (!(await isSuiteEnabled())) return false;
+  // isPageButtonEnabledForHostname reads masterEnabled together with the
+  // site preference. Keep the master check there so this eligibility decision
+  // uses one fresh storage snapshot rather than two sequential reads.
   const siteKey = pageSelectionSettingKeyFromTab(tab);
   // The right-click action is exactly the same site-based feature as the
   // floating Show on BLB button. Do not require a content-script visibility
