@@ -69,3 +69,36 @@ test('production shared KJV residual matcher matches the full-scan oracle', asyn
   expect(result.corpusDerivedPhraseCount).toBeGreaterThanOrEqual(50);
   expect(result.mismatches, JSON.stringify(result.mismatches.slice(0, 10))).toEqual([]);
 });
+
+
+test('generic clause extraction prunes only fully covered longer clauses and keeps commentary-derived KJV phrases', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    const selection = [
+      'if any man will come after me let him deny himself.',
+      'if any man will come after me.',
+      'let him deny himself.',
+      'their own works.',
+      'work of christ.'
+    ].join(' ');
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      selection,
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return {
+      candidates: discovery.candidates.map(candidate => candidate.criteriaQuery),
+      diagnostics: discovery.diagnostics
+    };
+  });
+
+  expect(result.diagnostics.ready).toBe(true);
+  expect(result.diagnostics.redundantCoveragePrunedCount).toBeGreaterThanOrEqual(1);
+  expect(result.candidates).not.toContain('"if any man will come after me let him deny himself"');
+  expect(result.candidates).toContain('"if any man will come after me"');
+  expect(result.candidates).toContain('"let him deny himself"');
+  expect(result.candidates).toContain('"their own works"');
+  expect(result.candidates).toContain('"work of christ"');
+});
