@@ -1778,7 +1778,7 @@ test('zero-clause discovery reports each extraction and qualification stage', as
   expect(result.candidates).toEqual([]);
 });
 
-test('zero retained clauses distinguish complete MultiVerse coverage from no KJV matches', async ({ extensionWorker }) => {
+test('fully covered exact phrases are rejected while overlapping KJV matches remain available', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1795,8 +1795,9 @@ test('zero retained clauses distinguish complete MultiVerse coverage from no KJV
   expect(result.diagnostics.kjvRelevantClauseCount).toBeGreaterThan(0);
   expect(result.diagnostics.multiVerseClauseCount).toBeGreaterThan(0);
   expect(result.diagnostics.rejectedByMultiVerseCoverageCount).toBeGreaterThan(0);
-  expect(result.diagnostics.discoveredClauseCount).toBe(0);
-  expect(result.diagnostics.retainedClauseCount).toBe(0);
+  expect(result.candidates.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(false);
+  expect(result.diagnostics.discoveredClauseCount).toBeGreaterThan(0);
+  expect(result.diagnostics.retainedClauseCount).toBe(result.candidates.length);
 });
 
 
