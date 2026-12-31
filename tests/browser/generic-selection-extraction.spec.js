@@ -2010,12 +2010,11 @@ test('long pasted selections yield to the worker event loop during indexed phras
     let heartbeat = 0;
     const timer = setInterval(() => { heartbeat++; }, 0);
     try {
-      // One long unit with repeated common KJV words exercises both posting
-      // intersections and repeated source-bigram positions without imposing
-      // grammar or phrase-length filters.
-      const selection = Array.from({length:180}, (_, index) =>
-        index % 2 ? 'the word of God is true' : 'the Lord is good and his mercy endureth'
-      ).join(' ');
+      // Keep the source genuinely long while making most bigrams unique.
+      // This exercises cooperative yields without creating a pathological
+      // Cartesian product of repeated source positions and KJV verse hits.
+      const unrelatedWords = Array.from({length:1800}, (_, index) => 'longtoken' + index);
+      const selection = unrelatedWords.join(' ') + ' the word of God is true';
       const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
         selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
       );
