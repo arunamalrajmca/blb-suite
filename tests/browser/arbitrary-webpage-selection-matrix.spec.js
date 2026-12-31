@@ -145,3 +145,115 @@ test('Show on BLB keeps ambiguous KJV wording in Criteria Search instead of gues
     await restoreFixturePermission(extensionWorker);
   }
 });
+
+
+test('Show on BLB asks for a page refresh after extension context invalidation', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status:200,
+      contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><html><body><main><p id="selection-target">John 3:16</p></main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+    expect(await selectText(page, '#selection-target')).toBe('John 3:16');
+
+    const installed = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      if (!Number.isInteger(tab?.id)) return false;
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => {
+          globalThis.__blbTestOriginalRuntimeSendMessage = chrome.runtime.sendMessage;
+          globalThis.__blbTestRuntimeMessageAttempts = 0;
+          chrome.runtime.sendMessage = () => {
+            globalThis.__blbTestRuntimeMessageAttempts += 1;
+            throw new Error('Extension context invalidated.');
+          };
+          return chrome.runtime.sendMessage !== globalThis.__blbTestOriginalRuntimeSendMessage;
+        }
+      });
+      return result?.result === true;
+    }, SOURCE_URL);
+    expect(installed).toBe(true);
+
+    await clickShowOnBlb(page);
+    const button = page.locator('#blb-suite-page-selection-button');
+    await expect(button).toHaveText('Refresh page to reconnect');
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute(
+      'aria-label',
+      'Refresh this page to reconnect KJV Scripture Tools'
+    );
+
+    const attempts = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbTestRuntimeMessageAttempts
+      });
+      return result?.result;
+    }, SOURCE_URL);
+    expect(attempts).toBe(1);
+
+    await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => {
+          chrome.runtime.sendMessage = globalThis.__blbTestOriginalRuntimeSendMessage;
+          delete globalThis.__blbTestOriginalRuntimeSendMessage;
+          delete globalThis.__blbTestRuntimeMessageAttempts;
+        }
+      });
+    }, SOURCE_URL);
+  } finally {
+    await restoreFixturePermission(extensionWorker);
+  }
+});
+
+
+test('Show on BLB retains bounded retries for transient No SW messaging failures', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status:200,
+      contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><html><body><main>Runtime retry fixture</main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+
+    const result = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      const [injected] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:async () => {
+          let attempts = 0;
+          const response = await sendRuntimeMessageWithRetry(
+            {
+              type:'blbSuiteOpenSelectionText',
+              requestId:'transient-no-sw-retry-regression'
+            },
+            () => {
+              attempts += 1;
+              if (attempts === 1) throw new Error('No SW');
+              return {ok:true};
+            }
+          );
+          return {attempts,response};
+        }
+      });
+      return injected?.result || null;
+    }, SOURCE_URL);
+
+    expect(result).toEqual({attempts:2,response:{ok:true}});
+  } finally {
+    await restoreFixturePermission(extensionWorker);
+  }
+});
