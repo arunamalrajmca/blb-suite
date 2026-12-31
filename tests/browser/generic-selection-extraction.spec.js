@@ -408,8 +408,8 @@ test('Show on BLB content-script message responds for the complete 250-point Sub
     path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
     'utf8'
   ).replace(
-    '\\n\\n3. He also affirms',
-    '\\n\\nThanks for reading Joel’s Substack! Subscribe for free to receive new posts and support my work. Subscribe\\n\\n3. He also affirms'
+    '\n\n3. He also affirms',
+    '\n\nThanks for reading Joel’s Substack! Subscribe for free to receive new posts and support my work. Subscribe\n\n3. He also affirms'
   );
   const result = await extensionWorker.evaluate(async selection => {
     await ensureKjvVerseCorpusLoaded();
