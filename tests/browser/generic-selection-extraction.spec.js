@@ -200,6 +200,63 @@ test('single-reference handoff resolves residual wording before choosing its des
   expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
 });
 
+test('the complete 250-point Substack selection yields while removing cited KJV verse wording', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const originalRecordStudyRefs = recordStudyRefs;
+    const originalOpenCriteria = openKjvCriteriaQueryDestination;
+    let heartbeat = 0;
+    let multiVerseCalls = 0;
+    let openedReferenceCount = 0;
+    let criteriaCalls = 0;
+    const startedAt = performance.now();
+    const heartbeatTimer = setInterval(() => { heartbeat += 1; }, 0);
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        multiVerseCalls += 1;
+        openedReferenceCount = refs.length;
+        return {ok:true};
+      };
+      recordStudyRefs = async () => ({ok:true});
+      openKjvCriteriaQueryDestination = async () => {
+        criteriaCalls += 1;
+        return {ok:true};
+      };
+      await openSelectedPdfBibleRefs(selection, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {
+        elapsedMs:Number((performance.now() - startedAt).toFixed(1)),
+        heartbeat,
+        explicitReferenceCount:extractBibleRefsFromSelectedTextUncached(selection).length,
+        multiVerseCalls,
+        openedReferenceCount,
+        criteriaCalls
+      };
+    } finally {
+      clearInterval(heartbeatTimer);
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+      recordStudyRefs = originalRecordStudyRefs;
+      openKjvCriteriaQueryDestination = originalOpenCriteria;
+    }
+  }, selectedText);
+
+  expect(result.explicitReferenceCount).toBeGreaterThan(100);
+  expect(result.multiVerseCalls).toBe(1);
+  expect(result.openedReferenceCount).toBeGreaterThan(100);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.elapsedMs).toBeLessThan(60000);
+  console.log('BLB_LONG_SUBSTACK_SELECTION ' + JSON.stringify(result));
+});
+
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
