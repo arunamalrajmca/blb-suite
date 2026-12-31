@@ -1231,7 +1231,7 @@ async function openSingleKjvVerse(entry, disposition = 'currentTab') {
   } else if (disposition === 'newBackgroundTab') {
     await openBlbDestination(url, false, false);
   } else {
-    await openOmniboxDestination(url, disposition || 'currentTab');
+    await chrome.tabs.update({url});
   }
   return true;
 }
