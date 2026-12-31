@@ -368,6 +368,21 @@ test('the complete 250-point Substack selection yields while removing cited KJV 
 test('Show on BLB responds when asynchronous selection preflight rejects', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const tab = await chrome.tabs.create({url:'https://example.com/', active:true});
+    const currentTab = await chrome.tabs.get(tab.id);
+    if (currentTab.status !== 'complete') {
+      await new Promise(resolve => {
+        const listener = (tabId, changeInfo) => {
+          if (tabId !== tab.id || changeInfo.status !== 'complete') return;
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        };
+        chrome.tabs.onUpdated.addListener(listener);
+        setTimeout(() => {
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        }, 15000);
+      });
+    }
     const originalGetSessionId = getStudyCaptureSessionIdAtRequestStart;
     try {
       getStudyCaptureSessionIdAtRequestStart = async () => {
