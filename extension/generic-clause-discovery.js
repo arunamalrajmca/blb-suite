@@ -75,12 +75,11 @@
         const verseWords=indexedContext.getVerseWords(verseIndex);
         if(!verse || verseWords.length<phraseWords.length) continue;
         let matched=false;
-        for(const anchorOffset of anchorOffsets) {
-          const verseStart=verseWords.findIndex((word,index)=>index===0 || word===anchorWord
-            ? word===anchorWord && index>=anchorOffset
-            : false);
-          // Check every possible alignment; the anchor narrows the posting list.
-          for(let position=0;position<=verseWords.length-phraseWords.length;position++) {
+        // The posting list guarantees that the anchor word occurs in this
+        // verse. Inspect only its actual positions instead of rescanning every
+        // possible phrase start for every anchor offset.
+        for(let position=0;position<=verseWords.length-phraseWords.length;position++) {
+          for(const anchorOffset of anchorOffsets) {
             if(verseWords[position+anchorOffset]!==anchorWord) continue;
             let same=true;
             for(let offset=0;offset<phraseWords.length;offset++) {
@@ -224,10 +223,19 @@
           const leftPostings=indexedContext.decodeVerseIndexes(left);
           const rightPostings=indexedContext.decodeVerseIndexes(right);
           if(!leftPostings.length || !rightPostings.length) continue;
-          bigrams.push({
-            sourceStart,left,right,
-            postings:leftPostings.length<=rightPostings.length?leftPostings:rightPostings
-          });
+          // A matching adjacent pair must occur in a verse containing
+          // both words. Intersect the sorted postings before inspecting verse
+          // tokens; scanning the larger single-word list makes common pairs
+          // such as "the lord" needlessly traverse most of the KJV corpus.
+          const postings=[];
+          let leftIndex=0,rightIndex=0;
+          while(leftIndex<leftPostings.length && rightIndex<rightPostings.length) {
+            const leftVerse=leftPostings[leftIndex], rightVerse=rightPostings[rightIndex];
+            if(leftVerse===rightVerse) {postings.push(leftVerse);leftIndex++;rightIndex++;}
+            else if(leftVerse<rightVerse) leftIndex++;
+            else rightIndex++;
+          }
+          if(postings.length) bigrams.push({sourceStart,left,right,postings});
         }
         let inspected=0;
         for(const bigram of bigrams) {
