@@ -6715,15 +6715,18 @@ async function removeKjvVerseTextFromSelection(source, refs) {
           verseWords.length >= KJV_PASSAGE_MIN_WORDS) {
         let best = null;
         let previous = new Uint32Array(verseWords.length + 1);
+        let current = new Uint32Array(verseWords.length + 1);
         for (let i = 0; i < selectionWords.length; i++) {
-          const current = new Uint32Array(verseWords.length + 1);
+          current.fill(0);
           for (let j = 0; j < verseWords.length; j++) {
             if (selectionWords[i] !== verseWords[j]) continue;
             const length = previous[j] + 1;
             current[j + 1] = length;
             if (!best || length > best.length) best = {start:i - length + 1, length};
           }
+          const previousRow = previous;
           previous = current;
+          current = previousRow;
           // A single exceptionally long selected paragraph must also yield
           // during the DP scan, not only between cited references.
           if ((i & 127) === 127) await new Promise(resolve => setTimeout(resolve, 0));
