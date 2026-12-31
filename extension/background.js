@@ -7936,10 +7936,10 @@ async function syncSelectionMenusAfterTabReplacement(addedTabId) {
   const activeTab = tabs[0];
   if (!activeTab || activeTab.id !== addedTabId) return false;
   const selectionMenuGeneration = beginSelectionMenuContextSync();
-  await Promise.all([
-    syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration),
-    syncPdfSelectionContextMenuVisibility(activeTab, selectionMenuGeneration)
-  ]);
+  // The shared synchronizer dispatches to the web or PDF eligibility policy
+  // based on the active tab. Running the legacy PDF synchronizer as well
+  // repeats the same storage/permission checks and races the same menu item.
+  await syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration);
   return true;
 }
 
@@ -8026,7 +8026,6 @@ async function syncSelectionMenusForFocusedWindow() {
   if (!tab) return;
   await Promise.all([
     syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration),
-    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration),
     syncActionPopupForTab(tab)
   ]);
 }
@@ -8051,7 +8050,6 @@ chrome.windows.onFocusChanged.addListener(windowId => {
     const tab = tabs[0];
     if (!tab) return;
     syncWebSelectionContextMenuVisibility(tab, false, selectionMenuGeneration).catch(() => {});
-    syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration).catch(() => {});
   }).catch(() => {});
 });
 
@@ -8096,7 +8094,6 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
           focusedWindow?.id !== activeTab.windowId) return;
       const selectionMenuGeneration = beginSelectionMenuContextSync();
       syncWebSelectionContextMenuVisibility(activeTab, false, selectionMenuGeneration).catch(() => {});
-      syncPdfSelectionContextMenuVisibility(activeTab, selectionMenuGeneration).catch(() => {});
       syncActionPopupForTab(activeTab).catch(() => {});
     }).catch(() => {});
   }
@@ -8517,11 +8514,9 @@ chrome.runtime.onInstalled.addListener(async details => {
       if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {}));
-  installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
-    .then(tabs => {
-      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], selectionMenuGeneration).catch(() => {});
-    })
-    .catch(() => {})).catch(() => {});
+  // The shared web synchronizer above also dispatches to PDF eligibility for a PDF
+  // active tab. Installing the shared item does not need a second visibility pass.
+  installPdfSelectionContextMenu().catch(() => {});
   if (details.reason === 'update') {
     reconcileRuntimeContentScriptRegistrations()
       .then(() => injectConfiguredTabsAfterExtensionUpdate())
@@ -8572,13 +8567,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     // Preference changes must not remove/recreate the global PDF menu item.
     // Reinstalling it here creates a window where the action disappears, then
     // returns after asynchronous installation/visibility synchronization.
-    chrome.tabs.query({active:true,lastFocusedWindow:true})
-      .then(async tabs => {
-        if (!isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) return;
-        const tab = tabs[0];
-        if (tab && isSelectionMenuContextSyncCurrent(selectionMenuGeneration)) await syncPdfSelectionContextMenuVisibility(tab, selectionMenuGeneration);
-      })
-      .catch(() => {});
+    // The shared web synchronizer above also selects PDF eligibility when the
+    // focused tab is a browser-managed or direct PDF.
+
   }
   if (changes.currentStudySessionId || changes.studyAutoStopMinutes || changes.masterEnabled) scheduleStudyAutoStopAlarmRefresh();
 });
@@ -8635,11 +8626,9 @@ chrome.runtime.onStartup.addListener(() => {
       if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncWebSelectionContextMenuVisibility(tabs[0], false, selectionMenuGeneration).catch(() => {});
     })
     .catch(() => {}));
-  installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
-    .then(tabs => {
-      if (isSelectionMenuContextSyncCurrent(selectionMenuGeneration) && tabs[0]) syncPdfSelectionContextMenuVisibility(tabs[0], selectionMenuGeneration).catch(() => {});
-    })
-    .catch(() => {})).catch(() => {});
+  // The shared web synchronizer above also dispatches to PDF eligibility for a PDF
+  // active tab. Installing the shared item does not need a second visibility pass.
+  installPdfSelectionContextMenu().catch(() => {});
 });
 async function recoverConfiguredTabsOnStartup() {
   // Persistent registrations cover future navigations, but Chrome may restore
@@ -8664,11 +8653,5 @@ installWebSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastF
     }
   })
   .catch(() => {}));
-installPdfSelectionContextMenu().then(() => chrome.tabs.query({active:true,lastFocusedWindow:true})
-  .then(tabs => {
-    if (isSelectionMenuContextSyncCurrent(initialSelectionMenuGeneration) && tabs[0]) {
-      syncPdfSelectionContextMenuVisibility(tabs[0], initialSelectionMenuGeneration).catch(() => {});
-    }
-  })
-  .catch(() => {})).catch(() => {});
+installPdfSelectionContextMenu().catch(() => {});
 scheduleStudyAutoStopAlarmEnsure();
