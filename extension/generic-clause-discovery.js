@@ -315,7 +315,19 @@
 
     for(let index=0;index<units.length;index++) {
       const unit=units[index];
-      const spans=await findMatchingSpans(unit);
+      const discoveredSpans=await findMatchingSpans(unit);
+      // Keep maximal contiguous source spans. A shorter span discovered only
+      // because the same words happen to occur in another KJV verse must not
+      // fragment a longer exact phrase. Shorter additions are introduced only
+      // by the explicit separator expansion below.
+      const orderedSpans=discoveredSpans.slice().sort((a,b)=>a.start-b.start || b.end-a.end);
+      const spans=[];
+      let furthestSpanEnd=-1;
+      for(const span of orderedSpans) {
+        if(span.end<=furthestSpanEnd) continue;
+        spans.push(span);
+        furthestSpanEnd=span.end;
+      }
       const evaluations=[];
       // A verse can contain several overlapping source spans. Separator
       // expansion depends on the verse wording and source unit, not on how
