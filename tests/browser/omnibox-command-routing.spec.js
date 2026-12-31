@@ -254,4 +254,45 @@ test.describe('remaining omnibox command routing', () => {
     ]);
   });
 
+
+  test('quoted single-verse omnibox phrase honors the requested tab disposition', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originals = {
+        isSuiteEnabled,
+        ensureKjvVerseEntriesLoaded,
+        findSingleKjvPhraseMatch,
+        openSingleKjvVerse,
+        recordStudySearchTerm
+      };
+      const calls = [];
+      try {
+        isSuiteEnabled = async () => true;
+        ensureKjvVerseEntriesLoaded = async () => {};
+        findSingleKjvPhraseMatch = () => [43, 3, 16];
+        openSingleKjvVerse = async (entry, disposition) => {
+          calls.push({ entry, disposition });
+          return true;
+        };
+        recordStudySearchTerm = async () => {};
+
+        for (const disposition of ['currentTab', 'newForegroundTab', 'newBackgroundTab']) {
+          await handleBCommand('"For God so loved the world"', disposition);
+        }
+        return calls;
+      } finally {
+        isSuiteEnabled = originals.isSuiteEnabled;
+        ensureKjvVerseEntriesLoaded = originals.ensureKjvVerseEntriesLoaded;
+        findSingleKjvPhraseMatch = originals.findSingleKjvPhraseMatch;
+        openSingleKjvVerse = originals.openSingleKjvVerse;
+        recordStudySearchTerm = originals.recordStudySearchTerm;
+      }
+    });
+
+    expect(result).toEqual([
+      { entry: [43, 3, 16], disposition: 'currentTab' },
+      { entry: [43, 3, 16], disposition: 'newForegroundTab' },
+      { entry: [43, 3, 16], disposition: 'newBackgroundTab' }
+    ]);
+  });
+
 });
