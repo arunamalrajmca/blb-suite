@@ -74,6 +74,38 @@
     return {decodeVerseIndexes, getVerseWords};
   }
 
+  const KJV_BIGRAM_POSITION_STRIDE = 1024;
+  const kjvBigramPositionIndexCache = new WeakMap();
+  async function getKjvBigramVersePositionIndex(kjvVerses, indexedContext) {
+    const cached = kjvBigramPositionIndexCache.get(kjvVerses);
+    if (cached) return await cached;
+    const pending = (async () => {
+      const index = new Map();
+      const separator = String.fromCharCode(0);
+      for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
+        const verseWords = indexedContext.getVerseWords(verseIndex);
+        for (let position = 0; position < verseWords.length - 1; position++) {
+          const key = verseWords[position] + separator + verseWords[position + 1];
+          let postings = index.get(key);
+          if (!postings) {
+            postings = [];
+            index.set(key, postings);
+          }
+          postings.push(verseIndex * KJV_BIGRAM_POSITION_STRIDE + position);
+        }
+        if ((verseIndex & 255) === 255) await yieldToBackgroundEvents();
+      }
+      return index;
+    })();
+    kjvBigramPositionIndexCache.set(kjvVerses, pending);
+    try {
+      return await pending;
+    } catch (error) {
+      kjvBigramPositionIndexCache.delete(kjvVerses);
+      throw error;
+    }
+  }
+
   async function validateKjvRelevance(statement, kjvVerses, indexedContext = null) {
     const phraseWords=words(statement);
     if(phraseWords.length<2 || !Array.isArray(kjvVerses)) return null;
@@ -196,6 +228,9 @@
     if(!source || !Array.isArray(kjvVerses)) return {source,units:[],unitEvaluations:[],candidates:[],diagnostics:{ready:false}};
     normalizedKjvVerses=null;
     const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
+    const indexedBigramPositionIndex=indexedContext
+      ? await getKjvBigramVersePositionIndex(kjvVerses,indexedContext)
+      : null;
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
     const separatorValidationCache=new Map();
     const units=sentenceUnits(source);
@@ -251,42 +286,44 @@
         // Index source bigrams once. Their posting intersections identify the
         // verses worth inspecting; each such verse is then scanned only once,
         // regardless of how many source bigrams occur in it.
-        const sourceBigramStarts=new Map();
-        const candidateVerseIndexes=new Set();
-        // Large pasted articles can contain thousands of source bigrams. Keep
-        // the MV3 worker responsive while constructing the candidate-verse set;
-        // the response channel remains open until the caller receives its result.
+        const sourceBigramStartsByVerse=new Map();
+        // The corpus-wide exact bigram-position index is built once and reused
+        // across all sentence units. Visit only actual KJV positions for each
+        // source bigram instead of intersecting broad word postings and then
+        // scanning every word position in every candidate verse.
         let cooperativeWork=0;
         const yieldDuringIndexing=async () => {
           if(++cooperativeWork%1024===0) await yieldToBackgroundEvents();
         };
+        const separator=String.fromCharCode(0);
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
           await yieldDuringIndexing();
-          const key=sourceWords[sourceStart]+'\\u0000'+sourceWords[sourceStart+1];
-          let starts=sourceBigramStarts.get(key);
-          if(!starts) {starts=[];sourceBigramStarts.set(key,starts);}
-          starts.push(sourceStart);
-          const leftPostings=indexedContext.decodeVerseIndexes(sourceWords[sourceStart]);
-          const rightPostings=indexedContext.decodeVerseIndexes(sourceWords[sourceStart+1]);
-          let leftIndex=0,rightIndex=0;
-          while(leftIndex<leftPostings.length && rightIndex<rightPostings.length) {
+          const key=sourceWords[sourceStart]+separator+sourceWords[sourceStart+1];
+          const postings=indexedBigramPositionIndex.get(key)||[];
+          for(const encodedPosition of postings) {
             await yieldDuringIndexing();
-            const leftVerse=leftPostings[leftIndex],rightVerse=rightPostings[rightIndex];
-            if(leftVerse===rightVerse) {candidateVerseIndexes.add(leftVerse);leftIndex++;rightIndex++;}
-            else if(leftVerse<rightVerse) leftIndex++;
-            else rightIndex++;
+            const verseIndex=Math.floor(encodedPosition/KJV_BIGRAM_POSITION_STRIDE);
+            const verseStart=encodedPosition-verseIndex*KJV_BIGRAM_POSITION_STRIDE;
+            let startsByPosition=sourceBigramStartsByVerse.get(verseIndex);
+            if(!startsByPosition) {
+              startsByPosition=new Map();
+              sourceBigramStartsByVerse.set(verseIndex,startsByPosition);
+            }
+            let sourceStarts=startsByPosition.get(verseStart);
+            if(!sourceStarts) {
+              sourceStarts=[];
+              startsByPosition.set(verseStart,sourceStarts);
+            }
+            sourceStarts.push(sourceStart);
           }
         }
         let inspected=0;
-        for(const verseIndex of candidateVerseIndexes) {
+        for(const [verseIndex,startsByPosition] of sourceBigramStartsByVerse) {
           if(++inspected%256===0) await yieldToBackgroundEvents();
           const verse=kjvVerses[verseIndex];
           if(!verse) continue;
           const verseWords=indexedContext.getVerseWords(verseIndex);
-          for(let verseStart=0;verseStart<verseWords.length-1;verseStart++) {
-            const key=verseWords[verseStart]+'\\u0000'+verseWords[verseStart+1];
-            const sourceStarts=sourceBigramStarts.get(key);
-            if(!sourceStarts) continue;
+          for(const [verseStart,sourceStarts] of startsByPosition) {
             for(const sourceStart of sourceStarts) {
               await yieldDuringIndexing();
               let left=0;
