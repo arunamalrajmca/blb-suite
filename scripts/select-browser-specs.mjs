@@ -116,6 +116,7 @@ const focusedKjvClauseExtraction = changed.includes("extension/generic-clause-di
   && changed.every(path => [
     "extension/generic-clause-discovery.js",
     "tests/browser/kjv-residual-candidate-pruning.spec.js",
+    "tests/browser/generic-selection-extraction.spec.js",
     "scripts/select-browser-specs.mjs",
     "scripts/ci-routing-registry.mjs",
     "scripts/test-ci-routing-selector.js",
