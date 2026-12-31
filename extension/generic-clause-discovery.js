@@ -2,6 +2,14 @@
   const stop = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
   const contentWordCount = tokens => tokens.filter(word=>!stop.has(word)).length;
+  const containsContiguousWordPhrase = (container, phrase) => {
+    const containerWords=words(container), phraseWords=words(phrase);
+    if(!phraseWords.length || phraseWords.length>=containerWords.length) return false;
+    for(let start=0;start<=containerWords.length-phraseWords.length;start++) {
+      if(phraseWords.every((word,index)=>containerWords[start+index]===word)) return true;
+    }
+    return false;
+  };
   // The caller supplies residual prose after its existing reference and cited-verse
   // handling. This module never parses, removes, or loads Bible references.
   // Each remaining period advances to the next sentence; processing never stops at the first one.
@@ -506,6 +514,10 @@
       let shorterConstructionCount = 0;
       for (const other of uniqueCandidates) {
         if (other === candidate || other.wordCount >= candidate.wordCount) continue;
+        // A shorter construction must be an actual contiguous part of this
+        // candidate. Do not let an unrelated clause from another sentence
+        // erase it merely because both happen to match the same KJV verse.
+        if (!containsContiguousWordPhrase(candidate.phrase, other.phrase)) continue;
         // Only independently well-formed shorter constructions can make a
         // longer construction redundant. A matching fragment such as
         // "after me" or "were created" must not erase a complete KJV clause.
