@@ -914,6 +914,15 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
     trustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.example/*'),
     trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
     trustedButCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.chase.com/*'),
+    wildcardSubdomainOnly: sensitiveUrlExclusionPatternsForMatchPattern('https://*.brave.com/*'),
+    wildcardOrdinary: sensitiveUrlExclusionPatternsForMatchPattern('https://*.example.com/*'),
+    wildcardExactExclusion: sensitiveUrlExclusionPatternsForMatchPattern('https://*.search.brave.com/*'),
+    wildcardTrustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://*.bible.example/*'),
+    wildcardCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://*.chase.com/*'),
+    exactSearchHost: sensitiveUrlExclusionPatternsForMatchPattern('https://search.brave.com/*'),
+    childSearchHost: sensitiveUrlExclusionPatternsForMatchPattern('https://www.search.brave.com/*'),
+    exactSearchPattern: originPatternForUrl('https://search.brave.com/'),
+    childSearchPattern: originPatternForUrl('https://www.search.brave.com/'),
     invalid: sensitiveUrlExclusionPatternsForMatchPattern('file:///*.pdf')
   }));
   expect(result.ordinary.length).toBeGreaterThan(0);
@@ -924,6 +933,19 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
   // Trusted Bible-related names bypass URL-keyword suppression, but the
   // shared classifier still treats curated sensitive hostnames as sensitive.
   expect(result.trustedButCuratedSensitive).toContain('https://bible.chase.com/*');
+  // A broad wildcard registration is failed closed when any covered child
+  // hostname is sensitive. Exact-host exceptions remain usable through exact
+  // origin registrations; they must not exempt sensitive descendants.
+  expect(result.wildcardSubdomainOnly).toContain('https://*.brave.com/*');
+  expect(result.wildcardOrdinary).toContain('https://*.example.com/*/payments*');
+  expect(result.wildcardOrdinary).not.toContain('https://*.example.com/*');
+  expect(result.wildcardExactExclusion).toContain('https://*.search.brave.com/*');
+  expect(result.wildcardTrustedBible).toEqual([]);
+  expect(result.wildcardCuratedSensitive).toContain('https://*.chase.com/*');
+  expect(result.exactSearchHost).not.toContain('https://search.brave.com/*');
+  expect(result.childSearchHost).toContain('https://www.search.brave.com/*');
+  expect(result.exactSearchPattern).toBe('https://search.brave.com/*');
+  expect(result.childSearchPattern).toBe('https://www.search.brave.com/*');
   expect(result.invalid).toEqual([]);
 });
 

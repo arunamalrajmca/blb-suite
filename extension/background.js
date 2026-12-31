@@ -2681,8 +2681,13 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   const match = String(pattern || '').match(/^(https?):\/\/([^/]+)\/\*$/);
   if (!match) return [];
   const [, scheme, hostname] = match;
+  const wildcardHostname = hostname.startsWith('*.');
   const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
-  const sensitiveHostname = BLBShared.isSensitiveSiteHostname(normalizedHostname);
+  // A wildcard match pattern represents proper subdomains as well as the apex.
+  // Probe a child hostname so subdomain-only policy suffixes are not lost when
+  // the wildcard is removed for hostname normalization.
+  const sensitiveHostname = BLBShared.isSensitiveSiteHostname(normalizedHostname) ||
+    (wildcardHostname && BLBShared.isSensitiveSiteHostname('blb-sensitive-probe.' + normalizedHostname));
   if (BLBShared.isTrustedBibleRelatedHostname(normalizedHostname) && !sensitiveHostname) return [];
   const keywords = new Set([
     ...(Array.isArray(BLBShared.sensitiveSiteUrlKeywords) ? BLBShared.sensitiveSiteUrlKeywords : []),
