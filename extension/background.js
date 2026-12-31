@@ -1231,9 +1231,35 @@ async function openSingleKjvVerse(entry, disposition = 'currentTab') {
   } else if (disposition === 'newBackgroundTab') {
     await openBlbDestination(url, false, false);
   } else {
-    await chrome.tabs.update({url});
+    await openOmniboxDestination(url, disposition || 'currentTab');
   }
   return true;
+}
+
+async function openOmniboxDestination(url, disposition = 'currentTab') {
+  const target = String(url || '');
+  if (!target) return false;
+  if (disposition === 'currentTab') return chrome.tabs.update({url:target});
+
+  let isBlbDestination = false;
+  try {
+    const parsed = new URL(target);
+    isBlbDestination = /^https?:$/i.test(parsed.protocol) &&
+      parsed.hostname.toLowerCase().replace(/^www\./, '') === BLB_HOSTNAME;
+  } catch (_) {}
+
+  if (isBlbDestination) {
+    const active = disposition === 'newForegroundTab';
+    return openBlbDestination(target, active, active);
+  }
+  return chrome.tabs.create({
+    url:target,
+    active:disposition === 'newForegroundTab'
+  });
+}
+
+async function redirectToOmniboxHomepage(disposition = 'currentTab') {
+  return openOmniboxDestination(DEFAULT_HOMEPAGE_URL, disposition);
 }
 
 async function handleBCommand(text, disposition = 'currentTab') {
@@ -1247,7 +1273,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (!suiteEnabled) return;
   const expectedStudySessionId = String(studyCaptureState.currentStudySessionId || '');
   const t=normalizeBibleInput(text), low=t.toLowerCase();
-  if (!t) { redirectToHomepage(); return; }
+  if (!t) { await redirectToOmniboxHomepage(disposition); return; }
 
   // `vN` and `v(n)` select the nth verse of every Bible chapter. Optional angle
   // brackets are accepted too, so `b v23`, `b v(23)`, and `b <v(23)>` work.
@@ -1361,10 +1387,10 @@ async function handleBCommand(text, disposition = 'currentTab') {
   const g=low.match(/^(g|h)\s*(\d+)(\.?)$/);
   if (g) {
     const n=Number(g[2]);
-    if (g[3]===".") chrome.tabs.update({url:`${BLB_SEARCH_URL}?Criteria=${g[1]}${g[2]}`});
+    if (g[3]===".") await openOmniboxDestination(`${BLB_SEARCH_URL}?Criteria=${g[1]}${g[2]}`, disposition);
     else if ((g[1]==="g" && n<=5624) || (g[1]==="h" && n<=8674))
-      chrome.tabs.update({url:`${BLB_HOME_URL}lexicon/${g[1]}${g[2]}/kjv/${g[1]==="g"?"tr":"wlc"}/0-1/`});
-    else redirectToHomepage();
+      await openOmniboxDestination(`${BLB_HOME_URL}lexicon/${g[1]}${g[2]}/kjv/${g[1]==="g"?"tr":"wlc"}/0-1/`, disposition);
+    else await redirectToOmniboxHomepage(disposition);
     await recordStudyStrong(`${g[1]}${g[2]}`, expectedStudySessionId);
     return;
   }
@@ -1389,7 +1415,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
         await openSingleKjvVerse(singleMatch, disposition);
       } else {
         const criteriaUrl = buildBlbCriteriaSearchUrl(phrase);
-        if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
+        if (criteriaUrl) await openOmniboxDestination(criteriaUrl, disposition);
       }
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
@@ -1452,7 +1478,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
       // Omnibox reference commands navigate to the normal KJV passage only.
       // A trailing translation code is accepted for backwards-compatible
       // reference parsing, but must not activate BLB's Parallel Bible pane.
-      chrome.tabs.update({url:resolved.url});
+      await openOmniboxDestination(resolved.url, disposition);
       return;
     }
   }
@@ -1487,7 +1513,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
     }
   }
 
-  if (/^\d/.test(t)) { redirectToHomepage(); return; }
+  if (/^\d/.test(t)) { await redirectToOmniboxHomepage(disposition); return; }
 
   // If the input is not a Bible reference and is obviously scrambled/gibberish,
   // perform the requested safe fallback search instead of sending meaningless
@@ -1500,12 +1526,12 @@ async function handleBCommand(text, disposition = 'currentTab') {
 
   const f=parseSearchInputForFallback(t);
   const criteriaUrl = f.searchCriteria ? buildBlbCriteriaSearchUrl(f.searchCriteria) : BLB_SEARCH_URL + '?Criteria=';
-  if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { redirectToHomepage(); return; }
-  if (f.searchCriteria && !criteriaUrl) { redirectToHomepage(); return; }
+  if (!f.searchCriteria && f.searchBookNumber===null && f.searchCsr===null) { await redirectToOmniboxHomepage(disposition); return; }
+  if (f.searchCriteria && !criteriaUrl) { await redirectToOmniboxHomepage(disposition); return; }
   let url = criteriaUrl;
   if (f.searchCsr!==null) url = url.replace('#s=s_primary_0_1', `&csr=${f.searchCsr}#s=s_primary_0_1`);
   else if (f.searchBookNumber!==null) url = url.replace('#s=s_primary_0_1', `#s=s_primary_${f.searchBookNumber}_1`);
-  chrome.tabs.update({url});
+  await openOmniboxDestination(url, disposition);
 }
 
 
