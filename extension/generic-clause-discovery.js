@@ -303,7 +303,7 @@
           const key=sourceWords[sourceStart]+separator+sourceWords[sourceStart+1];
           const postings=indexedBigramPositionIndex.get(key)||[];
           for(const encodedPosition of postings) {
-            if((++cooperativeWork & 8191)===0) await yieldToBackgroundEvents();
+            if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
             const verseIndex=Math.floor(encodedPosition/KJV_BIGRAM_POSITION_STRIDE);
             const verseStart=encodedPosition-verseIndex*KJV_BIGRAM_POSITION_STRIDE;
             let startsByPosition=sourceBigramStartsByVerse.get(verseIndex);
