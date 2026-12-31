@@ -339,6 +339,8 @@
     normalizedKjvVerses=null;
     const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
+    const verseById=new Map(kjvVerses.map(entry=>[String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]),entry]));
+    const separatorValidationCache=new Map();
     const units=sentenceUnits(source);
     const byQuery=new Map();
     const unitEvaluations=[];
@@ -466,10 +468,14 @@
         addCandidate(span.text,unit,index,'complete-kjv-span',relevance);
         evaluations.push({text:span.text,kind:'complete-kjv-span',grammaticality:{accepted:null,reason:'not-used'},searchability:{searchable:true,matchingVerseCount:span.verses.length}});
         for(const verseMatch of span.verses) {
-          const verseEntry=kjvVerses.find(entry=>String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2])===verseMatch.id);
+          const verseEntry=verseById.get(verseMatch.id);
           for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
             separatorExpansionCount++;
-            const clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
+            let clauseMatch=separatorValidationCache.get(clause);
+            if(clauseMatch===undefined) {
+              clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
+              separatorValidationCache.set(clause,clauseMatch||null);
+            }
             if(!clauseMatch) continue;
             addCandidate(clause,unit,index,'kjv-separator-clause',clauseMatch);
           }
