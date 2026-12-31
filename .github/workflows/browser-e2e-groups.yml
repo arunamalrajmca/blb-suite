@@ -239,6 +239,7 @@ jobs:
                 add_if_selected tests/browser/blb-draggable-button.spec.js
                 add_if_selected tests/browser/webster-collector-behavior.spec.js
                 add_if_selected tests/browser/audit-defect-regressions.spec.js
+                add_if_selected tests/browser/generic-selection-extraction.spec.js
                 add_if_selected tests/browser/case-sensitive-routing-behavior.spec.js
                 add_if_selected tests/browser/site-feature-defaults.spec.js
                 add_if_selected tests/browser/multiverse-tool-view.spec.js
