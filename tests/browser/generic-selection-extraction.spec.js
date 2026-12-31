@@ -1461,7 +1461,7 @@ test('zero-clause discovery reports each extraction and qualification stage', as
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'The blue house sings loudly.',
+      'zxqvplm nrtkwb qjvfxp.',
       KJV_CORPUS_VERSES,
       self.KJV_CORPUS_WORD_VERSE_INDEX,
       []

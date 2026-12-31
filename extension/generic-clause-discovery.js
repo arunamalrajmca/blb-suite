@@ -212,6 +212,10 @@
     async function findMatchingSpans(unit) {
       const sourceWords=words(unit);
       if(sourceWords.length<2) return [];
+      // Count source bigrams examined, independently of whether any exact KJV
+      // phrase is found. This keeps evaluation diagnostics meaningful for a
+      // genuine zero-match result.
+      evaluatedPhraseCount+=sourceWords.length-1;
       const found=new Map();
       if(indexedContext) {
         // Index source bigrams once. Their posting intersections identify the
@@ -335,7 +339,6 @@
       // so each verse is expanded exactly once per source unit.
       const matchedVerses=new Map();
       for(const span of spans) {
-        evaluatedPhraseCount++;
         exactKjvMatchCount++;
         const relevance={text:span.text,length:words(span.text).length,verses:span.verses};
         addCandidate(span.text,unit,index,'complete-kjv-span',relevance);
