@@ -1470,7 +1470,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   }
   const singleKjvMatch = hasBooleanOperators ? null : findSingleKjvPhraseMatch(t);
   if (singleKjvMatch) {
-    if (await openSingleKjvVerse(singleKjvMatch)) {
+    if (await openSingleKjvVerse(singleKjvMatch, disposition)) {
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
     }
@@ -1481,7 +1481,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();
   const singleKjvWordMatch = hasBooleanOperators ? null : findSingleKjvWordIntersectionMatch(t);
   if (singleKjvWordMatch) {
-    if (await openSingleKjvVerse(singleKjvWordMatch)) {
+    if (await openSingleKjvVerse(singleKjvWordMatch, disposition)) {
       await recordStudySearchTerm(t, expectedStudySessionId);
       return;
     }
