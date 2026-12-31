@@ -320,6 +320,7 @@
           }
         }
         let inspected=0;
+        let spanWork=0;
         for(const [verseIndex,startsByPosition] of sourceBigramStartsByVerse) {
           if(++inspected%256===0) await yieldToBackgroundEvents();
           const verse=kjvVerses[verseIndex];
@@ -327,7 +328,11 @@
           const verseWords=indexedContext.getVerseWords(verseIndex);
           for(const [verseStart,sourceStarts] of startsByPosition) {
             for(const sourceStart of sourceStarts) {
-              await yieldDuringIndexing();
+              // As with posting traversal above, avoid awaiting an async helper
+              // for every candidate pair. A microtask per pair overwhelms long
+              // selections with common repeated KJV bigrams even when no task
+              // yield is due. Cooperatively yield at bounded work intervals.
+              if ((++spanWork & 2047) === 0) await yieldToBackgroundEvents();
               let left=0;
               while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
                 sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
