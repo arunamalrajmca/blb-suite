@@ -365,6 +365,81 @@ test('the complete 250-point Substack selection yields while removing cited KJV 
 });
 
 
+test('Show on BLB content-script message responds for the complete 250-point Substack selection', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const tab = await chrome.tabs.create({url:'https://example.com/', active:true});
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const originalRecordStudyRefs = recordStudyRefs;
+    let multiVerseCalls = 0;
+    let openedReferenceCount = 0;
+    try {
+      const currentTab = await chrome.tabs.get(tab.id);
+      if (currentTab.status !== 'complete') {
+        await new Promise(resolve => {
+          const listener = (tabId, changeInfo) => {
+            if (tabId !== tab.id || changeInfo.status !== 'complete') return;
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+          };
+          chrome.tabs.onUpdated.addListener(listener);
+          setTimeout(() => {
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+          }, 15000);
+        });
+      }
+
+      openBlbMultiVerseRefs = async refs => {
+        multiVerseCalls += 1;
+        openedReferenceCount = refs.length;
+        return {ok:true};
+      };
+      recordStudyRefs = async () => ({ok:true});
+
+      const injected = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        args:[selection],
+        func: text => new Promise(resolve => {
+          chrome.runtime.sendMessage({
+            type:'blbSuiteOpenSelectionText',
+            text,
+            requestId:'show-on-blb-250-point-integration',
+            contextualReferenceResolved:true,
+            tabBehavior:{activeIfNew:true, activateExisting:true}
+          }, response => {
+            resolve({
+              response:response || null,
+              lastError:chrome.runtime.lastError?.message || ''
+            });
+          });
+        })
+      });
+      return {
+        ...injected[0]?.result,
+        multiVerseCalls,
+        openedReferenceCount
+      };
+    } finally {
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+      recordStudyRefs = originalRecordStudyRefs;
+      await chrome.tabs.remove(tab.id).catch(() => {});
+    }
+  }, selectedText);
+
+  expect(result.lastError).toBe('');
+  expect(result.response?.ok).toBe(true);
+  expect(result.multiVerseCalls).toBe(1);
+  expect(result.openedReferenceCount).toBeGreaterThan(100);
+});
+
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
