@@ -1585,7 +1585,7 @@ test('production discovery retains a complete exact unique KJV clause with low c
   });
 });
 
-test('the exact unique-phrase density exception does not admit common incidental fragments', async ({ extensionWorker }) => {
+test('exact multiword KJV phrases with common words are retained without density filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1594,9 +1594,12 @@ test('the exact unique-phrase density exception does not admit common incidental
       self.KJV_CORPUS_WORD_VERSE_INDEX,
       []
     );
-    return discovered.candidates.map(item => item.criteriaQuery);
+    return discovered.candidates;
   });
-  expect(result).not.toContain('"at the end of the year"');
+  const phrase = result.find(item => item.criteriaQuery === '"at the end of the year"');
+  expect(phrase).toBeTruthy();
+  expect(phrase.matchingVerses.length).toBeGreaterThan(0);
+  expect(phrase.matchingVerses.every(verse => verse.id)).toBe(true);
 });
 
 test('production residual Criteria extraction preserves every matching verse across partial MultiVerse coverage', async ({ extensionWorker }) => {
