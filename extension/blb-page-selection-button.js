@@ -298,7 +298,16 @@
           // generation that initiated it. Do not let a retired action clear a
           // newer selection after OFF, reinjection, or per-site deactivation.
           if (!isActionCurrent()) return;
-          if (response?.ok === true) {
+          if (response?.reason === 'extension-context-invalidated') {
+            // This DOM button belongs to a content script invalidated by an
+            // extension reload. The current page must be refreshed before its
+            // extension messaging connection can work again.
+            button.textContent = 'Refresh page to reconnect';
+            button.title = 'KJV Scripture Tools was reloaded. Refresh this page to reconnect Show on BLB.';
+            button.setAttribute('aria-label', 'Refresh this page to reconnect KJV Scripture Tools');
+            button.disabled = true;
+            button.style.cursor = 'not-allowed';
+          } else if (response?.ok === true) {
             // The user may begin selecting another passage while the background
             // action is still opening its destination. Clear only the exact
             // Range that initiated this action; never erase a newer selection.

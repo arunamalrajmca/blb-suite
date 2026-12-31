@@ -3149,7 +3149,7 @@ test('resolves every reachable Node launch in the real selector fixture suites',
   ['tests/selector/contract-test-script-routing.test.mjs|scripts/classify-ci-changes.mjs',1],
   ['tests/selector/deterministic-suite-routing.test.mjs|scripts/select-browser-specs.mjs',1],
   ['tests/selector/deterministic-suite-routing.test.mjs|scripts/classify-ci-changes.mjs',1],
-  ['tests/selector/feature-fixture-routing.test.mjs|scripts/select-browser-specs.mjs',1],
+  ['tests/selector/feature-fixture-routing.test.mjs|scripts/select-browser-specs.mjs',2],
   ['tests/selector/store-only-routing.test.mjs|scripts/select-browser-specs.mjs',1],
   ['tests/selector/version-only-routing.test.mjs|scripts/select-browser-specs.mjs',1],
   ['tests/selector/version-only-routing.test.mjs|scripts/classify-ci-changes.mjs',1]
