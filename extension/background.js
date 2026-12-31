@@ -1322,7 +1322,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
         preferredTabId: originatingTab?.id
       });
       if (!result?.ok) {
-        redirectToHomepage();
+        await redirectToOmniboxHomepage(disposition);
       } else if (
         originatingTab &&
         Number.isInteger(originatingTab.id) &&
@@ -1338,7 +1338,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
     } else {
       // Keep the omnibox contract consistent: a valid Suite command with no
       // matching result falls back to the Blue Letter Bible home page.
-      redirectToHomepage();
+      await redirectToOmniboxHomepage(disposition);
     }
     await recordStudySearchTerm(t, expectedStudySessionId);
     return;
@@ -1426,7 +1426,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
     const b=findBestBookMatch(parseInput(low.slice(0,-1)));
     if (b) {
       const criteriaUrl = buildBlbCriteriaSearchUrl(b.name);
-      if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
+      if (criteriaUrl) await openOmniboxDestination(criteriaUrl, disposition);
       await recordStudySearchTerm(t, expectedStudySessionId); return;
     }
   }
@@ -1520,7 +1520,7 @@ async function handleBCommand(text, disposition = 'currentTab') {
   // text to BLB.
   if (isObviouslyGibberishQuery(t)) {
     const criteriaUrl = buildBlbCriteriaSearchUrl('Lord Jesus Christ');
-    if (criteriaUrl) chrome.tabs.update({url:criteriaUrl});
+    if (criteriaUrl) await openOmniboxDestination(criteriaUrl, disposition);
     return;
   }
 
@@ -1886,7 +1886,7 @@ async function handleOmniboxCommand(text, disposition) {
     const url = /^[A-Za-z]+$/.test(word)
       ? 'https://webstersdictionary1828.com/Dictionary/' + encodeURIComponent(word)
       : 'https://webstersdictionary1828.com/';
-    await chrome.tabs.update({url});
+    await openOmniboxDestination(url, disposition || 'currentTab');
     return;
   }
 
