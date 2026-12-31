@@ -97,7 +97,24 @@
     // their meaning and independence are deliberately not judged here.
     const hasNounLikeHead=tokens.some((word,index)=>index>0 && !determiners.has(word) && !prepositions.has(word) && !auxiliaries.has(word) && !['and','or','but','who','which','that','whose','whom'].includes(word) && !/(?:ed|eth|th)$/.test(word));
     const beginsLikeNounPhrase=determiners.has(tokens[0]) || subjectPronouns.has(tokens[0]);
-    if(beginsLikeNounPhrase && hasNounLikeHead) return {accepted:true,form:'noun-phrase',predicateType:'not-required-for-phrase',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    // Bare noun phrases such as "work of Christ" are grammatical even without
+    // an opening determiner. Require an explicit noun/preposition structure;
+    // KJV relevance remains a separate, mandatory validation step.
+    const hasBareNounPhraseStructure=!beginsLikeNounPhrase &&
+      tokens.length>=2 &&
+      !prepositions.has(tokens[0]) &&
+      !auxiliaries.has(tokens[0]) &&
+      !['and','or','but','nor','yet'].includes(tokens[0]) &&
+      tokens.some((word,index)=>index>0 && prepositions.has(word) &&
+        tokens.slice(index+1).some((following,followingIndex)=>
+          followingIndex+index+1>index+1 &&
+          !determiners.has(following) && !prepositions.has(following) &&
+          !auxiliaries.has(following) && !['and','or','but','nor','yet'].includes(following)
+        )
+      );
+    if((beginsLikeNounPhrase || hasBareNounPhraseStructure) && hasNounLikeHead) {
+      return {accepted:true,form:'noun-phrase',predicateType:'not-required-for-phrase',wordCount:tokens.length,contentWordCount:contentWordCount(tokens)};
+    }
     if(predicateIndex>=0 && !hasSubject) return {accepted:false,reason:'invalid-clause-subject-order'};
     return {accepted:false,reason:'unrecognized-grammatical-construction'};
   }
@@ -486,6 +503,24 @@
         if (!existing.matchingVerses.some(item => item.id === verse.id)) existing.matchingVerses.push(verse);
       }
     }
+    // Remove a longer candidate only when the union of strictly shorter
+    // searchable candidates already covers every verse it would add to the
+    // OR query. This is set coverage, not substring overlap: every candidate
+    // keeps its independently verified KJV verse set, and a useful fragment
+    // survives whenever it contributes even one additional verse.
+    const coveragePrunedCandidates = [];
+    const retainedCandidates = uniqueCandidates.filter(candidate => {
+      const candidateVerseIds = new Set(candidate.matchingVerses.map(verse => verse.id));
+      if (!candidateVerseIds.size) return true;
+      const shorterCoverage = new Set();
+      for (const other of uniqueCandidates) {
+        if (other === candidate || other.wordCount >= candidate.wordCount) continue;
+        for (const verse of other.matchingVerses) shorterCoverage.add(verse.id);
+      }
+      const fullyCovered = [...candidateVerseIds].every(id => shorterCoverage.has(id));
+      if (fullyCovered) coveragePrunedCandidates.push(candidate);
+      return !fullyCovered;
+    });
     const diagnostics = {
       ready:true,
       sentenceCount:units.length,
@@ -497,8 +532,11 @@
       rejectedByMultiVerseCoverageCount,
       discoveredClauseCount:candidates.length,
       rawCandidateCount:candidates.length,
-      retainedClauseCount:uniqueCandidates.length,
-      candidateCount:uniqueCandidates.length
+      duplicateQueryCollapsedCount:candidates.length - uniqueCandidates.length,
+      redundantCoveragePrunedCount:coveragePrunedCandidates.length,
+      redundantCoveragePrunedQueries:coveragePrunedCandidates.map(candidate=>candidate.criteriaQuery),
+      retainedClauseCount:retainedCandidates.length,
+      candidateCount:retainedCandidates.length
     };
     // A zero-candidate result is otherwise indistinguishable from a discovery
     // phase that never ran. Emit one compact service-worker diagnostic only
