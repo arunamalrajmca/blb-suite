@@ -233,9 +233,9 @@ function collectTestRecords(report) {
 }
 
 async function runShard(entries, index, directory, workers) {
+  const shardOriginalFirstEntry = entries[0];
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-audit-shard-'));
   const listPath = path.join(temp, 'tests.txt');
-  fs.writeFileSync(listPath, entries.join('\n') + '\n');
   const reportPath = path.join(process.cwd(), 'test-results/results.json');
   fs.rmSync(reportPath, { force: true });
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -244,17 +244,14 @@ async function runShard(entries, index, directory, workers) {
   const outputDirectory = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '-results');
   fs.rmSync(outputDirectory, { recursive: true, force: true });
   const logPath = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '.log');
-  let orderedEntries = entries;
   try {
     const previousLog = fs.readFileSync(logPath, 'utf8');
-    orderedEntries = prioritizePreviouslyFailingTests(entries, previousLog);
-    const prioritizedCount = orderedEntries.length - entries.length +
-      entries.filter((entry, position) => orderedEntries[position] !== entry).length;
-    if (orderedEntries !== entries && orderedEntries[0] !== entries[0]) {
+    entries = prioritizePreviouslyFailingTests(entries, previousLog);
+    if (entries.length && entries[0] !== shardOriginalFirstEntry) {
       console.log('Prior failed browser test(s) moved to the front of shard ' + index + ' for immediate retest.');
     }
   } catch {}
-  fs.writeFileSync(listPath, orderedEntries.join('\\n') + '\\n');
+  fs.writeFileSync(listPath, entries.join('\n') + '\n');
   const args = [cli, 'test', '--test-list', listPath, '--workers=' + workers, '--max-failures=0', '--output=' + outputDirectory];
 
   // The configured progress reporter emits START and completion lines for
