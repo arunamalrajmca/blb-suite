@@ -6718,7 +6718,7 @@ async function removeKjvVerseTextFromSelection(source, refs) {
   };
   let selectionWords = normalizeKjvPassageWords(remaining);
   let selectionNgrams = buildSelectionNgramIndex(selectionWords);
-  const closingCharacters = new Set(['"', "'", '”', '’', ')', ']']);
+  const closingCharacters = new Set(['"', "'", '”', '’', ')']);
 
   for (let refIndex = 0; refIndex < refs.length; refIndex++) {
     const verseText = getKjvVerseTextForSelectionRef(refs[refIndex]);
