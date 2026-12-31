@@ -548,7 +548,7 @@
       source,
       units,
       unitEvaluations,
-      candidates:uniqueCandidates,
+      candidates:retainedCandidates,
       diagnostics
     };
   }
