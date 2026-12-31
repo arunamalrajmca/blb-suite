@@ -82,8 +82,10 @@
     const pending = (async () => {
       const index = new Map();
       const separator = String.fromCharCode(0);
+      let maxVerseWordCount = 0;
       for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
         const verseWords = indexedContext.getVerseWords(verseIndex);
+        if (verseWords.length > maxVerseWordCount) maxVerseWordCount = verseWords.length;
         for (let position = 0; position < verseWords.length - 1; position++) {
           const key = verseWords[position] + separator + verseWords[position + 1];
           let postings = index.get(key);
@@ -95,6 +97,9 @@
         }
         if ((verseIndex & 255) === 255) await yieldToBackgroundEvents();
       }
+      // A source match cannot extend farther than the longest KJV verse.
+      // Expose that bound so repeated source contexts can be collapsed safely.
+      index.maxVerseWordCount = maxVerseWordCount;
       return index;
     })();
     kjvBigramPositionIndexCache.set(kjvVerses, pending);
@@ -298,10 +303,31 @@
         // at bounded work intervals (every 2,048 visits).
         let cooperativeWork=0;
         const separator=String.fromCharCode(0);
+        const maxVerseWordCount=indexedBigramPositionIndex.maxVerseWordCount || 1;
+        const distinctSourceStartsByBigram=new Map();
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
           if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
           const key=sourceWords[sourceStart]+separator+sourceWords[sourceStart+1];
+          let distinctStarts=distinctSourceStartsByBigram.get(key);
+          if(!distinctStarts) {
+            distinctStarts=new Map();
+            distinctSourceStartsByBigram.set(key,distinctStarts);
+          }
+          // Repeated article wording can contain thousands of identical
+          // bigrams. Expanding every occurrence against every KJV posting
+          // creates a Cartesian product even though the final Criteria
+          // candidates are deduplicated by exact phrase and verse. Two source
+          // positions with the same surrounding word window (bounded by the
+          // longest KJV verse) produce exactly the same possible maximal
+          // phrase matches, so retain one representative of each context.
+          const contextStart=Math.max(0,sourceStart-maxVerseWordCount);
+          const contextEnd=Math.min(sourceWords.length,sourceStart+maxVerseWordCount+2);
+          const contextSignature=sourceWords.slice(contextStart,contextEnd).join(separator);
+          if(!distinctStarts.has(contextSignature)) distinctStarts.set(contextSignature,sourceStart);
+        }
+        for(const [key,distinctStarts] of distinctSourceStartsByBigram) {
           const postings=indexedBigramPositionIndex.get(key)||[];
+          const sourceStarts=[...distinctStarts.values()];
           for(const encodedPosition of postings) {
             if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
             const verseIndex=Math.floor(encodedPosition/KJV_BIGRAM_POSITION_STRIDE);
@@ -311,12 +337,12 @@
               startsByPosition=new Map();
               sourceBigramStartsByVerse.set(verseIndex,startsByPosition);
             }
-            let sourceStarts=startsByPosition.get(verseStart);
-            if(!sourceStarts) {
-              sourceStarts=[];
-              startsByPosition.set(verseStart,sourceStarts);
+            let existingSourceStarts=startsByPosition.get(verseStart);
+            if(!existingSourceStarts) {
+              existingSourceStarts=[];
+              startsByPosition.set(verseStart,existingSourceStarts);
             }
-            sourceStarts.push(sourceStart);
+            for(const sourceStart of sourceStarts) existingSourceStarts.push(sourceStart);
           }
         }
         let inspected=0;
