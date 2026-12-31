@@ -249,7 +249,7 @@ test('failed tests are checkpointed and prioritized before unfinished tests on r
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-failed-test-priority-'));
   const list = path.join(directory, 'test-list.txt');
   const checkpoint = path.join(directory, 'checkpoints');
-  fs.writeFileSync(list, entries.join('\\n') + '\\n');
+  fs.writeFileSync(list, entries.join('\n') + '\n');
   const calls = [];
   let first = true;
   const executeShard = (tests, index) => {
