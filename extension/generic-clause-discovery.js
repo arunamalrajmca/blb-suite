@@ -456,6 +456,7 @@
           contentWordCount:grammar.contentWordCount,
           criteriaQuery:'"' + relevance.text + '"',
           matchingVerses:relevance.verses,
+          grammaticality:grammar,
           qualityReasons:[
             'grammar assessment is advisory (' + grammar.form + ')',
             'grammatical acceptability assessed without requiring semantic completeness',
@@ -504,6 +505,12 @@
       const shorterCoverage = new Set();
       for (const other of uniqueCandidates) {
         if (other === candidate || other.wordCount >= candidate.wordCount) continue;
+        // Only independently well-formed shorter constructions can make a
+        // longer construction redundant. A matching fragment such as
+        // "after me" or "were created" must not erase a complete KJV clause.
+        // Grammar remains advisory for extraction; it is used here only to
+        // distinguish actual shorter clauses/phrases from incidental spans.
+        if (other.grammaticality?.accepted !== true) continue;
         for (const verse of other.matchingVerses) shorterCoverage.add(verse.id);
       }
       const fullyCovered = [...candidateVerseIds].every(id => shorterCoverage.has(id));
