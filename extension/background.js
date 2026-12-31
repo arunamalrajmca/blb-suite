@@ -6820,6 +6820,14 @@ async function removeKjvVerseTextFromSelectionAsync(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
+  // Keep the established exact remover for ordinary selections. The indexed
+  // asynchronous path is reserved for genuinely long pasted selections, where
+  // the original nested scan can monopolize the MV3 worker. This preserves
+  // existing boundary and tie-breaking behavior for normal user selections.
+  if (normalizeKjvPassageWords(remaining).length <= 256) {
+    return removeKjvVerseTextFromSelection(remaining, refs);
+  }
+
   const regexMetaCharacters = new Set([
     '.', '*', '+', '?', '^', String.fromCharCode(36), '{', '}', '(', ')', '|', '[', ']',
     String.fromCharCode(92)
