@@ -6085,30 +6085,82 @@ function normalizeMixedReferenceResidualText(text) {
     .trim();
 }
 
+const citedVerseWordingExcluderCache = new WeakMap();
 function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
-  const excluded = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
-    .map(text => normalizeKjvPassageWords(text))
-    .filter(words => words.length >= KJV_PASSAGE_MIN_WORDS);
-  return text => {
-    const candidate = normalizeKjvPassageWords(text);
-    // Preserve the established conservative boundary: two-word fragments and
-    // substantial runs are excluded, while independent 3-4 word prose is not
-    // suppressed solely because it also occurs inside a cited verse.
-    if (!candidate.length || !excluded.length ||
-        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) return false;
-    return excluded.some(verseWords => {
-      if (candidate.length > verseWords.length) return false;
-      outer: for (let i = 0; i <= verseWords.length - candidate.length; i++) {
-        for (let j = 0; j < candidate.length; j++) {
-          if (candidate[j] !== verseWords[i + j]) continue outer;
-        }
-        return true;
-      }
-      return false;
-    });
-  };
-}
+  const cacheKey = Array.isArray(excludedVerseTexts) ? excludedVerseTexts : null;
+  if (cacheKey && citedVerseWordingExcluderCache.has(cacheKey)) {
+    return citedVerseWordingExcluderCache.get(cacheKey);
+  }
 
+  // Candidate phrases are excluded only when they are 2 words or at least
+  // KJV_CITED_VERSE_MIN_EXCLUSION_WORDS long. Index those exact seeds once:
+  // two-word candidates are decided directly by their pair, while longer
+  // candidates use their first five-word seed to narrow verification to the
+  // small set of cited verses that could contain the complete phrase.
+  const verseEntries = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
+    .map(text => {
+      const words = normalizeKjvPassageWords(text);
+      return words.length >= KJV_PASSAGE_MIN_WORDS
+        ? {words, normalizedText:' ' + words.join(' ') + ' '}
+        : null;
+    })
+    .filter(Boolean);
+  const verseIndexesByTwoGram = new Map();
+  const verseIndexesByFiveGram = new Map();
+  const addVerseSeed = (index, key, entry, seen) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    let entries = index.get(key);
+    if (!entries) {
+      entries = [];
+      index.set(key, entries);
+    }
+    entries.push(entry);
+  };
+
+  for (const entry of verseEntries) {
+    const seenTwoGrams = new Set();
+    for (let i = 0; i < entry.words.length - 1; i++) {
+      addVerseSeed(
+        verseIndexesByTwoGram,
+        entry.words[i] + ' ' + entry.words[i + 1],
+        entry,
+        seenTwoGrams
+      );
+    }
+    if (entry.words.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) {
+      const seenFiveGrams = new Set();
+      for (let i = 0; i <= entry.words.length - KJV_CITED_VERSE_MIN_EXCLUSION_WORDS; i++) {
+        addVerseSeed(
+          verseIndexesByFiveGram,
+          entry.words.slice(i, i + KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' '),
+          entry,
+          seenFiveGrams
+        );
+      }
+    }
+  }
+
+  const isExcluded = text => {
+    const candidate = normalizeKjvPassageWords(text);
+    if (!candidate.length ||
+        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) {
+      return false;
+    }
+    if (candidate.length === 2) {
+      return (verseIndexesByTwoGram.get(candidate.join(' '))?.length || 0) > 0;
+    }
+    if (candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) return false;
+    const seed = candidate.slice(0, KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' ');
+    const possibleVerses = verseIndexesByFiveGram.get(seed) || [];
+    if (!possibleVerses.length) return false;
+    const phrase = ' ' + candidate.join(' ') + ' ';
+    return possibleVerses.some(entry => entry.normalizedText.includes(phrase));
+  };
+
+  if (cacheKey) citedVerseWordingExcluderCache.set(cacheKey, isExcluded);
+  return isExcluded;
+}
 function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // Apply the same cited-verse exclusion to every Criteria candidate source.
