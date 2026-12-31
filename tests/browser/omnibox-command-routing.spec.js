@@ -119,22 +119,25 @@ test.describe('remaining omnibox command routing', () => {
   test('explicit omnibox version suffixes navigate to KJV without activating Parallel view', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const originalRecordStudyEntry = recordStudyEntry;
-      const originalUpdate = chrome.tabs.update;
+      const originalOpenOmniboxDestination = openOmniboxDestination;
       const navigations = [];
       try {
-        chrome.tabs.update = async details => { navigations.push(details.url); return {}; };
+        openOmniboxDestination = async (url, disposition) => {
+          navigations.push({url, disposition});
+          return true;
+        };
         recordStudyEntry = async () => {};
         await handleBCommand('Rom2 2 NIV', 'newBackgroundTab');
         await handleBCommand('Romans 2:2', 'currentTab');
         return navigations;
       } finally {
         recordStudyEntry = originalRecordStudyEntry;
-        chrome.tabs.update = originalUpdate;
+        openOmniboxDestination = originalOpenOmniboxDestination;
       }
     });
     expect(result).toEqual([
-      'https://www.blueletterbible.org/kjv/rom/2/2/',
-      'https://www.blueletterbible.org/kjv/rom/2/2/'
+      {url:'https://www.blueletterbible.org/kjv/rom/2/2/', disposition:'newBackgroundTab'},
+      {url:'https://www.blueletterbible.org/kjv/rom/2/2/', disposition:'currentTab'}
     ]);
   });
 
