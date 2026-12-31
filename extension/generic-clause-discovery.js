@@ -335,13 +335,13 @@
       (b.length/statementWords.length)-(a.length/statementWords.length) ||
       b.length-a.length || a.start-b.start || b.verses.length-a.verses.length
     );
-    const best=ranked[0]||null;
-    // A candidate must itself be predominantly Scripture wording. A valid
-    // grammatical sentence containing a short KJV fragment is not a
-    // Scripture candidate merely because that fragment overlaps the verse.
-    // Allow a small amount of grammatical framing (for example, an opening
-    // "that"), but require the matched KJV span to cover at least 80% of the
-    // discovered construction.
+    // Prefer a match covering at least 80% of the discovered construction.
+    // Only when no such match exists may discovery fall back to the strongest
+    // exact multiword substring; the extracted substring is then the candidate
+    // itself and consists entirely of KJV wording. Other callers retain their
+    // stricter minimumCoverage requirement.
+    const coverageQualified=ranked.find(item=>item.length/statementWords.length>=0.8)||null;
+    const best=coverageQualified || (minimumCoverage===0 ? ranked[0]||null : null);
     if(!best || best.length/statementWords.length<minimumCoverage) return null;
     // KJV corpus matching, not a hand-maintained vocabulary list, determines
     // whether the candidate contains searchable Scripture wording.
