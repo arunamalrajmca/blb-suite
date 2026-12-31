@@ -23,7 +23,7 @@ test('quoted normal b single-result path checks direct verse before native quote
   assert(start >= 0 && end > start, 'quoted b handler block missing');
   const quotedBlock = omniboxBgSource.slice(start, end);
   assert(quotedBlock.includes('const singleMatch = findSingleKjvPhraseMatch(phrase)'), 'quoted path must use single-result resolver');
-  assert(quotedBlock.includes("await openSingleKjvVerse(singleMatch, 'currentTab')"), 'quoted single-result path must open the verse directly');
+  assert(quotedBlock.includes('await openSingleKjvVerse(singleMatch, disposition)'), 'quoted single-result path must preserve the omnibox tab disposition');
   assert(quotedBlock.includes('buildBlbCriteriaSearchUrl(phrase)'), 'quoted fallback must use the shared exact-phrase URL builder');
   assert(quotedBlock.includes('chrome.tabs.update({url:'), 'quoted fallback must retain native search');
 });
