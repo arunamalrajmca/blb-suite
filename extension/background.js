@@ -6704,20 +6704,34 @@ async function removeKjvVerseTextFromSelection(source, refs) {
     remaining = remaining.replace(referencePattern, ' ');
   }
 
-  // Find the longest contiguous wording shared with each cited verse, but
-  // first use an exact minimum-length n-gram index to skip verses that cannot
-  // possibly contain a removable overlap. This avoids comparing a long article
-  // against every one of its hundreds of unrelated citations.
+  // Preserve the exact longest-overlap decision while avoiding an O(selection ×
+  // verse) scan for every citation. A shared threshold-length n-gram proves
+  // that a removable long overlap may exist; if none exists, the indexed
+  // shorter n-grams locate the best 2–4 word overlap without dynamic programming.
   const minimumOverlapWords = Math.max(2, Number(KJV_PASSAGE_MIN_WORDS) || 2);
-  const buildSelectionNgramIndex = words => {
-    const index = new Set();
-    for (let i = 0; i <= words.length - minimumOverlapWords; i++) {
-      index.add(words.slice(i, i + minimumOverlapWords).join(' '));
+  const longOverlapWords = Math.max(
+    minimumOverlapWords,
+    Number(KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) || minimumOverlapWords
+  );
+  const buildSelectionNgramIndexes = words => {
+    const indexes = new Map();
+    for (let length = minimumOverlapWords; length <= longOverlapWords; length++) {
+      const positionsByPhrase = new Map();
+      for (let i = 0; i <= words.length - length; i++) {
+        const phrase = words.slice(i, i + length).join(' ');
+        let positions = positionsByPhrase.get(phrase);
+        if (!positions) {
+          positions = [];
+          positionsByPhrase.set(phrase, positions);
+        }
+        positions.push(i);
+      }
+      indexes.set(length, positionsByPhrase);
     }
-    return index;
+    return indexes;
   };
   let selectionWords = normalizeKjvPassageWords(remaining);
-  let selectionNgrams = buildSelectionNgramIndex(selectionWords);
+  let selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
   const closingCharacters = new Set(['"', "'", '”', '’', ')']);
 
   for (let refIndex = 0; refIndex < refs.length; refIndex++) {
@@ -6726,16 +6740,19 @@ async function removeKjvVerseTextFromSelection(source, refs) {
       const verseWords = normalizeKjvPassageWords(verseText);
       if (selectionWords.length >= minimumOverlapWords &&
           verseWords.length >= minimumOverlapWords) {
-        let hasPossibleOverlap = false;
-        for (let j = 0; j <= verseWords.length - minimumOverlapWords; j++) {
-          if (selectionNgrams.has(verseWords.slice(j, j + minimumOverlapWords).join(' '))) {
-            hasPossibleOverlap = true;
-            break;
+        let hasLongOverlap = false;
+        const longIndex = selectionNgramIndexes.get(longOverlapWords);
+        if (longIndex && verseWords.length >= longOverlapWords) {
+          for (let j = 0; j <= verseWords.length - longOverlapWords; j++) {
+            if (longIndex.has(verseWords.slice(j, j + longOverlapWords).join(' '))) {
+              hasLongOverlap = true;
+              break;
+            }
           }
         }
 
-        if (hasPossibleOverlap) {
-          let best = null;
+        let best = null;
+        if (hasLongOverlap) {
           let previous = new Uint32Array(verseWords.length + 1);
           let current = new Uint32Array(verseWords.length + 1);
           for (let i = 0; i < selectionWords.length; i++) {
@@ -6744,7 +6761,7 @@ async function removeKjvVerseTextFromSelection(source, refs) {
               if (selectionWords[i] !== verseWords[j]) continue;
               const length = previous[j] + 1;
               current[j + 1] = length;
-              if (!best || length > best.length) best = {start:i - length + 1, length};
+              if (!best || length > best.length) best = {start:i - length + 1, length, verseStart:j - length + 1};
             }
             const previousRow = previous;
             previous = current;
@@ -6753,29 +6770,48 @@ async function removeKjvVerseTextFromSelection(source, refs) {
               await new Promise(resolve => setTimeout(resolve, 0));
             }
           }
-
-          if (best) {
-            const words = selectionWords.slice(best.start, best.start + best.length);
-            const tokenPattern = new RegExp(
-              '(?<![A-Za-z0-9])' + words.join('[^A-Za-z0-9]+') + '(?![A-Za-z0-9])',
-              'i'
-            );
-            let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
-            if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
-              const match = remaining.match(tokenPattern);
-              if (match && match.index != null) {
-                const before = remaining.slice(0, match.index).trimEnd();
-                let boundaryIndex = before.length - 1;
-                while (boundaryIndex >= 0 && closingCharacters.has(before[boundaryIndex])) boundaryIndex--;
-                const precedingCharacter = before.slice(0, boundaryIndex + 1).trimEnd().slice(-1);
-                removeMatch = !precedingCharacter || '.!?;:—–-'.includes(precedingCharacter);
+        } else {
+          // No match at the unconditional-removal threshold. Find the longest
+          // shorter overlap (2–4 words) by exact indexed lookup, retaining the
+          // original earliest-selection-position / earliest-verse-position tie break.
+          for (let length = Math.min(longOverlapWords - 1, verseWords.length, selectionWords.length);
+               length >= minimumOverlapWords && !best;
+               length--) {
+            const positionsByPhrase = selectionNgramIndexes.get(length);
+            if (!positionsByPhrase) continue;
+            for (let j = 0; j <= verseWords.length - length; j++) {
+              const positions = positionsByPhrase.get(verseWords.slice(j, j + length).join(' '));
+              if (!positions?.length) continue;
+              const start = positions[0];
+              if (!best || start < best.start ||
+                  (start === best.start && j < best.verseStart)) {
+                best = {start, length, verseStart:j};
               }
             }
-            if (removeMatch) {
-              remaining = remaining.replace(tokenPattern, ' ');
-              selectionWords = normalizeKjvPassageWords(remaining);
-              selectionNgrams = buildSelectionNgramIndex(selectionWords);
+          }
+        }
+
+        if (best) {
+          const words = selectionWords.slice(best.start, best.start + best.length);
+          const tokenPattern = new RegExp(
+            '(?<![A-Za-z0-9])' + words.join('[^A-Za-z0-9]+') + '(?![A-Za-z0-9])',
+            'i'
+          );
+          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+            const match = remaining.match(tokenPattern);
+            if (match && match.index != null) {
+              const before = remaining.slice(0, match.index).trimEnd();
+              let boundaryIndex = before.length - 1;
+              while (boundaryIndex >= 0 && closingCharacters.has(before[boundaryIndex])) boundaryIndex--;
+              const precedingCharacter = before.slice(0, boundaryIndex + 1).trimEnd().slice(-1);
+              removeMatch = !precedingCharacter || '.!?;:—–-'.includes(precedingCharacter);
             }
+          }
+          if (removeMatch) {
+            remaining = remaining.replace(tokenPattern, ' ');
+            selectionWords = normalizeKjvPassageWords(remaining);
+            selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
           }
         }
       }
