@@ -6705,7 +6705,58 @@ async function removeKjvVerseTextFromSelection(source, refs) {
   // length and could monopolize the MV3 worker long enough to lose the
   // sendResponse channel. Longest common substring DP preserves the exact
   // longest-run result and its first-match tie-breaking in O(S × V).
+  const minimumOverlapWords = Math.max(2, Number(KJV_PASSAGE_MIN_WORDS) || 2);
+  const buildSelectionNgramIndex = words => {
+    const index = new Set();
+    for (let i = 0; i <= words.length - minimumOverlapWords; i++) {
+      index.add(words.slice(i, i + minimumOverlapWords).join(' '));
+    }
+    return index;
+  };
   let selectionWords = normalizeKjvPassageWords(remaining);
+  let selectionNgrams = buildSelectionNgramIndex(selectionWords);
+  for (let refIndex = 0; refIndex < refs.length; refIndex++) {
+    const ref = refs[refIndex];
+    const verseText = getKjvVerseTextForSelectionRef(ref);
+    if (verseText) {
+      const verseWords = normalizeKjvPassageWords(verseText);
+      if (selectionWords.length >= minimumOverlapWords &&
+          verseWords.length >= minimumOverlapWords) {
+        // If the cited verse shares no contiguous minimum-length phrase with
+        // the selection, no removable overlap can exist. This exact filter
+        // avoids running the longest-common-substring DP against hundreds of
+        // unrelated cited verses in long numbered articles.
+        let hasPossibleOverlap = false;
+        for (let j = 0; j <= verseWords.length - minimumOverlapWords; j++) {
+          if (selectionNgrams.has(verseWords.slice(j, j + minimumOverlapWords).join(' '))) {
+            hasPossibleOverlap = true;
+            break;
+          }
+        }
+        if (hasPossibleOverlap) {
+          let best = null;
+          let previous = new Uint32Array(verseWords.length + 1);
+          let current = new Uint32Array(verseWords.length + 1);
+          for (let i = 0; i < selectionWords.length; i++) {
+            current.fill(0);
+            for (let j = 0; j < verseWords.length; j++) {
+              if (selectionWords[i] !== verseWords[j]) continue;
+              const length = previous[j] + 1;
+              current[j + 1] = length;
+              if (!best || length > best.length) best = {start:i - length + 1, length};
+            }
+            const previousRow = previous;
+            previous = current;
+            current = previousRow;
+            // Very large selections also yield inside an individual DP scan.
+            if (selectionWords.length > 8192 && (i & 2047) === 2047) {
+              await new Promise(resolve => setTimeout(resolve, 0));
+            }
+          }
+
+          if (best) {
+            const words = selectionWords.slice(best.start, best.start + best.length);
+            const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\  let selectionWords = normalizeKjvPassageWords(remaining);
   for (let refIndex = 0; refIndex < refs.length; refIndex++) {
     const ref = refs[refIndex];
     const verseText = getKjvVerseTextForSelectionRef(ref);
@@ -6747,6 +6798,29 @@ async function removeKjvVerseTextFromSelection(source, refs) {
           if (removeMatch) {
             remaining = remaining.replace(re, ' ');
             selectionWords = normalizeKjvPassageWords(remaining);
+          }
+        }
+      }
+    }
+
+    // Let the browser service worker process pending extension messages and
+    // lifecycle events while large multi-reference selections are reconciled.
+    if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
+  }')).join('[^A-Za-z0-9]+');
+            const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
+            let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+            if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+              const match = remaining.match(re);
+              if (match && match.index != null) {
+                const before = remaining.slice(0, match.index).trimEnd();
+                removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
+              }
+            }
+            if (removeMatch) {
+              remaining = remaining.replace(re, ' ');
+              selectionWords = normalizeKjvPassageWords(remaining);
+              selectionNgrams = buildSelectionNgramIndex(selectionWords);
+            }
           }
         }
       }
