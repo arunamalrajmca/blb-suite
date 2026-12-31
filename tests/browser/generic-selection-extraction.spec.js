@@ -2400,7 +2400,7 @@ test('generic KJV discovery retains the complete phrase and adds comma and semic
   ]));
 });
 
-test('generic KJV discovery expands only at separators present in the matched KJV verse', async ({ extensionWorker }) => {
+test('generic KJV discovery retains complete and overlapping exact KJV phrases', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -2409,7 +2409,16 @@ test('generic KJV discovery expands only at separators present in the matched KJ
     );
     return discovery.candidates.map(item=>item.criteriaQuery);
   });
-  expect(result).toEqual(['"the just shall live by faith"']);
+  expect(result).toEqual(expect.arrayContaining([
+    '"the just shall live by faith"',
+    '"the just shall live by"',
+    '"the just shall"',
+    '"the just"',
+    '"shall live by"',
+    '"shall live"',
+    '"live by"',
+    '"by faith"'
+  ]));
 });
 
 test('generic KJV discovery recognizes and/or as separators without dropping the complete phrase', async ({ extensionWorker }) => {
