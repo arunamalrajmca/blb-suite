@@ -439,13 +439,12 @@
           contentWordCount:contentWordCount(words(clause))
         };
         if (grammaticalAssessment.accepted) grammaticalClauseCount++;
-        // Prefer a construction whose own wording is predominantly KJV. If the
-        // construction contains a shorter exact KJV phrase, retain that phrase
-        // as its own multiword candidate rather than discarding it because the
-        // surrounding source wording is not Scripture. The extracted candidate
-        // itself is then 100% matched KJV wording.
-        const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext) ||
-          await validateKjvRelevance(clause, kjvVerses, indexedContext, 0);
+        // Find the strongest contiguous multiword KJV phrase within this
+        // discovered construction in one corpus pass. If the full construction
+        // does not meet the 80% threshold, the extracted exact KJV substring is
+        // still a valid candidate in its own right (100% KJV wording); unrelated
+        // surrounding source words must not hide it.
+        const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext, 0);
         if (relevance) kjvRelevantClauseCount++;
         if (relevance?.verses?.length === 1) singleVerseMatchCount++;
         if (relevance?.verses?.length > 1) {
