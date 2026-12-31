@@ -1243,7 +1243,7 @@ test("four-worker lifecycle contention stress schedules four independent browser
   assert.match(block, /for round in 1 2/);
   assert.match(block, /round-\$round\.complete/);
   assert.match(block, /Reusing passed four-worker lifecycle contention round/);
-  assert.match(block, /--workers=4 --max-failures=1 --reporter=line/);
+  assert.match(block, /--workers=4 --max-failures=0 --reporter=line/);
 });
 
 test("performance batching retains interleaved paired samples with a fresh Chromium profile per sample", () => {

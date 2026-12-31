@@ -200,7 +200,7 @@ jobs:
                 continue
               fi
               printf '[round %s/2] four-worker lifecycle contention stress\n' "$round"
-              npx playwright test "${test_files[@]}" --grep "$grep_pattern" --workers=4 --max-failures=1 --reporter=line
+              npx playwright test "${test_files[@]}" --grep "$grep_pattern" --workers=4 --max-failures=0 --reporter=line
               touch "$marker"
             done
       - name: Prepare exact PR-base performance baseline
@@ -278,7 +278,7 @@ jobs:
                 return 0
               fi
               printf '[%s/22] Running selection %s sample %s/11\n' "$progress" "$variant" "$sample"
-              BLB_EXTENSION_PATH="$extension" BLB_PERF_OUTPUT="$output" BLB_PERF_SCENARIO=selection BLB_PERF_SAMPLE="$sample" BLB_PERF_VARIANT="$variant" npx playwright test tests/browser/performance.spec.js --workers=1 --max-failures=1 --reporter=line
+              BLB_EXTENSION_PATH="$extension" BLB_PERF_OUTPUT="$output" BLB_PERF_SCENARIO=selection BLB_PERF_SAMPLE="$sample" BLB_PERF_VARIANT="$variant" npx playwright test tests/browser/performance.spec.js --workers=1 --max-failures=0 --reporter=line
             }
             for ((sample=1; sample<=11; sample++)); do
               if (( sample % 2 == 1 )); then
