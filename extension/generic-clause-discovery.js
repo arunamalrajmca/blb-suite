@@ -333,7 +333,7 @@
     }
     const ranked=[...matchesByText.values()].sort((a,b)=>
       (b.length/statementWords.length)-(a.length/statementWords.length) ||
-      b.length-a.length || b.verses.length-a.verses.length
+      b.length-a.length || a.start-b.start || b.verses.length-a.verses.length
     );
     const best=ranked[0]||null;
     // A candidate must itself be predominantly Scripture wording. A valid
