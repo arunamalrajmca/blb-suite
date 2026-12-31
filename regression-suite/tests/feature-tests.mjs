@@ -25,7 +25,7 @@ test('quoted normal b single-result path checks direct verse before native quote
   assert(quotedBlock.includes('const singleMatch = findSingleKjvPhraseMatch(phrase)'), 'quoted path must use single-result resolver');
   assert(quotedBlock.includes('await openSingleKjvVerse(singleMatch, disposition)'), 'quoted single-result path must preserve the omnibox tab disposition');
   assert(quotedBlock.includes('buildBlbCriteriaSearchUrl(phrase)'), 'quoted fallback must use the shared exact-phrase URL builder');
-  assert(quotedBlock.includes('chrome.tabs.update({url:'), 'quoted fallback must retain native search');
+  assert(quotedBlock.includes('await openOmniboxDestination(criteriaUrl, disposition)'), 'quoted fallback must preserve the omnibox tab disposition');
 });
 test('b cs single-result phrase resolves directly while multi-result remains MultiVerse', () => {
   const one = csCtx.BLBCaseSensitiveCore.searchCaseSensitiveCorpus('adoption to wit', csCtx.KJV_CORPUS_ORIGINAL_CASE, csCtx.KJV_CORPUS_CASE_VERSE_INDEX);
@@ -135,7 +135,7 @@ test('b dict routes bare, multiword, and invalid input home; one alphabetic word
   assert(route.includes('/^[A-Za-z]+$/.test(word)'), 'dictionary route must accept only a single alphabetic word');
   assert(route.includes("'https://webstersdictionary1828.com/Dictionary/' + encodeURIComponent(word)"), 'valid word entry destination missing');
   assert(route.includes("'https://webstersdictionary1828.com/'"), 'bare, multiword, or invalid input must route to Webster homepage');
-  assert(route.includes('await chrome.tabs.update({url});'), 'dictionary route must open selected destination');
+  assert(route.includes('await openOmniboxDestination(url, disposition || \'currentTab\')'), 'dictionary route must preserve the requested tab disposition');
   assert(route.includes('return;'), 'dict prefix must not fall through to Bible search');
 });
 test('Omnibox command path remains wired', () => {
