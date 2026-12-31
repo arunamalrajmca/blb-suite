@@ -332,8 +332,6 @@
     // "that"), but require the matched KJV span to cover at least 80% of the
     // discovered construction.
     if(!best || best.length/statementWords.length<0.8) return null;
-    const matchedWords=words(best.text);
-
     // KJV corpus matching, not a hand-maintained vocabulary list, determines
     // whether the candidate contains searchable Scripture wording.
     return best;
