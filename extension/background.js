@@ -6686,12 +6686,12 @@ function getKjvVerseTextForSelectionRef(ref) {
   return parts.join(' ').trim() || null;
 }
 
-function removeKjvVerseTextFromSelection(source, refs) {
+async function removeKjvVerseTextFromSelection(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
-  // Remove the explicit reference text first. This prevents the reference
-  // itself from becoming part of the KJV contiguous-text search below.
+  // Remove explicit reference labels before comparing selected prose with
+  // cited verse wording. Keep the existing longest-contiguous-overlap rules.
   const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
     .sort((a,b) => b.length - a.length);
   for (const refText of referenceTexts) {
@@ -6699,51 +6699,63 @@ function removeKjvVerseTextFromSelection(source, refs) {
     remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
   }
 
-  // The selected paragraph may contain only part of a cited verse. Find the
-  // longest contiguous KJV word run shared by the selection and each cited
-  // verse, then remove that run from the search source. This exclusion is
-  // deliberately reference-scoped: unrelated paragraph wording remains.
-  for (const ref of refs) {
+  // The previous nested start-position/verse-position scan repeatedly
+  // extended the same matching runs. On long numbered articles with hundreds
+  // of citations this multiplied work by selectionWords × verseWords × run
+  // length and could monopolize the MV3 worker long enough to lose the
+  // sendResponse channel. Longest common substring DP preserves the exact
+  // longest-run result and its first-match tie-breaking in O(S × V).
+  let selectionWords = normalizeKjvPassageWords(remaining);
+  for (let refIndex = 0; refIndex < refs.length; refIndex++) {
+    const ref = refs[refIndex];
     const verseText = getKjvVerseTextForSelectionRef(ref);
-    if (!verseText) continue;
-    const selectionWords = normalizeKjvPassageWords(remaining);
-    const verseWords = normalizeKjvPassageWords(verseText);
-    if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) continue;
+    if (verseText) {
+      const verseWords = normalizeKjvPassageWords(verseText);
+      if (selectionWords.length >= KJV_PASSAGE_MIN_WORDS &&
+          verseWords.length >= KJV_PASSAGE_MIN_WORDS) {
+        let best = null;
+        let previous = new Uint32Array(verseWords.length + 1);
+        for (let i = 0; i < selectionWords.length; i++) {
+          const current = new Uint32Array(verseWords.length + 1);
+          for (let j = 0; j < verseWords.length; j++) {
+            if (selectionWords[i] !== verseWords[j]) continue;
+            const length = previous[j] + 1;
+            current[j + 1] = length;
+            if (!best || length > best.length) best = {start:i - length + 1, length};
+          }
+          previous = current;
+          // A single exceptionally long selected paragraph must also yield
+          // during the DP scan, not only between cited references.
+          if ((i & 127) === 127) await new Promise(resolve => setTimeout(resolve, 0));
+        }
 
-    let best = null;
-    for (let i = 0; i < selectionWords.length; i++) {
-      for (let j = 0; j < verseWords.length; j++) {
-        if (selectionWords[i] !== verseWords[j]) continue;
-        let k = 0;
-        while (i + k < selectionWords.length && j + k < verseWords.length && selectionWords[i + k] === verseWords[j + k]) k++;
-        if (!best || k > best.length) best = {start:i, length:k};
+        if (best) {
+          const words = selectionWords.slice(best.start, best.start + best.length);
+          const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
+          const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
+          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+            const match = remaining.match(re);
+            if (match && match.index != null) {
+              const before = remaining.slice(0, match.index).trimEnd();
+              removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
+            }
+          }
+          if (removeMatch) {
+            remaining = remaining.replace(re, ' ');
+            selectionWords = normalizeKjvPassageWords(remaining);
+          }
+        }
       }
     }
-    if (!best) continue;
 
-    const words = selectionWords.slice(best.start, best.start + best.length);
-    const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
-    const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
-    // A short overlap is cited-verse wording only when it begins at a sentence
-    // boundary (for example, "John 14:6. The way ..."). Mid-sentence two- to
-    // four-word overlaps can be independently authored prose, so leave those
-    // in place and let the Criteria-stage exclusion guard handle substantial
-    // cited-verse runs.
-    let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
-    if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
-      const match = remaining.match(re);
-      if (match && match.index != null) {
-        const before = remaining.slice(0, match.index).trimEnd();
-        removeMatch = !before || /[.!?;:—–-][\s\"'”’)]*$/.test(before);
-      }
-    }
-    if (!removeMatch) continue;
-    remaining = remaining.replace(re, ' ');
+    // Let the browser service worker process pending extension messages and
+    // lifecycle events while large multi-reference selections are reconciled.
+    if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
   }
 
   return normalizeSelectedScriptureText(remaining);
 }
-
 function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts = []) {
   const words = normalizeKjvPassageWords(selectionText);
   if (words.length < 2) return null;
@@ -6874,7 +6886,7 @@ async function classifySelectionForBlb(selectionText) {
     .map(ref => getKjvVerseTextForSelectionRef(ref))
     .filter(Boolean) : [];
   if (extractedRefs.length && hasResidualWords) {
-    remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
+    remainingText = await removeKjvVerseTextFromSelection(remainingText, extractedRefs);
   }
   if (extractedRefs.length) {
     remainingText = normalizeMixedReferenceResidualText(remainingText);
@@ -7225,7 +7237,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7319,7 +7331,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvVerseCorpusLoaded();
 
     const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelection(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7431,7 +7443,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const excludedVerseTexts = contextualRefs
         .map(ref => getKjvVerseTextForSelectionRef(ref))
         .filter(Boolean);
-      let residualText = removeKjvVerseTextFromSelection(text, contextualRefs);
+      let residualText = await removeKjvVerseTextFromSelection(text, contextualRefs);
       residualText = removeQuotedTextFromSelection(residualText);
       const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
 
