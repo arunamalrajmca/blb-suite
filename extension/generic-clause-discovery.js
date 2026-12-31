@@ -181,12 +181,23 @@
     const separatorValidationCache=new Map();
     const units=sentenceUnits(source);
     const byQuery=new Map();
+    const diagnosticMatchesByQuery=new Map();
     const unitEvaluations=[];
     let evaluatedPhraseCount=0, rawCandidateCount=0, exactKjvMatchCount=0, separatorExpansionCount=0;
 
     const addCandidate=(phrase,unit,index,kind,relevance)=>{
-      if(!relevance?.verses?.length || relevance.verses.every(verse=>excludedVerseIds.has(verse.id))) return;
+      if(!relevance?.verses?.length) return;
       const criteriaQuery='"'+relevance.text+'"';
+      // Record exact KJV relevance before MultiVerse coverage filtering so
+      // diagnostics distinguish "no KJV match" from "all matches covered".
+      if(!diagnosticMatchesByQuery.has(criteriaQuery)) {
+        const fullyCovered=relevance.verses.every(verse=>excludedVerseIds.has(verse.id));
+        diagnosticMatchesByQuery.set(criteriaQuery,{
+          multiVerse:relevance.verses.length>1,
+          rejectedByMultiVerseCoverage:relevance.verses.length>1 && fullyCovered
+        });
+      }
+      if(relevance.verses.every(verse=>excludedVerseIds.has(verse.id))) return;
       const existing=byQuery.get(criteriaQuery);
       if(existing) {
         for(const verse of relevance.verses) if(!existing.matchingVerses.some(item=>item.id===verse.id)) existing.matchingVerses.push(verse);
@@ -375,8 +386,8 @@
       ready:true,sentenceCount:units.length,evaluatedClauseCount:evaluatedPhraseCount,
       grammaticalClauseCount:0,kjvRelevantClauseCount:exactKjvMatchCount,
       singleVerseMatchCount:candidates.filter(item=>item.matchingVerses.length===1).length,
-      multiVerseClauseCount:candidates.filter(item=>item.matchingVerses.length>1).length,
-      rejectedByMultiVerseCoverageCount:0,
+      multiVerseClauseCount:[...diagnosticMatchesByQuery.values()].filter(item=>item.multiVerse).length,
+      rejectedByMultiVerseCoverageCount:[...diagnosticMatchesByQuery.values()].filter(item=>item.rejectedByMultiVerseCoverage).length,
       // "Discovered" counts usable candidate phrases after exact-match and
       // MultiVerse-coverage filtering. evaluatedClauseCount/rawCandidateCount
       // preserve the number of maximal spans inspected during extraction.
