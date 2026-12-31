@@ -432,32 +432,11 @@
       const unit=units[index];
       const discoveredSpans=await findMatchingSpans(unit);
       rawCandidateCount+=discoveredSpans.length;
-      // A source word that occurs only once cannot be assigned to multiple
-      // extracted phrases. Prefer the longest exact KJV span, then source order,
-      // and reserve its unique source-word positions before considering overlaps.
-      const sourceWords=words(unit);
-      const sourceWordCounts=new Map();
-      for(const word of sourceWords) sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
-      const orderedSpans=discoveredSpans.slice().sort((a,b)=>
-        (b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text)
+      // Keep every exact KJV span. A source occurrence may legitimately
+      // participate in more than one independently valid phrase or clause.
+      const spans=discoveredSpans.slice().sort((a,b)=>
+        a.start-b.start||a.end-b.end||a.text.localeCompare(b.text)
       );
-      const spans=[];
-      const claimedSpanUniquePositions=new Set();
-      for(const span of orderedSpans) {
-        let conflicts=false;
-        for(let position=span.start;position<span.end;position++) {
-          if(sourceWordCounts.get(sourceWords[position])===1 && claimedSpanUniquePositions.has(position)) {
-            conflicts=true;
-            break;
-          }
-        }
-        if(conflicts) continue;
-        spans.push(span);
-        for(let position=span.start;position<span.end;position++) {
-          if(sourceWordCounts.get(sourceWords[position])===1) claimedSpanUniquePositions.add(position);
-        }
-      }
-      spans.sort((a,b)=>a.start-b.start||a.end-b.end);
       const evaluations=[];
       // A verse can contain several overlapping source spans. Separator
       // expansion depends on the verse wording and source unit, not on how
@@ -487,34 +466,10 @@
           const verseEntry=verseWordingById.get(verseMatch.id);
           separatorOccurrences.push(...verseDelimitedClauses(verseEntry?.[3],unit));
         }
-        // Resolve overlaps across the entire matched-verse set, not one verse
-        // at a time. A uniquely occurring source word can belong to only one
-        // extracted separator clause; prefer the longest clause, then source order.
-        const sourceWords=words(unit);
-        const sourceWordCounts=new Map();
-        for(const word of sourceWords) sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
-        // The complete source-matching KJV span is retained independently.
-        // Do not let that whole-unit phrase consume the source positions that
-        // are needed for its distinct punctuation-delimited clauses.
-        const clauseOccurrences=separatorOccurrences.filter(occurrence=>
-          occurrence.start!==0 || occurrence.end!==sourceWords.length
-        );
-        clauseOccurrences.sort((a,b)=>
-          (b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text)
-        );
-        const claimedUniqueSourcePositions=new Set();
-        for(const occurrence of clauseOccurrences) {
-          let conflicts=false;
-          for(let position=occurrence.start;position<occurrence.end;position++) {
-            if(sourceWordCounts.get(sourceWords[position])===1 && claimedUniqueSourcePositions.has(position)) {
-              conflicts=true;
-              break;
-            }
-          }
-          if(conflicts) continue;
-          for(let position=occurrence.start;position<occurrence.end;position++) {
-            if(sourceWordCounts.get(sourceWords[position])===1) claimedUniqueSourcePositions.add(position);
-          }
+        // Keep all independently validated separator clauses. Overlapping
+        // source positions are not exclusive: the same occurrence can support
+        // multiple distinct exact KJV clauses.
+        for(const occurrence of separatorOccurrences) {
           separatorClauses.add(occurrence.text);
         }
       }
