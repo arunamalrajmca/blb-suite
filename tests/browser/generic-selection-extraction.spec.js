@@ -2323,6 +2323,37 @@ test('long pasted selections yield to the worker event loop during indexed phras
   expect(result.candidateCount).toBeGreaterThan(0);
 });
 
+test('generic KJV discovery remains responsive with repeated common KJV bigrams', async ({ extensionWorker }) => {
+  test.setTimeout(20000);
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat++; }, 0);
+    try {
+      // Repeated common bigrams create much larger corpus posting work than a
+      // long selection made mostly of unique, non-KJV tokens.
+      const selection = Array.from({length:1500}, (_, index) =>
+        index % 2 ? 'the word of the Lord' : 'the word of God'
+      ).join(', ');
+      const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+      );
+      return {
+        ready:discovery.diagnostics.ready,
+        heartbeat,
+        candidateCount:discovery.candidates.length,
+        phrases:discovery.candidates.map(candidate => candidate.phrase)
+      };
+    } finally {
+      clearInterval(timer);
+    }
+  });
+  expect(result.ready).toBe(true);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+  expect(result.phrases).toContain('the word of the lord');
+});
+
 test('generic KJV discovery retains the complete phrase and adds comma and semicolon clauses', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
