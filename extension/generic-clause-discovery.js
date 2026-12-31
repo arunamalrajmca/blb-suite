@@ -439,7 +439,13 @@
           contentWordCount:contentWordCount(words(clause))
         };
         if (grammaticalAssessment.accepted) grammaticalClauseCount++;
-        const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext);
+        // Prefer a construction whose own wording is predominantly KJV. If the
+        // construction contains a shorter exact KJV phrase, retain that phrase
+        // as its own multiword candidate rather than discarding it because the
+        // surrounding source wording is not Scripture. The extracted candidate
+        // itself is then 100% matched KJV wording.
+        const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext) ||
+          await validateKjvRelevance(clause, kjvVerses, indexedContext, 0);
         if (relevance) kjvRelevantClauseCount++;
         if (relevance?.verses?.length === 1) singleVerseMatchCount++;
         if (relevance?.verses?.length > 1) {
@@ -459,20 +465,20 @@
         if (!relevance || !relevance.verses.length ||
             relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
         candidates.push({
-          phrase:clause,
+          phrase:relevance.text,
           sourceUnit:sentence,
           sourceUnitIndex:index,
           clauseKind:discovered.kind,
-          wordCount:grammar.wordCount,
-          contentWordCount:grammar.contentWordCount,
+          wordCount:relevance.length,
+          contentWordCount:contentWordCount(words(relevance.text)),
           criteriaQuery:'"' + relevance.text + '"',
           matchingVerses:relevance.verses,
           grammaticality:grammar,
           qualityReasons:[
             'grammar assessment is advisory (' + grammar.form + ')',
             'grammatical acceptability assessed without requiring semantic completeness',
-            'candidate preserved in original wording',
-            'KJV wording covers ' + Math.round(relevance.length / grammar.wordCount * 100) + '% of candidate words (minimum 80%)',
+            'candidate is an exact contiguous KJV phrase preserved from the source construction',
+            'KJV wording covers 100% of the extracted candidate words (minimum 80%)',
             'all matching KJV verses retained (' + relevance.verses.length + ')'
           ]
         });
