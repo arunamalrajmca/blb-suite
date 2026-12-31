@@ -372,7 +372,11 @@
       grammaticalClauseCount:0,kjvRelevantClauseCount:exactKjvMatchCount,
       singleVerseMatchCount:candidates.filter(item=>item.matchingVerses.length===1).length,
       multiVerseClauseCount:candidates.filter(item=>item.matchingVerses.length>1).length,
-      rejectedByMultiVerseCoverageCount:0,discoveredClauseCount:evaluatedPhraseCount,
+      rejectedByMultiVerseCoverageCount:0,
+      // "Discovered" counts usable candidate phrases after exact-match and
+      // MultiVerse-coverage filtering. evaluatedClauseCount/rawCandidateCount
+      // preserve the number of maximal spans inspected during extraction.
+      discoveredClauseCount:candidates.length,
       rawCandidateCount:evaluatedPhraseCount,retainedClauseCount:candidates.length,
       candidateCount:candidates.length,separatorExpansionCount
     };
