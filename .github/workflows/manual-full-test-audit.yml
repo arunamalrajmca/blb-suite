@@ -270,7 +270,7 @@ jobs:
           preflight_status=0
           npx playwright test tests/browser/multiverse-tool-view.spec.js \
             --grep "MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled" \
-            --workers=1 --max-failures=1 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+            --workers=1 --max-failures=0 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
           summary=$(grep -E '^[[:space:]]*1 passed([[:space:]]|$)' "$preflight_log" | tail -n 1 || true)
           title_count=$(grep -F -c 'MultiVerse clipboard enhancement resumes on the same page after the master switch is re-enabled' "$preflight_log" || true)
           echo "MultiVerse preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
@@ -291,7 +291,7 @@ jobs:
           preflight_status=0
           npx playwright test tests/browser/service-worker-lifecycle.spec.js \
             --grep "a real MV3 service-worker termination is recovered by a content-script selection request" \
-            --workers=1 --max-failures=1 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
+            --workers=1 --max-failures=0 --reporter=line 2>&1 | tee "$preflight_log" || preflight_status=$?
           summary=$(grep -E '^[[:space:]]*1 passed([[:space:]]|$)' "$preflight_log" | tail -n 1 || true)
           title_count=$(grep -F -c 'a real MV3 service-worker termination is recovered by a content-script selection request' "$preflight_log" || true)
           echo "Service-worker preflight exit=$preflight_status summary=${summary:-missing} title_count=$title_count"
@@ -320,7 +320,7 @@ jobs:
               tests/browser/extension-reference-actions.spec.js \
               tests/browser/service-worker-lifecycle.spec.js \
               --grep "Article verse cues resolve context outside Facebook|persistent registration failure keeps current and subsequent same-tab documents independently activatable" \
-              --workers=2 --max-failures=1 --reporter=line 2>&1 | tee "$rerun_log" || rerun_status=$?
+              --workers=2 --max-failures=0 --reporter=line 2>&1 | tee "$rerun_log" || rerun_status=$?
             
             # The line reporter emits concise output such as `2 passed (4.8s)`;
             # it omits zero-valued failed/skipped counts. Validate that summary
@@ -602,7 +602,7 @@ jobs:
                 echo "Legacy serial process [$serial_index/4]: $test_id"
                 printf '%s\n' "$test_id" > "$current_test"
                 command_status=0
-                npx playwright test --test-list "$current_test" --max-failures=1 > "$current_log" 2>&1 || command_status=$?
+                npx playwright test --test-list "$current_test" --max-failures=0 > "$current_log" 2>&1 || command_status=$?
                 cat "$current_log"
                 summary=$(grep 'Test summary:' "$current_log" | tail -n 1 || true)
                 if [[ "$command_status" -ne 0 || "$summary" != *"1/1 completed"* || "$summary" != *"1 passed, 0 failed, 0 skipped"* ]]; then
@@ -617,7 +617,7 @@ jobs:
               for parallel_round in 1 2 3; do
                 echo "Four-worker compatibility repetition [$parallel_round/3]."
                 round_status=0
-                npx playwright test --test-list "$compatibility_list" --workers=4 --max-failures=1 > "$parallel_log" 2>&1 || round_status=$?
+                npx playwright test --test-list "$compatibility_list" --workers=4 --max-failures=0 > "$parallel_log" 2>&1 || round_status=$?
                 cat "$parallel_log"
                 parallel_summary=$(grep 'Test summary:' "$parallel_log" | tail -n 1 || true)
                 if [[ "$round_status" -ne 0 || "$parallel_summary" != *"4/4 completed"* || "$parallel_summary" != *"4 passed, 0 failed, 0 skipped"* ]]; then

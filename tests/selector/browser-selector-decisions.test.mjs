@@ -1282,16 +1282,20 @@ test("full audit compares legacy per-test process isolation with four-worker sch
     new URL("../../scripts/run-checkpointed-playwright-audit.mjs", import.meta.url),
     "utf8"
   );
-  assert.ok(audit.includes('npx playwright test --test-list "$current_test" --max-failures=1'),
-    "legacy compatibility cases must run one test per Playwright process");
-  assert.ok(audit.includes('npx playwright test --test-list "$compatibility_list" --workers=4 --max-failures=1'),
-    "the same compatibility cases must also run together with four workers");
+  assert.ok(audit.includes('npx playwright test --test-list "$current_test" --max-failures=0'),
+    "legacy compatibility cases must complete their one-test Playwright process");
+  assert.ok(audit.includes('npx playwright test --test-list "$compatibility_list" --workers=4 --max-failures=0'),
+    "the same compatibility cases must all complete together with four workers");
+  assert.doesNotMatch(audit, /--max-failures=1/,
+    "the full audit must never stop a test batch after its first failure");
   assert.ok(audit.includes('node scripts/run-checkpointed-playwright-audit.mjs "$RUNNER_TEMP/blb-playwright-test-list.txt" 1'),
     "the complete browser inventory must use the resumable shard runner after comparison");
   assert.ok(runner.includes("shardCount = 8") && runner.includes("workers = 4"),
     "the complete browser inventory must use eight four-worker shards");
-  assert.ok(runner.includes("'--max-failures=1'"),
-    "each browser shard must fail fast after its first unexpected result");
+  assert.ok(runner.includes("'--max-failures=0'"),
+    "each browser shard must complete every selected test after failures");
+  assert.doesNotMatch(runner, /--max-failures=1/,
+    "the resumable browser runner must never stop a shard after its first failure");
   for (const title of [
     "a real MV3 service-worker termination is recovered by the Alt+B command message",
     "Suite master opt-out removes both registered worlds for guarded source hosts and re-enable restores them",
