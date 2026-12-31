@@ -110,7 +110,14 @@ test('all .biz, .shop, and .store domains are excluded by the shared sensitive-s
     store: BLBShared.isSensitiveSiteHostname('www.example.store'),
     storeNested: BLBShared.isSensitiveSiteHostname('account.example.store'),
     url: BLBShared.isSensitiveSiteUrl('https://example.biz/account/profile'),
-    unrelatedLookalike: BLBShared.isSensitiveSiteHostname('example.biz.com'),
+    bizLabelBeforeCom: BLBShared.isSensitiveSiteHostname('example.biz.com'),
+    bizLabelAfterCom: BLBShared.isSensitiveSiteHostname('example.com.biz'),
+    shopLabel: BLBShared.isSensitiveSiteHostname('shop.example.com'),
+    storeLabel: BLBShared.isSensitiveSiteHostname('example.store.com'),
+    nestedLabel: BLBShared.isSensitiveSiteHostname('portal.shop.example.com'),
+    embeddedWord: BLBShared.isSensitiveSiteHostname('myshop.example.com'),
+    pathOnly: BLBShared.isSensitiveSiteUrl('https://example.com/shop/store/biz'),
+    queryOnly: BLBShared.isSensitiveSiteUrl('https://example.com/?destination=example.biz'),
     unrelatedTld: BLBShared.isSensitiveSiteHostname('example.com')
   }));
   expect(result).toEqual({
@@ -122,7 +129,14 @@ test('all .biz, .shop, and .store domains are excluded by the shared sensitive-s
     store: true,
     storeNested: true,
     url: true,
-    unrelatedLookalike: false,
+    bizLabelBeforeCom: true,
+    bizLabelAfterCom: true,
+    shopLabel: true,
+    storeLabel: true,
+    nestedLabel: true,
+    embeddedWord: false,
+    pathOnly: false,
+    queryOnly: false,
     unrelatedTld: false
   });
 });
