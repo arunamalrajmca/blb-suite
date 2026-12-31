@@ -6118,67 +6118,40 @@ function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
     return citedVerseWordingExcluderCache.get(cacheKey);
   }
 
-  // Candidate phrases are excluded only when they are 2 words or at least
-  // KJV_CITED_VERSE_MIN_EXCLUSION_WORDS long. Index those exact seeds once:
-  // two-word candidates are decided directly by their pair, while longer
-  // candidates use their first five-word seed to narrow verification to the
-  // small set of cited verses that could contain the complete phrase.
+  // Exclude every exact contiguous multiword phrase found in an explicitly
+  // cited verse, including short fragments. A two-word seed narrows the
+  // candidate verses; the complete phrase is then verified against the
+  // normalized verse text so unrelated wording remains eligible.
   const verseEntries = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
     .map(text => {
       const words = normalizeKjvPassageWords(text);
       return words.length >= KJV_PASSAGE_MIN_WORDS
-        ? {words, normalizedText:' ' + words.join(' ') + ' '}
+        ? {normalizedText:' ' + words.join(' ') + ' '}
         : null;
     })
     .filter(Boolean);
   const verseIndexesByTwoGram = new Map();
-  const verseIndexesByFiveGram = new Map();
-  const addVerseSeed = (index, key, entry, seen) => {
-    if (seen.has(key)) return;
-    seen.add(key);
-    let entries = index.get(key);
-    if (!entries) {
-      entries = [];
-      index.set(key, entries);
-    }
-    entries.push(entry);
-  };
-
   for (const entry of verseEntries) {
+    const words = entry.normalizedText.trim().split(/\\s+/);
     const seenTwoGrams = new Set();
-    for (let i = 0; i < entry.words.length - 1; i++) {
-      addVerseSeed(
-        verseIndexesByTwoGram,
-        entry.words[i] + ' ' + entry.words[i + 1],
-        entry,
-        seenTwoGrams
-      );
-    }
-    if (entry.words.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) {
-      const seenFiveGrams = new Set();
-      for (let i = 0; i <= entry.words.length - KJV_CITED_VERSE_MIN_EXCLUSION_WORDS; i++) {
-        addVerseSeed(
-          verseIndexesByFiveGram,
-          entry.words.slice(i, i + KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' '),
-          entry,
-          seenFiveGrams
-        );
+    for (let i = 0; i < words.length - 1; i++) {
+      const key = words[i] + ' ' + words[i + 1];
+      if (seenTwoGrams.has(key)) continue;
+      seenTwoGrams.add(key);
+      let entries = verseIndexesByTwoGram.get(key);
+      if (!entries) {
+        entries = [];
+        verseIndexesByTwoGram.set(key, entries);
       }
+      entries.push(entry);
     }
   }
 
   const isExcluded = text => {
     const candidate = normalizeKjvPassageWords(text);
-    if (!candidate.length ||
-        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) {
-      return false;
-    }
-    if (candidate.length === 2) {
-      return (verseIndexesByTwoGram.get(candidate.join(' '))?.length || 0) > 0;
-    }
-    if (candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) return false;
-    const seed = candidate.slice(0, KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' ');
-    const possibleVerses = verseIndexesByFiveGram.get(seed) || [];
+    if (candidate.length < KJV_PASSAGE_MIN_WORDS) return false;
+    const seed = candidate.slice(0, 2).join(' ');
+    const possibleVerses = verseIndexesByTwoGram.get(seed) || [];
     if (!possibleVerses.length) return false;
     const phrase = ' ' + candidate.join(' ') + ' ';
     return possibleVerses.some(entry => entry.normalizedText.includes(phrase));
