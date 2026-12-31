@@ -1,7 +1,8 @@
 (function(root) {
-  const stop = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
+  // Used only for diagnostic word-density metadata; never for KJV candidate eligibility.
+  const diagnosticFunctionWords = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
-  const contentWordCount = tokens => tokens.filter(word=>!stop.has(word)).length;
+  const contentWordCount = tokens => tokens.filter(word=>!diagnosticFunctionWords.has(word)).length;
   const findContiguousWordPhraseRange = (container, phrase) => {
     const containerWords=words(container), phraseWords=words(phrase);
     if(!phraseWords.length || phraseWords.length>=containerWords.length) return null;
@@ -243,9 +244,9 @@
 
   async function validateKjvRelevance(statement, kjvVerses, indexedContext = null) {
     const statementWords=words(statement);
-    // Searchability is separate from grammar. Normally a contiguous KJV match
-    // needs two content words; an exact, sufficiently long, unique full-phrase
-    // match may qualify with one distinctive content word.
+    // Searchability is separate from grammar and diagnostic vocabulary lists.
+    // Require a multiword candidate, then search using every token; no function-
+    // word inventory may decide whether the candidate reaches KJV validation.
     if(statementWords.length<2 || !Array.isArray(kjvVerses)) return null;
     const matchesByText=new Map();
     if (indexedContext) {
@@ -503,11 +504,11 @@
         if (!existing.matchingVerses.some(item => item.id === verse.id)) existing.matchingVerses.push(verse);
       }
     }
-    // Remove a longer candidate only when the union of strictly shorter
-    // searchable candidates already covers every verse it would add to the
-    // OR query. This is set coverage, not substring overlap: every candidate
-    // keeps its independently verified KJV verse set, and a useful fragment
-    // survives whenever it contributes even one additional verse.
+    // Remove a longer candidate only when at least two independently valid,
+    // non-overlapping shorter constructions contained within it collectively
+    // cover every verse it would add to the OR query. Verse-set coverage is
+    // mandatory; containment alone is never enough, and any uncovered verse
+    // keeps the longer candidate.
     const coveragePrunedCandidates = [];
     const retainedCandidates = uniqueCandidates.filter(candidate => {
       const candidateVerseIds = new Set(candidate.matchingVerses.map(verse => verse.id));
