@@ -245,13 +245,12 @@
       // verse is retained.
       let anchorWord = '';
       let anchorPostings = [];
-      const contentWords = [...new Set(statementWords)];
-      // Every qualifying KJV match must contain at least one content word.
-      // If none of those words has postings, this candidate cannot match the
-      // canonical corpus; scanning stopword postings would only revisit most
-      // of the 31,102 verses and can introduce many unnecessary timer yields.
-      if (!contentWords.length) return null;
-      for (const word of contentWords) {
+      const anchorWords = [...new Set(statementWords)];
+      // Every candidate token may anchor an exact KJV search. Select the
+      // rarest available token for efficiency; no stop-word inventory may
+      // exclude a token from consideration.
+      if (!anchorWords.length) return null;
+      for (const word of anchorWords) {
         const postings = indexedContext.decodeVerseIndexes(word);
         if (postings.length && (!anchorPostings.length || postings.length < anchorPostings.length)) {
           anchorWord = word;
@@ -335,10 +334,8 @@
     if(!best || best.length/statementWords.length<0.8) return null;
     const matchedWords=words(best.text);
 
-    // A long match made mostly of grammatical filler is often incidental
-    // (for example, "at the end of the year"). Require a modest content-word
-    // density as a separate search-quality check; grammar remains independent.
-
+    // KJV corpus matching, not a hand-maintained vocabulary list, determines
+    // whether the candidate contains searchable Scripture wording.
     return best;
   }
 
