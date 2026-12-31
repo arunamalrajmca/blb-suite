@@ -334,11 +334,17 @@
     function verseDelimitedClauses(verseText, sourceUnit) {
       const sourceWords=words(sourceUnit);
       const clauses=new Set();
-      const segments=String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi).map(words).filter(part=>part.length>=2);
+      const sourcePositionsByWord=new Map();
+      for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
+        let positions=sourcePositionsByWord.get(sourceWords[sourceStart]);
+        if(!positions) {positions=[];sourcePositionsByWord.set(sourceWords[sourceStart],positions);}
+        positions.push(sourceStart);
+      }
+      const segments=String(verseText||'').split(/[,;:]|\\b(?:and|or)\\b/gi).map(words).filter(part=>part.length>=2);
       for(const segment of segments) {
-        for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
-          for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
-            if(sourceWords[sourceStart]!==segment[segmentStart]) continue;
+        for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
+          const sourceStarts=sourcePositionsByWord.get(segment[segmentStart])||[];
+          for(const sourceStart of sourceStarts) {
             // Keep the maximal contiguous overlap for this separator-delimited
             // KJV segment. Shorter prefixes/suffixes are not separate
             // separator clauses; complete spans are already retained above.
