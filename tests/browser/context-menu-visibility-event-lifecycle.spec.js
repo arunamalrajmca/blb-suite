@@ -543,3 +543,77 @@ test('duplicate-ID creation race adopts the existing persistent selection menu',
   });
   expect(result).toEqual({ensured:true,updateCalls:2,createCalls:1,knownPresent:true});
 });
+
+
+test('web and PDF menu eligibility read master switch and site preference in one storage snapshot', async ({extensionWorker}) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalGet = chrome.storage.local.get;
+    const originalSet = chrome.storage.local.set;
+    const originalTabsQuery = chrome.tabs.query;
+    const originalPermissionCheck = hasSelectionActionPermissionForTab;
+
+    async function measureEligibility(masterEnabled) {
+      // Change the setting before instrumentation. storage.onChanged performs
+      // its own asynchronous reconciliation, which must not contaminate the
+      // direct predicate read counts below.
+      await originalSet.call(chrome.storage.local, {
+        masterEnabled,
+        pageSelectionButtonSites:{'example.com':true,'__blb_pdf_viewer__':true}
+      });
+      await new Promise(resolve => setTimeout(resolve, 150));
+
+      const reads = [];
+      chrome.tabs.query = async () => [];
+      hasSelectionActionPermissionForTab = async () => true;
+      chrome.storage.local.get = async function (...args) {
+        reads.push(args[0]);
+        return originalGet.apply(this,args);
+      };
+      try {
+        const webVisible = await shouldShowBlbContextMenu(
+          {id:81001,url:'https://example.com/article',title:'Example'},
+          'John 3:16'
+        );
+        const webReadCount = reads.length;
+        reads.length = 0;
+        const pdfVisible = await shouldShowPdfSelectionContextMenu({
+          id:81002,
+          url:'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html?file=notes.pdf',
+          title:'PDF Viewer'
+        });
+        const pdfReadCount = reads.length;
+        return {webVisible,webReadCount,pdfVisible,pdfReadCount};
+      } finally {
+        chrome.storage.local.get = originalGet;
+        chrome.tabs.query = originalTabsQuery;
+        hasSelectionActionPermissionForTab = originalPermissionCheck;
+      }
+    }
+
+    try {
+      const enabled = await measureEligibility(true);
+      const disabled = await measureEligibility(false);
+      return {enabled,disabled};
+    } finally {
+      chrome.storage.local.get = originalGet;
+      chrome.storage.local.set = originalSet;
+      chrome.tabs.query = originalTabsQuery;
+      hasSelectionActionPermissionForTab = originalPermissionCheck;
+    }
+  });
+
+  expect(result).toEqual({
+    enabled:{
+      webVisible:true,
+      webReadCount:1,
+      pdfVisible:true,
+      pdfReadCount:1
+    },
+    disabled:{
+      webVisible:false,
+      webReadCount:1,
+      pdfVisible:false,
+      pdfReadCount:1
+    }
+  });
+});

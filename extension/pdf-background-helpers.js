@@ -4,7 +4,6 @@
   function createPdfBackgroundHelpers({
     chrome,
     hostnameFromTabUrl,
-    isSuiteEnabled,
     isPageButtonEnabledForHostname
   }) {
     function isSupportedLocalFileUrl(url) {
@@ -43,7 +42,9 @@
     }
 
     async function shouldShowPdfSelectionContextMenu(tab) {
-      if (!tab || !isPdfViewerTab(tab) || !(await isSuiteEnabled())) return false;
+      if (!tab || !isPdfViewerTab(tab)) return false;
+      // The shared site-preference helper also checks masterEnabled, so do not
+      // perform a separate storage read before calling it.
       return await isPageButtonEnabledForHostname(
         pageSelectionSettingKeyFromTab(tab),
         tab.title || ''
