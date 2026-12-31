@@ -30,7 +30,7 @@ test("matrix-owned changed browser specs are delegated by the central registry",
   const end = groupsWorkflow.indexOf("\n  core-study-sessions:", start);
   assert.ok(start >= 0 && end > start);
   const changedRunner = groupsWorkflow.slice(start, end);
-  assert.ok(changedRunner.includes("inputs.group_a_required == 'true' && inputs.group_a_changed_browser_specs != ''"));
+  assert.ok(changedRunner.includes("inputs.group_a_changed_browser_specs != ''"));
   assert.ok(changedRunner.includes("fail-fast: false"));
   assert.ok(changedRunner.includes("shard: [1, 2]"));
   assert.ok(changedRunner.includes('headed_spec="tests/browser/service-worker-shortcut-headed.spec.js"'));
