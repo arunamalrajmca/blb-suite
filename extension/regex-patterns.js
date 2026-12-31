@@ -50,7 +50,9 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'irctc.co.in',
   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
   'googletagservices.com', 'adservice.google.com', 'amazon-adsystem.com',
-  'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com'
+  'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com',
+  // The .biz namespace is excluded as a whole, including subdomains.
+  'biz'
 ]);
 // These suffixes classify proper subdomains only, never the apex hostname.
 // Keep this separate from the curated domain-suffix list, which includes apexes.
