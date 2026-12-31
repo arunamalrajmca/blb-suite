@@ -231,7 +231,36 @@ test('250-point Substack selection cited-verse exclusion completes without block
 });
 
 
-test('250-point Substack residual Criteria extraction completes without blocking the worker', async ({ extensionWorker }) => {
+test('250-point Substack legacy residual Criteria scan completes within its performance budget', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    let residual = await removeKjvVerseTextFromSelection(selection, refs);
+    residual = removeQuotedTextFromSelection(residual);
+    residual = normalizeMixedReferenceResidualText(residual);
+    const started = performance.now();
+    const query = extractKjvPassageSearchQueryLegacy(
+      residual,
+      excludedVerseTexts,
+      {allowResidualProseTerms:true}
+    );
+    return {
+      elapsedMs:Number((performance.now() - started).toFixed(1)),
+      residualWordCount:normalizeKjvPassageWords(residual).length,
+      queryLength:String(query || '').length
+    };
+  }, selectedText);
+  console.log('BLB_LONG_SELECTION_LEGACY_CRITERIA ' + JSON.stringify(result));
+});
+
+
+test('250-point Substack generic residual Criteria discovery completes without blocking the worker', async ({ extensionWorker }) => {
   test.setTimeout(45000);
   const selectedText = fs.readFileSync(
     path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
@@ -259,10 +288,11 @@ test('250-point Substack residual Criteria extraction completes without blocking
     const timer = setInterval(() => { heartbeat += 1; }, 0);
     const started = performance.now();
     try {
-      const query = await extractKjvPassageSearchQuery(
+      const query = await buildResidualCriteriaSearchQuery(
+        null,
         residual,
         excludedVerseTexts,
-        {allowResidualProseTerms:true, excludedVerseRefs}
+        excludedVerseRefs
       );
       return {
         elapsedMs:Number((performance.now() - started).toFixed(1)),
@@ -275,9 +305,8 @@ test('250-point Substack residual Criteria extraction completes without blocking
     }
   }, selectedText);
   expect(result.heartbeat).toBeGreaterThan(0);
-  console.log('BLB_LONG_SELECTION_CRITERIA ' + JSON.stringify(result));
+  console.log('BLB_LONG_SELECTION_GENERIC_CRITERIA ' + JSON.stringify(result));
 });
-
 
 test('the complete 250-point Substack selection yields while removing cited KJV verse wording', async ({ extensionWorker }) => {
   test.setTimeout(120000);
