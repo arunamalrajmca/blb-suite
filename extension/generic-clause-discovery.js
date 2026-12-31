@@ -214,53 +214,52 @@
       if(sourceWords.length<2) return [];
       const found=new Map();
       if(indexedContext) {
-        // Every exact phrase of at least two words contains a source bigram.
-        // Anchor each bigram on the rarer token's verse postings, then verify
-        // adjacency. This avoids unioning postings for every common source word.
-        const bigrams=[];
+        // Index source bigrams once. Their posting intersections identify the
+        // verses worth inspecting; each such verse is then scanned only once,
+        // regardless of how many source bigrams occur in it.
+        const sourceBigramStarts=new Map();
+        const candidateVerseIndexes=new Set();
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
-          const left=sourceWords[sourceStart], right=sourceWords[sourceStart+1];
-          const leftPostings=indexedContext.decodeVerseIndexes(left);
-          const rightPostings=indexedContext.decodeVerseIndexes(right);
-          if(!leftPostings.length || !rightPostings.length) continue;
-          // A matching adjacent pair must occur in a verse containing
-          // both words. Intersect the sorted postings before inspecting verse
-          // tokens; scanning the larger single-word list makes common pairs
-          // such as "the lord" needlessly traverse most of the KJV corpus.
-          const postings=[];
+          const key=sourceWords[sourceStart]+'\\u0000'+sourceWords[sourceStart+1];
+          let starts=sourceBigramStarts.get(key);
+          if(!starts) {starts=[];sourceBigramStarts.set(key,starts);}
+          starts.push(sourceStart);
+          const leftPostings=indexedContext.decodeVerseIndexes(sourceWords[sourceStart]);
+          const rightPostings=indexedContext.decodeVerseIndexes(sourceWords[sourceStart+1]);
           let leftIndex=0,rightIndex=0;
           while(leftIndex<leftPostings.length && rightIndex<rightPostings.length) {
-            const leftVerse=leftPostings[leftIndex], rightVerse=rightPostings[rightIndex];
-            if(leftVerse===rightVerse) {postings.push(leftVerse);leftIndex++;rightIndex++;}
+            const leftVerse=leftPostings[leftIndex],rightVerse=rightPostings[rightIndex];
+            if(leftVerse===rightVerse) {candidateVerseIndexes.add(leftVerse);leftIndex++;rightIndex++;}
             else if(leftVerse<rightVerse) leftIndex++;
             else rightIndex++;
           }
-          if(postings.length) bigrams.push({sourceStart,left,right,postings});
         }
         let inspected=0;
-        for(const bigram of bigrams) {
-          for(const verseIndex of bigram.postings) {
-            if(++inspected%1024===0 && inspected>4096) await yieldToBackgroundEvents();
-            const verse=kjvVerses[verseIndex];
-            if(!verse) continue;
-            const verseWords=indexedContext.getVerseWords(verseIndex);
-            if(verseWords.length<2) continue;
-            for(let verseStart=0;verseStart<verseWords.length-1;verseStart++) {
-              if(verseWords[verseStart]!==bigram.left || verseWords[verseStart+1]!==bigram.right) continue;
+        for(const verseIndex of candidateVerseIndexes) {
+          if(++inspected%256===0) await yieldToBackgroundEvents();
+          const verse=kjvVerses[verseIndex];
+          if(!verse) continue;
+          const verseWords=indexedContext.getVerseWords(verseIndex);
+          for(let verseStart=0;verseStart<verseWords.length-1;verseStart++) {
+            const key=verseWords[verseStart]+'\\u0000'+verseWords[verseStart+1];
+            const sourceStarts=sourceBigramStarts.get(key);
+            if(!sourceStarts) continue;
+            for(const sourceStart of sourceStarts) {
               let left=0;
-              while(bigram.sourceStart-left-1>=0 && verseStart-left-1>=0 &&
-                sourceWords[bigram.sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
+              while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
+                sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
               let right=2;
-              while(bigram.sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
-                sourceWords[bigram.sourceStart+right]===verseWords[verseStart+right]) right++;
-              const text=sourceWords.slice(bigram.sourceStart-left,bigram.sourceStart+right).join(' ');
+              while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
+                sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
+              const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
               let item=found.get(text);
-              if(!item) {item={text,start:bigram.sourceStart-left,end:bigram.sourceStart+right,verses:[]};found.set(text,item);}
+              if(!item) {item={text,start:sourceStart-left,end:sourceStart+right,verses:[],verseIds:new Set()};found.set(text,item);}
               const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+              if(!item.verseIds.has(id)) {item.verseIds.add(id);item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});}
             }
           }
         }
+        for(const item of found.values()) delete item.verseIds;
       } else {
         await ensureNormalizedKjvVerses(kjvVerses);
         let inspected=0;
