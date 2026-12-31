@@ -2418,6 +2418,15 @@ test('multi-reference residual Criteria routing shares the literal and Criteria 
     '"the free gift is" OR "through christ"'
   ]]);
   expect(result.criteriaQueries).toEqual(['"the free gift is" OR "through christ"']);
+  const clauses=result.criteriaQueries[0].match(/"([^"]+)"/g).map(value=>value.slice(1,-1).split(/\\s+/));
+  const sourceWordCounts=new Map();
+  for(const word of selection.toLowerCase().match(/[a-z0-9']+/g)||[]) {
+    sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
+  }
+  for(const [word,count] of sourceWordCounts) {
+    if(count!==1) continue;
+    expect(clauses.filter(clause=>clause.includes(word))).toHaveLength(1);
+  }
 });
 
 test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
