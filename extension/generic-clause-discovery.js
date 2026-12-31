@@ -401,10 +401,8 @@
 
     // A separator creates additional clause candidates only when it occurs
     // in the actual KJV verse wording. It never replaces the full matched span.
-    function verseDelimitedClauses(verseText, sourceUnit, claimedUniqueSourcePositions) {
+    function verseDelimitedClauses(verseText, sourceUnit) {
       const sourceWords=words(sourceUnit);
-      const sourceCounts=new Map();
-      for(const word of sourceWords) sourceCounts.set(word,(sourceCounts.get(word)||0)+1);
       const sourcePositionsByWord=new Map();
       for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
         let positions=sourcePositionsByWord.get(sourceWords[sourceStart]);
@@ -427,26 +425,7 @@
           if(matches) occurrences.push({text:segment.join(' '),start:sourceStart,end:sourceStart+segment.length});
         }
       }
-      // Prefer the longest complete KJV segment when two segments compete for
-      // the same uniquely occurring source word. A unique source occurrence
-      // can be assigned to only one extracted separator clause.
-      occurrences.sort((a,b)=>(b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text));
-      const clauses=new Set();
-      for(const occurrence of occurrences) {
-        let conflicts=false;
-        for(let position=occurrence.start;position<occurrence.end;position++) {
-          if(sourceCounts.get(sourceWords[position])===1 && claimedUniqueSourcePositions.has(position)) {
-            conflicts=true;
-            break;
-          }
-        }
-        if(conflicts) continue;
-        for(let position=occurrence.start;position<occurrence.end;position++) {
-          if(sourceCounts.get(sourceWords[position])===1) claimedUniqueSourcePositions.add(position);
-        }
-        clauses.add(occurrence.text);
-      }
-      return [...clauses];
+      return occurrences;
     }
 
     for(let index=0;index<units.length;index++) {
@@ -498,17 +477,39 @@
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
       const separatorClauses=new Set();
-      const claimedUniqueSourcePositions=new Set();
       if(matchedVerses.size) {
         // The relevance corpus is punctuation-normalized for compact indexing.
         // Separator expansion must use the authoritative KJV verse wording,
         // which retains commas, semicolons, colons, and conjunctions.
         const verseWordingById=await getOriginalCaseVerseWordingById(kjvVerses);
+        const separatorOccurrences=[];
         for(const verseMatch of matchedVerses.values()) {
           const verseEntry=verseWordingById.get(verseMatch.id);
-          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit,claimedUniqueSourcePositions)) {
-            separatorClauses.add(clause);
+          separatorOccurrences.push(...verseDelimitedClauses(verseEntry?.[3],unit));
+        }
+        // Resolve overlaps across the entire matched-verse set, not one verse
+        // at a time. A uniquely occurring source word can belong to only one
+        // extracted separator clause; prefer the longest clause, then source order.
+        const sourceWords=words(unit);
+        const sourceWordCounts=new Map();
+        for(const word of sourceWords) sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
+        separatorOccurrences.sort((a,b)=>
+          (b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text)
+        );
+        const claimedUniqueSourcePositions=new Set();
+        for(const occurrence of separatorOccurrences) {
+          let conflicts=false;
+          for(let position=occurrence.start;position<occurrence.end;position++) {
+            if(sourceWordCounts.get(sourceWords[position])===1 && claimedUniqueSourcePositions.has(position)) {
+              conflicts=true;
+              break;
+            }
           }
+          if(conflicts) continue;
+          for(let position=occurrence.start;position<occurrence.end;position++) {
+            if(sourceWordCounts.get(sourceWords[position])===1) claimedUniqueSourcePositions.add(position);
+          }
+          separatorClauses.add(occurrence.text);
         }
       }
       separatorExpansionCount+=separatorClauses.size;
