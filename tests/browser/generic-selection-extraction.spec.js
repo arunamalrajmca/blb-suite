@@ -1780,7 +1780,7 @@ test('PDF single-reference handoff opens the reference before residual Criteria 
   });
 });
 
-test('Show on BLB combines a unique residual verse with the explicit MultiVerse references', async ({ extensionWorker }) => {
+test('Show on BLB preserves explicit references without inventing a residual verse from non-KJV wording', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -1832,7 +1832,7 @@ between
 GRACE & WORKS
 Romans 11:6
 
-Unto them that look for him.`,
+So Christ Is vain.`,
         {activeIfNew:true,activateExisting:true}
       );
       return events;
@@ -1851,8 +1851,7 @@ Unto them that look for him.`,
     expect.objectContaining({book:'john',chapter:6,from:28,to:29}),
     expect.objectContaining({book:'romans',chapter:12,from:1,to:2}),
     expect.objectContaining({book:'2 timothy',chapter:2,from:15,to:15}),
-    expect.objectContaining({book:'romans',chapter:11,from:6,to:6}),
-    expect.objectContaining({book:'hebrews',chapter:9,from:28,to:28})
+    expect.objectContaining({book:'romans',chapter:11,from:6,to:6})
   ]));
   expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
   expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
