@@ -2415,9 +2415,9 @@ test('multi-reference residual Criteria routing shares the literal and Criteria 
   expect(result.singleQueries).toHaveLength(0);
   expect(result.batchQueries).toEqual([[
     'teach that the free gift is offered through christ',
-    '"the free gift" OR "through christ"'
+    '"the free gift is" OR "through christ"'
   ]]);
-  expect(result.criteriaQueries).toEqual(['"the free gift" OR "through christ"']);
+  expect(result.criteriaQueries).toEqual(['"the free gift is" OR "through christ"']);
 });
 
 test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
