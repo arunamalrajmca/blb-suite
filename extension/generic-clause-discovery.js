@@ -245,7 +245,7 @@
       // verse is retained.
       let anchorWord = '';
       let anchorPostings = [];
-      const contentWords = [...new Set(statementWords)].filter(word => !stop.has(word));
+      const contentWords = [...new Set(statementWords)];
       // Every qualifying KJV match must contain at least one content word.
       // If none of those words has postings, this candidate cannot match the
       // canonical corpus; scanning stopword postings would only revisit most
@@ -280,9 +280,7 @@
               statementWords[anchorOffset+right] === verseWords[verseStart+right]) right++;
             const length = left + right;
             const matchedWords = statementWords.slice(anchorOffset-left, anchorOffset+right);
-            const exactSingleContentMatch = matchedWords.length === statementWords.length &&
-              matchedWords.length >= 4 && contentWordCount(matchedWords) === 1;
-            if (contentWordCount(matchedWords) < 2 && !exactSingleContentMatch) continue;
+            if (matchedWords.length < 2) continue;
             const text = matchedWords.join(' ');
             let group = matchesByText.get(text);
             if (!group) { group = {start:anchorOffset-left,end:anchorOffset+right,length,text,verses:[]}; matchesByText.set(text,group); }
@@ -297,8 +295,7 @@
       const seedLength=Math.min(5,statementWords.length);
       for(let start=0;start<=statementWords.length-seedLength;start++) {
         const seed=statementWords.slice(start,start+seedLength);
-        const exactSingleContentSeed=seedLength===statementWords.length && seedLength>=4 && contentWordCount(seed)===1;
-        if(contentWordCount(seed)<2 && !exactSingleContentSeed) continue;
+        if(seed.length<2) continue;
         for(const record of normalizedKjvVerses) {
           if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
           const verse=record.entry, verseWords=record.words;
@@ -314,8 +311,7 @@
             let right=seedLength;
             while(start+right<statementWords.length && verseStart+right<verseWords.length && statementWords[start+right]===verseWords[verseStart+right]) right++;
             const length=left+right, matchedWords=statementWords.slice(start-left,start+right);
-            const exactSingleContentMatch=matchedWords.length===statementWords.length && matchedWords.length>=4 && contentWordCount(matchedWords)===1;
-            if(contentWordCount(matchedWords)<2 && !exactSingleContentMatch) continue;
+            if(matchedWords.length<2) continue;
             const text=matchedWords.join(' ');
             let group=matchesByText.get(text);
             if(!group) {group={start:start-left,end:start+right,length,text,verses:[]};matchesByText.set(text,group);}
@@ -338,22 +334,11 @@
     // discovered construction.
     if(!best || best.length/statementWords.length<0.8) return null;
     const matchedWords=words(best.text);
-    if(['a','an','the','and','but','or','nor','yet'].includes(matchedWords[matchedWords.length-1])) return null;
+
     // A long match made mostly of grammatical filler is often incidental
     // (for example, "at the end of the year"). Require a modest content-word
     // density as a separate search-quality check; grammar remains independent.
-    const matchedContentWords=contentWordCount(words(best.text));
-    const exactSingleContentPhrase=matchedContentWords===1 && best.length>=4 &&
-      best.length===statementWords.length && best.verses.length===1;
-    // A complete, exact KJV phrase with at least two content words and one
-    // matching verse is independently searchable even when KJV syntax makes
-    // its stop-word proportion unusually high (e.g. "for thy pleasure they
-    // are and were created"). This exception does not admit partial matches,
-    // multi-verse common fragments, or phrases with only one content word.
-    const exactUniqueContentPhrase=matchedContentWords>=2 && best.length>=6 &&
-      best.length===statementWords.length && best.verses.length===1;
-    if(matchedContentWords/best.length<0.4 &&
-       !exactSingleContentPhrase && !exactUniqueContentPhrase) return null;
+
     return best;
   }
 
@@ -436,9 +421,19 @@
       for (const discovered of discoverClauseUnits(sentence)) {
         const clause = discovered.text;
         evaluatedClauseCount++;
-        const grammar = assessGrammaticalForm(clause);
-        if (grammar.accepted) grammaticalClauseCount++;
-        const relevance = grammar.accepted ? await validateKjvRelevance(clause, kjvVerses, indexedContext) : null;
+        const grammaticalAssessment = assessGrammaticalForm(clause);
+        // Grammar inventories are descriptive hints only. They must never
+        // prevent a candidate from reaching canonical KJV validation.
+        const grammar = {
+          ...grammaticalAssessment,
+          accepted:true,
+          form:grammaticalAssessment.accepted ? grammaticalAssessment.form : 'unclassified',
+          predicateType:grammaticalAssessment.accepted ? grammaticalAssessment.predicateType : 'not-required-for-kjv-match',
+          wordCount:words(clause).length,
+          contentWordCount:contentWordCount(words(clause))
+        };
+        grammaticalClauseCount++;
+        const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext);
         if (relevance) kjvRelevantClauseCount++;
         if (relevance?.verses?.length === 1) singleVerseMatchCount++;
         if (relevance?.verses?.length > 1) {
@@ -453,9 +448,9 @@
           grammaticality:grammar,
           searchability:relevance
             ? {searchable:true, matchedText:relevance.text, matchingVerseCount:relevance.verses.length}
-            : {searchable:false, reason:grammar.accepted ? 'no-sufficient-KJV-match' : 'not-a-recognized-grammatical-form'}
+            : {searchable:false, reason:'no-sufficient-KJV-match'}
         });
-        if (!grammar.accepted || !relevance || !relevance.verses.length ||
+        if (!relevance || !relevance.verses.length ||
             relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
         candidates.push({
           phrase:clause,
