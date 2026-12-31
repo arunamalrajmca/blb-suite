@@ -6744,7 +6744,53 @@ function getKjvVerseTextForSelectionRef(ref) {
   return parts.join(' ').trim() || null;
 }
 
-async function removeKjvVerseTextFromSelection(source, refs) {
+function removeKjvVerseTextFromSelection(source, refs) {
+  let remaining = String(source || '');
+  if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
+
+  const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
+    .sort((a,b) => b.length - a.length);
+  for (const refText of referenceTexts) {
+    const escaped = refText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
+  }
+
+  for (const ref of refs) {
+    const verseText = getKjvVerseTextForSelectionRef(ref);
+    if (!verseText) continue;
+    const selectionWords = normalizeKjvPassageWords(remaining);
+    const verseWords = normalizeKjvPassageWords(verseText);
+    if (selectionWords.length < KJV_PASSAGE_MIN_WORDS || verseWords.length < KJV_PASSAGE_MIN_WORDS) continue;
+
+    let best = null;
+    for (let i = 0; i < selectionWords.length; i++) {
+      for (let j = 0; j < verseWords.length; j++) {
+        if (selectionWords[i] !== verseWords[j]) continue;
+        let length = 0;
+        while (i + length < selectionWords.length && j + length < verseWords.length &&
+            selectionWords[i + length] === verseWords[j + length]) length++;
+        if (!best || length > best.length) best = {start:i, length};
+      }
+    }
+    if (!best) continue;
+
+    const words = selectionWords.slice(best.start, best.start + best.length);
+    const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
+    const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
+    let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+    if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+      const match = remaining.match(re);
+      if (match && match.index != null) {
+        const before = remaining.slice(0, match.index).trimEnd();
+        removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
+      }
+    }
+    if (removeMatch) remaining = remaining.replace(re, ' ');
+  }
+  return normalizeSelectedScriptureText(remaining);
+}
+
+async function removeKjvVerseTextFromSelectionAsync(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
@@ -7011,7 +7057,7 @@ async function classifySelectionForBlb(selectionText) {
     .map(ref => getKjvVerseTextForSelectionRef(ref))
     .filter(Boolean) : [];
   if (extractedRefs.length && hasResidualWords) {
-    remainingText = await removeKjvVerseTextFromSelection(remainingText, extractedRefs);
+    remainingText = await removeKjvVerseTextFromSelectionAsync(remainingText, extractedRefs);
   }
   if (extractedRefs.length) {
     remainingText = normalizeMixedReferenceResidualText(remainingText);
@@ -7362,7 +7408,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-    let residualText = await removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7456,7 +7502,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvVerseCorpusLoaded();
 
     const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
-    let residualText = await removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7568,7 +7614,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const excludedVerseTexts = contextualRefs
         .map(ref => getKjvVerseTextForSelectionRef(ref))
         .filter(Boolean);
-      let residualText = await removeKjvVerseTextFromSelection(text, contextualRefs);
+      let residualText = await removeKjvVerseTextFromSelectionAsync(text, contextualRefs);
       residualText = removeQuotedTextFromSelection(residualText);
       const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
 
