@@ -1832,7 +1832,7 @@ between
 GRACE & WORKS
 Romans 11:6
 
-So Christ Is vain.`,
+Unto them that look for him.`,
         {activeIfNew:true,activateExisting:true}
       );
       return events;
