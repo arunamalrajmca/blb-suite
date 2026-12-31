@@ -50,11 +50,17 @@ const BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES = Object.freeze([
   'irctc.co.in',
   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
   'googletagservices.com', 'adservice.google.com', 'amazon-adsystem.com',
-  'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com'
+  'adnxs.com', 'adsrvr.org', 'criteo.com', 'taboola.com', 'outbrain.com',
+  'brave.com'
 ]);
+// Exact hostnames that are intentionally exempt from curated sensitive-domain
+// classification. Keep this list separate from suffixes so a single product
+// subdomain can remain available without exempting its parent domain.
 // Hostname suffix checks use a Set plus the hostname's dot boundaries rather
 // than scanning every curated domain for every ordinary page activation.
 const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES);
+const BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSIONS = Object.freeze(['search.brave.com']);
+const BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSION_SET = new Set(BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSIONS);
 
 // Trusted Bible-related hosts bypass URL-path/query keyword suppression.
 // Curated sensitive-hostname rules remain intact.
@@ -95,6 +101,7 @@ globalThis.BLBShared = Object.freeze({
   // complete global directory; expand it only with targeted tests. It is static:
   // no browsing, network requests, or classification work occurs at runtime.
   sensitiveSiteDomainSuffixes: BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES,
+  sensitiveSiteHostnameExclusions: BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSIONS,
   isSensitiveSiteHostname(value) {
     let host = String(value || '').trim().toLowerCase().replace(/\.$/, '');
     try {
@@ -102,6 +109,7 @@ globalThis.BLBShared = Object.freeze({
     } catch (_) {}
     if (host.startsWith('www.')) host = host.slice(4);
     if (!host || host === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(host)) return false;
+    if (BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSION_SET.has(host)) return false;
     // Russian country-code domains are treated as sensitive by policy.
     if (host === 'ru' || host.endsWith('.ru')) return true;
     if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host)) return true;
