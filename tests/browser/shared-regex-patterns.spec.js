@@ -914,6 +914,8 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
     trustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.example/*'),
     trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
     trustedButCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.chase.com/*'),
+    wildcardSubdomainOnly: sensitiveUrlExclusionPatternsForMatchPattern('https://*.brave.com/*'),
+    wildcardExactExclusion: sensitiveUrlExclusionPatternsForMatchPattern('https://*.search.brave.com/*'),
     invalid: sensitiveUrlExclusionPatternsForMatchPattern('file:///*.pdf')
   }));
   expect(result.ordinary.length).toBeGreaterThan(0);
@@ -924,6 +926,8 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
   // Trusted Bible-related names bypass URL-keyword suppression, but the
   // shared classifier still treats curated sensitive hostnames as sensitive.
   expect(result.trustedButCuratedSensitive).toContain('https://bible.chase.com/*');
+  expect(result.wildcardSubdomainOnly).toContain('https://*.brave.com/*');
+  expect(result.wildcardExactExclusion).toContain('https://*.search.brave.com/*');
   expect(result.invalid).toEqual([]);
 });
 
