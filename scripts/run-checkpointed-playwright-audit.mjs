@@ -203,6 +203,22 @@ export function prioritizePreviouslyFailingTests(entries, logContent) {
   return [...failedEntries, ...entries.filter(entry => !failed.has(entry))];
 }
 
+export function matchBrowserTestRecord(entry, records) {
+  const match = String(entry || '').match(/^\[([^\]]+)\]\s*›\s*(.+):(\d+):(\d+)\s*›\s*(.+)$/);
+  if (!match || !Array.isArray(records)) return null;
+  const [, projectName, file, line, column, title] = match;
+  const normalizedFile = file.replace(/\\/g, '/');
+  const matches = records.filter(record =>
+    typeof record.file === 'string' &&
+    record.file.replace(/\\/g, '/').endsWith(normalizedFile) &&
+    Number(record.line) === Number(line) &&
+    Number(record.column) === Number(column) &&
+    (!record.projectName || record.projectName === projectName) &&
+    (!record.title || record.title === title)
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export function isSuccessfulBrowserTestRecord(record) {
   return record?.status === 'passed' &&
     record?.overallStatus === 'expected' &&
@@ -226,7 +242,12 @@ function collectTestRecords(report) {
           found.push({
             status: last?.status || (test.status === 'skipped' ? 'skipped' : null),
             overallStatus: test.status || null,
-            expectedStatus: test.expectedStatus || null
+            expectedStatus: test.expectedStatus || null,
+            projectName: test.projectName || null,
+            file: spec.file || suite.file || null,
+            line: spec.line ?? null,
+            column: spec.column ?? null,
+            title: spec.title || null
           });
         }
       }
@@ -298,18 +319,20 @@ async function runShard(entries, index, directory, workers) {
       try {
         const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
         const records = collectTestRecords(report);
-        validReport = records.length === entries.length;
+        const matchedRecords = entries.map(entry => matchBrowserTestRecord(entry, records));
+        validReport = matchedRecords.length === entries.length &&
+          matchedRecords.every(Boolean) && new Set(matchedRecords).size === entries.length;
         if (validReport) {
           passedEntries = entries.filter((_entry, recordIndex) =>
-            isSuccessfulBrowserTestRecord(records[recordIndex])
+            isSuccessfulBrowserTestRecord(matchedRecords[recordIndex])
           );
           skippedEntries = entries.filter((_entry, recordIndex) =>
-            isExpectedSkippedBrowserTestRecord(records[recordIndex])
+            isExpectedSkippedBrowserTestRecord(matchedRecords[recordIndex])
           );
           failedEntries = entries.filter((_entry, recordIndex) =>
-            !isSuccessfulBrowserTestRecord(records[recordIndex]) &&
-            !isExpectedSkippedBrowserTestRecord(records[recordIndex]) &&
-            records[recordIndex].status !== null
+            !isSuccessfulBrowserTestRecord(matchedRecords[recordIndex]) &&
+            !isExpectedSkippedBrowserTestRecord(matchedRecords[recordIndex]) &&
+            matchedRecords[recordIndex].status !== null
           );
         }
       } catch {}

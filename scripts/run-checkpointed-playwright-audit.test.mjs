@@ -8,6 +8,7 @@ import {
   isCompatibleShardManifest,
   isExpectedSkippedBrowserTestRecord,
   isSuccessfulBrowserTestRecord,
+  matchBrowserTestRecord,
   invalidateChangedSpecShards,
   partitionTests,
   prioritizePreviouslyFailingTests,
@@ -276,4 +277,16 @@ test('failed tests are checkpointed and prioritized before unfinished tests on r
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }
+});
+
+test('Playwright JSON results are matched to reordered test-list entries by source identity', () => {
+  const records = [
+    {status:'failed',overallStatus:'unexpected',expectedStatus:'passed',projectName:'chromium',file:'/workspace/tests/browser/audit.spec.js',line:2,column:1,title:'case two'},
+    {status:'passed',overallStatus:'expected',expectedStatus:'passed',projectName:'chromium',file:'/workspace/tests/browser/audit.spec.js',line:1,column:1,title:'case one'}
+  ];
+  const failedEntry='[chromium] › tests/browser/audit.spec.js:2:1 › case two';
+  const passedEntry='[chromium] › tests/browser/audit.spec.js:1:1 › case one';
+  assert.equal(matchBrowserTestRecord(failedEntry,records),records[0]);
+  assert.equal(matchBrowserTestRecord(passedEntry,records),records[1]);
+  assert.equal(matchBrowserTestRecord('[chromium] › tests/browser/missing.spec.js:1:1 › missing',records),null);
 });
