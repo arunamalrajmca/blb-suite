@@ -1385,8 +1385,8 @@ test("full audit delegates performance and physical-input tests to workflows tri
     audit.includes('--grep "Article verse cues resolve context outside Facebook|persistent registration failure keeps current and subsequent same-tab documents independently activatable"'),
     "the combined rerun must select exactly the two historical failures"
   );
-  assert.ok(audit.includes("--workers=2 --max-failures=1 --reporter=line"),
-    "the combined rerun must preserve isolated workers and execute both cases after a failure");
+  assert.ok(audit.includes("--workers=2 --max-failures=0 --reporter=line"),
+    "the combined rerun must preserve isolated workers and complete both cases after a failure");
   assert.ok(
     audit.includes("rerun_status=0") &&
     audit.includes('if [[ "$rerun_status" -ne 0 || -z "$summary" || "$article_count" -ne 1 || "$lifecycle_count" -ne 1 ]]'),
