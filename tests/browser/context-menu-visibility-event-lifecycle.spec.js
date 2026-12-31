@@ -549,8 +549,12 @@ test('web and PDF menu eligibility read master switch and site preference in one
   const result = await extensionWorker.evaluate(async () => {
     const originalGet = chrome.storage.local.get;
     const originalPermissionCheck = hasSelectionActionPermissionForTab;
+    const originalTabsQuery = chrome.tabs.query;
     const reads = [];
     try {
+      // Keep asynchronous lifecycle reconciliation from adding unrelated reads
+      // while this test measures the two direct eligibility predicates.
+      chrome.tabs.query = async () => [];
       await chrome.storage.local.set({
         masterEnabled:true,
         pageSelectionButtonSites:{'example.com':true,'__blb_pdf_viewer__':true}
@@ -574,7 +578,6 @@ test('web and PDF menu eligibility read master switch and site preference in one
       });
       const pdfReadCount = reads.length;
 
-      await originalGet.call(chrome.storage.local, ['masterEnabled']);
       await chrome.storage.local.set({masterEnabled:false});
       reads.length = 0;
       const webDisabled = await shouldShowBlbContextMenu(
@@ -592,6 +595,7 @@ test('web and PDF menu eligibility read master switch and site preference in one
       return {webVisible,webReadCount,pdfVisible,pdfReadCount,webDisabled,webDisabledReadCount,pdfDisabled,pdfDisabledReadCount};
     } finally {
       chrome.storage.local.get = originalGet;
+      chrome.tabs.query = originalTabsQuery;
       hasSelectionActionPermissionForTab = originalPermissionCheck;
     }
   });
