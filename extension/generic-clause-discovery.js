@@ -242,7 +242,7 @@
     return {decodeVerseIndexes, getVerseWords};
   }
 
-  async function validateKjvRelevance(statement, kjvVerses, indexedContext = null) {
+  async function validateKjvRelevance(statement, kjvVerses, indexedContext = null, minimumCoverage = 0.8) {
     const statementWords=words(statement);
     // Searchability is separate from grammar and diagnostic vocabulary lists.
     // Require a multiword candidate, then search using every token; no function-
@@ -342,7 +342,7 @@
     // Allow a small amount of grammatical framing (for example, an opening
     // "that"), but require the matched KJV span to cover at least 80% of the
     // discovered construction.
-    if(!best || best.length/statementWords.length<0.8) return null;
+    if(!best || best.length/statementWords.length<minimumCoverage) return null;
     // KJV corpus matching, not a hand-maintained vocabulary list, determines
     // whether the candidate contains searchable Scripture wording.
     return best;
