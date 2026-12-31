@@ -408,24 +408,24 @@ try {
   write('extension/generic-clause-discovery.js', '// KJV clause extraction runtime change\n');
   write('tests/browser/kjv-residual-candidate-pruning.spec.js', '// focused KJV clause regression\n');
   commit('change KJV clause extraction with focused regression');
-  result = selectorResult(base);
-  assertValue(result, 'full_browser_suite', false, 'focused KJV clause extraction');
-  assertValue(result, 'group_a_required', false, 'focused KJV clause extraction');
-  assertValue(result, 'group_b_required', false, 'focused KJV clause extraction');
-  assertValue(result, 'study_sessions_required', false, 'focused KJV clause extraction');
-  assertValue(result, 'reference_required', true, 'focused KJV clause extraction');
-  assert.equal(result.values.group_a_changed_browser_specs,
+  const kjvClauseResult = selectorResult(base);
+  assertValue(kjvClauseResult, 'full_browser_suite', false, 'focused KJV clause extraction');
+  assertValue(kjvClauseResult, 'group_a_required', false, 'focused KJV clause extraction');
+  assertValue(kjvClauseResult, 'group_b_required', false, 'focused KJV clause extraction');
+  assertValue(kjvClauseResult, 'study_sessions_required', false, 'focused KJV clause extraction');
+  assertValue(kjvClauseResult, 'reference_required', true, 'focused KJV clause extraction');
+  assert.equal(kjvClauseResult.values.group_a_changed_browser_specs,
     'tests/browser/kjv-residual-candidate-pruning.spec.js',
     'focused KJV clause extraction must run only its changed browser spec, not the broad Group A suite');
-  assert.ok(result.values.changed_specs.includes('tests/browser/generic-selection-extraction.spec.js'),
+  assert.ok(kjvClauseResult.values.changed_specs.includes('tests/browser/generic-selection-extraction.spec.js'),
     'the related generic-selection extraction matrix remains required for shared production code');
-  matrix = referenceMatrixResult({
-    CHANGED_SPECS: result.values.changed_specs,
-    CHANGED_BROWSER_SPECS: result.values.changed_browser_specs
+  const kjvClauseMatrix = referenceMatrixResult({
+    CHANGED_SPECS: kjvClauseResult.values.changed_specs,
+    CHANGED_BROWSER_SPECS: kjvClauseResult.values.changed_browser_specs
   });
-  assert.equal(matrix.entries.length, 1,
+  assert.equal(kjvClauseMatrix.entries.length, 1,
     'focused KJV clause extraction must select exactly one related References matrix job');
-  assert.equal(matrix.entries[0].group, 'generic-selection-extraction',
+  assert.equal(kjvClauseMatrix.entries[0].group, 'generic-selection-extraction',
     'focused KJV clause extraction must retain the related generic extraction regression');
   console.log('PASS: KJV clause extraction selects only related References and changed-spec jobs');
 
