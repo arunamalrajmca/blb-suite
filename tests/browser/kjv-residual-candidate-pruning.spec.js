@@ -104,6 +104,27 @@ test('generic clause extraction prunes only fully covered longer clauses and kee
   expect(result.candidates).toContain('"work of christ"');
 });
 
+test('one shorter KJV clause cannot prune a complete longer clause by itself', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'God so loved the world that he gave his only begotten Son.',
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return {
+      candidates:discovery.candidates.map(candidate=>candidate.criteriaQuery),
+      pruned:discovery.diagnostics.redundantCoveragePrunedQueries
+    };
+  });
+
+  expect(result.candidates).toContain('"god so loved the world that he gave his only begotten son"');
+  expect(result.candidates).toContain('"he gave his only begotten son"');
+  expect(result.pruned).not.toContain('"god so loved the world that he gave his only begotten son"');
+});
+
 test('KJV phrase extraction does not require a minimum content-word count', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
