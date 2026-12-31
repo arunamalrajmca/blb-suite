@@ -111,6 +111,16 @@ const focusedFacebookVerseCueContext =
     "scripts/ci-routing-registry.mjs",
     "scripts/test-ci-routing-selector.js"
   ].includes(path));
+const focusedKjvClauseExtraction = changed.includes("extension/generic-clause-discovery.js")
+  && changed.includes("tests/browser/kjv-residual-candidate-pruning.spec.js")
+  && changed.every(path => [
+    "extension/generic-clause-discovery.js",
+    "tests/browser/kjv-residual-candidate-pruning.spec.js",
+    "scripts/select-browser-specs.mjs",
+    "scripts/ci-routing-registry.mjs",
+    "scripts/test-ci-routing-selector.js",
+    "tests/selector/browser-selector-decisions.test.mjs"
+  ].includes(path));
 const focusedGenericClauseExtraction = changed.includes("extension/background.js")
   && changed.includes("extension/generic-clause-discovery.js")
   && changed.includes("tests/browser/generic-selection-extraction.spec.js")
@@ -263,7 +273,7 @@ const values = {
   group_a_changed_browser_specs: groupAChangedBrowserSpecs.join(","),
   unmapped_specs: unmapped.join(","),
   extension_spec_required: String(!focusedFacebookVerseCueContext && (full || selected.includes("tests/browser/extension-reference-actions.spec.js") || selected.includes("tests/browser/extension-lifecycle.spec.js"))),
-  group_a_required: String(full || (!focusedFacebookVerseCueContext && [...groupARequiredSpecs].some(path => selected.includes(path) && !studySessionSpecs.has(path))) || unmapped.length > 0 || [...togglePermissionSpecs].some(path => changedBrowserSpecs.includes(path)) || (!focusedSourcePageRuntimeChange && groupAChangedBrowserSpecs.length > 0)),
+  group_a_required: String(full || (!focusedFacebookVerseCueContext && [...groupARequiredSpecs].some(path => selected.includes(path) && !studySessionSpecs.has(path))) || unmapped.length > 0 || [...togglePermissionSpecs].some(path => changedBrowserSpecs.includes(path)) || (!focusedSourcePageRuntimeChange && !focusedKjvClauseExtraction && groupAChangedBrowserSpecs.length > 0)),
   study_sessions_required: String(full || [...selected, ...changedBrowserSpecs].some(path => studySessionSpecs.has(path))),
   group_b_required: String(full || [...groupBRequiredSpecs].some(path => selected.includes(path))),
   reference_required: String(referenceGateRequired)
