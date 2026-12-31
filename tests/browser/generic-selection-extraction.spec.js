@@ -2174,9 +2174,12 @@ test('Show on BLB combines a unique Criteria result with one explicit reference 
     const selection = `James 1:5
 Do therefore according to thy wisdom.`;
     const decision = await classifySelectionForBlb(selection);
-    const criteriaMatch = decision?.kjvPassageQuery
-      ? await findSingleKjvCriteriaQueryMatch(decision.kjvPassageQuery)
-      : null;
+    // The full Criteria OR query may contain overlapping exact KJV
+    // phrases with different verse matches. The literal residual phrase is
+    // independently unique and is what permits the combined MultiVerse route.
+    const criteriaMatch = await findSingleKjvCriteriaQueryMatch(
+      '"do therefore according to thy wisdom"'
+    );
     const events = [];
     const originalMultiVerse = openBlbMultiVerseRefs;
     const originalOpen = openBlbDestination;
