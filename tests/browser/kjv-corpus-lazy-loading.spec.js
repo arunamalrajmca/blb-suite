@@ -2423,6 +2423,7 @@ test('multi-reference residual Criteria routing shares the literal and Criteria 
   for(const word of selection.toLowerCase().match(/[a-z0-9']+/g)||[]) {
     sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
   }
+  // A uniquely occurring source word may belong to at most one Criteria clause.
   for(const [word,count] of sourceWordCounts) {
     if(count!==1) continue;
     expect(clauses.filter(clause=>clause.includes(word)).length).toBeLessThanOrEqual(1);
