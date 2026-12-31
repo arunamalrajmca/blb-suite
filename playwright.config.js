@@ -7,10 +7,9 @@ module.exports = defineConfig({
   expect: { timeout: 10000 },
   fullyParallel: false,
   workers: 1,
-  // Keep feedback fast by stopping each Playwright invocation after its first
-  // failure. The full repository audit isolates every test case in its own
-  // invocation so one failure cannot suppress later test cases.
-  maxFailures: 1,
+  // Always finish the selected test inventory so every failure is visible
+  // in one run and the checkpoint runner can prioritize failures next time.
+  maxFailures: 0,
   retries: 0,
   reporter: [['./tests/browser/progress-reporter.js'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
   use: {

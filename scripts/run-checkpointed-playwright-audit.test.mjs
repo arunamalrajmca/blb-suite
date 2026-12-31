@@ -10,6 +10,7 @@ import {
   isSuccessfulBrowserTestRecord,
   invalidateChangedSpecShards,
   partitionTests,
+  prioritizePreviouslyFailingTests,
   runCheckpointedBrowserAudit
 } from './run-checkpointed-playwright-audit.mjs';
 
@@ -225,4 +226,21 @@ test('expected skipped tests are checkpointed as completed without being counted
   } finally {
     fs.rmSync(directory, { recursive:true, force:true });
   }
+});
+
+\ntest('previously failing browser tests are moved to the front of the next shard run', () => {
+  const selected = [
+    '[extension-chromium] › tests/browser/generic-selection-extraction.spec.js:1472:1 › zero-clause discovery reports each extraction and qualification stage',
+    '[extension-chromium] › tests/browser/generic-selection-extraction.spec.js:1500:1 › later generic extraction regression',
+    '[extension-chromium] › tests/browser/other.spec.js:20:1 › unrelated passing case'
+  ];
+  const priorLog = [
+    '… [63/82] START extension-chromium › generic-selection-extraction.spec.js › zero-clause discovery reports each extraction and qualification stage | completed 62/82',
+    '✘ [63/82] FAILED (attempt 1/1, 0.9s) | completed 63/82'
+  ].join('\\n');
+  assert.deepEqual(prioritizePreviouslyFailingTests(selected, priorLog), [
+    selected[0], selected[1], selected[2]
+  ]);
+  const noFailureLog = '✓ [1/3] PASSED | completed 1/3';
+  assert.deepEqual(prioritizePreviouslyFailingTests(selected, noFailureLog), selected);
 });

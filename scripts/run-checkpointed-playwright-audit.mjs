@@ -169,6 +169,35 @@ function readManifest(directory, expected) {
   return manifest;
 }
 
+export function prioritizePreviouslyFailingTests(entries, logContent) {
+  if (!Array.isArray(entries) || !entries.length || typeof logContent !== 'string' || !logContent) return entries;
+  const starts = new Map();
+  for (const line of logContent.split(/\r?\n/)) {
+    const match = line.match(/\[(\d+)\/\d+\]\s+START\s+(.+?)\s+\|/);
+    if (match) starts.set(Number(match[1]), match[2]);
+  }
+  const failedIndexes = new Set();
+  for (const line of logContent.split(/\r?\n/)) {
+    const match = line.match(/(?:✘|×)\s*\[(\d+)\/\d+\]\s*FAILED/);
+    if (match) failedIndexes.add(Number(match[1]));
+  }
+  const failedEntries = [];
+  for (const index of failedIndexes) {
+    const display = starts.get(index);
+    if (!display) continue;
+    const match = display.match(/^[^›]+›\s*([^›]+\.spec\.js)\s*›\s*(.+)$/);
+    if (!match) continue;
+    const [, specName, title] = match;
+    const entry = entries.find(value =>
+      value.includes('/' + specName + ':') && value.endsWith('› ' + title)
+    );
+    if (entry && !failedEntries.includes(entry)) failedEntries.push(entry);
+  }
+  if (!failedEntries.length) return entries;
+  const failed = new Set(failedEntries);
+  return [...failedEntries, ...entries.filter(entry => !failed.has(entry))];
+}
+
 export function isSuccessfulBrowserTestRecord(record) {
   return record?.status === 'passed' &&
     record?.overallStatus === 'expected' &&
@@ -214,8 +243,19 @@ async function runShard(entries, index, directory, workers) {
   fs.mkdirSync(diagnosticsDirectory, { recursive: true });
   const outputDirectory = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '-results');
   fs.rmSync(outputDirectory, { recursive: true, force: true });
-  const args = [cli, 'test', '--test-list', listPath, '--workers=' + workers, '--max-failures=1', '--output=' + outputDirectory];
   const logPath = path.join(diagnosticsDirectory, 'browser-shard-' + String(index).padStart(2, '0') + '.log');
+  let orderedEntries = entries;
+  try {
+    const previousLog = fs.readFileSync(logPath, 'utf8');
+    orderedEntries = prioritizePreviouslyFailingTests(entries, previousLog);
+    const prioritizedCount = orderedEntries.length - entries.length +
+      entries.filter((entry, position) => orderedEntries[position] !== entry).length;
+    if (orderedEntries !== entries && orderedEntries[0] !== entries[0]) {
+      console.log('Prior failed browser test(s) moved to the front of shard ' + index + ' for immediate retest.');
+    }
+  } catch {}
+  fs.writeFileSync(listPath, orderedEntries.join('\\n') + '\\n');
+  const args = [cli, 'test', '--test-list', listPath, '--workers=' + workers, '--max-failures=0', '--output=' + outputDirectory];
 
   // The configured progress reporter emits START and completion lines for
   // each test. Forward both streams immediately so CI never hides progress
