@@ -291,17 +291,19 @@
         // across all sentence units. Visit only actual KJV positions for each
         // source bigram instead of intersecting broad word postings and then
         // scanning every word position in every candidate verse.
+        // Do not await an async helper on every source/posting visit: even
+        // when no timer yield is due, each await schedules a microtask. Common
+        // KJV bigrams can have large posting lists, so that creates millions of
+        // avoidable microtasks for long selections. Yield to the task queue only
+        // at bounded work intervals.
         let cooperativeWork=0;
-        const yieldDuringIndexing=async () => {
-          if(++cooperativeWork%1024===0) await yieldToBackgroundEvents();
-        };
         const separator=String.fromCharCode(0);
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
-          await yieldDuringIndexing();
+          if((++cooperativeWork & 8191)===0) await yieldToBackgroundEvents();
           const key=sourceWords[sourceStart]+separator+sourceWords[sourceStart+1];
           const postings=indexedBigramPositionIndex.get(key)||[];
           for(const encodedPosition of postings) {
-            await yieldDuringIndexing();
+            if((++cooperativeWork & 8191)===0) await yieldToBackgroundEvents();
             const verseIndex=Math.floor(encodedPosition/KJV_BIGRAM_POSITION_STRIDE);
             const verseStart=encodedPosition-verseIndex*KJV_BIGRAM_POSITION_STRIDE;
             let startsByPosition=sourceBigramStartsByVerse.get(verseIndex);
