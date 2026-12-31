@@ -5,7 +5,27 @@
   // Each remaining period advances to the next sentence; processing never stops at the first one.
   const sentenceUnits = value => String(value || '').trim().split(/(?:\r?\n)+|\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
   let normalizedKjvVerses=null;
+  let originalCaseVerseWordingSource=null;
+  let originalCaseVerseWordingById=null;
   const yieldToBackgroundEvents = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  async function getOriginalCaseVerseWordingById(kjvVerses) {
+    if (!Array.isArray(root.KJV_CORPUS_ORIGINAL_CASE) &&
+        typeof root.ensureKjvOriginalCaseCorpusLoaded === 'function') {
+      await root.ensureKjvOriginalCaseCorpusLoaded();
+    }
+    const source=Array.isArray(root.KJV_CORPUS_ORIGINAL_CASE)
+      ? root.KJV_CORPUS_ORIGINAL_CASE
+      : kjvVerses;
+    if (source!==originalCaseVerseWordingSource || !originalCaseVerseWordingById) {
+      originalCaseVerseWordingSource=source;
+      originalCaseVerseWordingById=new Map(source.map(entry=>[
+        String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]),
+        entry
+      ]));
+    }
+    return originalCaseVerseWordingById;
+  }
   async function ensureNormalizedKjvVerses(kjvVerses) {
     if (normalizedKjvVerses) return normalizedKjvVerses;
     const normalized = [];
@@ -177,7 +197,6 @@
     normalizedKjvVerses=null;
     const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
-    const verseById=new Map(kjvVerses.map(entry=>[String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]),entry]));
     const separatorValidationCache=new Map();
     const units=sentenceUnits(source);
     const byQuery=new Map();
@@ -363,10 +382,16 @@
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
       const separatorClauses=new Set();
-      for(const verseMatch of matchedVerses.values()) {
-        const verseEntry=verseById.get(verseMatch.id);
-        for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
-          separatorClauses.add(clause);
+      if(matchedVerses.size) {
+        // The relevance corpus is punctuation-normalized for compact indexing.
+        // Separator expansion must use the authoritative KJV verse wording,
+        // which retains commas, semicolons, colons, and conjunctions.
+        const verseWordingById=await getOriginalCaseVerseWordingById(kjvVerses);
+        for(const verseMatch of matchedVerses.values()) {
+          const verseEntry=verseWordingById.get(verseMatch.id);
+          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
+            separatorClauses.add(clause);
+          }
         }
       }
       separatorExpansionCount+=separatorClauses.size;
