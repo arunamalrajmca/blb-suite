@@ -1780,7 +1780,7 @@ test('PDF single-reference handoff opens the reference before residual Criteria 
   });
 });
 
-test('Show on BLB preserves explicit references without inventing a residual verse from non-KJV wording', async ({ extensionWorker }) => {
+test('Show on BLB preserves explicit references and routes ambiguous exact residual phrases to Criteria', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -1854,7 +1854,11 @@ So Christ Is vain.`,
     expect.objectContaining({book:'romans',chapter:11,from:6,to:6})
   ]));
   expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
-  expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
+  const criteriaEvents = result.filter(event => event.type === 'criteria');
+  expect(criteriaEvents).toHaveLength(1);
+  expect(criteriaEvents[0].query).toContain('"so christ"');
+  expect(criteriaEvents[0].query).toContain('"is vain"');
+  expect(criteriaEvents[0].query).toContain(' OR ');
 });
 
 test('Show on BLB combines a unique Criteria result with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
