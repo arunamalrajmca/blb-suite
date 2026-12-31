@@ -6329,7 +6329,13 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   // only when it also resolves to exactly one verse. Once a verse is identified,
   // the scanner advances past the entire matched region so smaller fragments
   // inside that same region are never searched again.
-  if (words.length > 8) {
+  if (words.length > 8 && !allowResidualProseTerms) {
+    // In residual-prose mode, the exhaustive generic discovery pass below is
+    // the authoritative exact contiguous-phrase scanner. Re-running the older
+    // uniqueness-oriented left-to-right scan duplicates that work and can
+    // monopolize the MV3 worker on long selections. Keep the quoted-snippet
+    // compatibility pass above, which intentionally permits one omitted KJV
+    // word, then let generic discovery provide all exact contiguous phrases.
     const matchedVerseIds = new Set(matches.map(match => String(match.verseId || '')));
     const maxPhraseWords = Math.min(12, words.length);
     let cursor = 0;
