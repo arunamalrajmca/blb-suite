@@ -237,9 +237,6 @@
         if(!verse || verseWords.length<phraseWords.length) continue;
         let matched=false;
         for(const anchorOffset of anchorOffsets) {
-          const verseStart=verseWords.findIndex((word,index)=>index===0 || word===anchorWord
-            ? word===anchorWord && index>=anchorOffset
-            : false);
           // Check every possible alignment; the anchor narrows the posting list.
           for(let position=0;position<=verseWords.length-phraseWords.length;position++) {
             if(verseWords[position+anchorOffset]!==anchorWord) continue;
@@ -341,6 +338,7 @@
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
     const units=sentenceUnits(source);
     const byQuery=new Map();
+    const verseById=new Map(kjvVerses.map(entry=>[String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]),entry]));
     const unitEvaluations=[];
     let evaluatedPhraseCount=0, exactKjvMatchCount=0, separatorExpansionCount=0;
 
@@ -447,7 +445,7 @@
         addCandidate(span.text,unit,index,'complete-kjv-span',relevance);
         evaluations.push({text:span.text,kind:'complete-kjv-span',grammaticality:{accepted:null,reason:'not-used'},searchability:{searchable:true,matchingVerseCount:span.verses.length}});
         for(const verseMatch of span.verses) {
-          const verseEntry=kjvVerses.find(entry=>String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2])===verseMatch.id);
+          const verseEntry=verseById.get(verseMatch.id);
           for(const clause of verseDelimitedClauses(verseEntry?.[3])) {
             if(!unit.toLowerCase().includes(clause)) continue;
             separatorExpansionCount++;
