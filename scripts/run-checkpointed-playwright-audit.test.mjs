@@ -229,7 +229,7 @@ test('expected skipped tests are checkpointed as completed without being counted
   }
 });
 
-\ntest('previously failing browser tests are moved to the front of the next shard run', () => {
+test('previously failing browser tests are moved to the front of the next shard run', () => {
   const selected = [
     '[extension-chromium] › tests/browser/generic-selection-extraction.spec.js:1500:1 › later generic extraction regression',
     '[extension-chromium] › tests/browser/generic-selection-extraction.spec.js:1472:1 › zero-clause discovery reports each extraction and qualification stage',
