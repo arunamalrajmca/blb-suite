@@ -107,7 +107,6 @@
       !['and','or','but','nor','yet'].includes(tokens[0]) &&
       tokens.some((word,index)=>index>0 && prepositions.has(word) &&
         tokens.slice(index+1).some((following,followingIndex)=>
-          followingIndex+index+1>index+1 &&
           !determiners.has(following) && !prepositions.has(following) &&
           !auxiliaries.has(following) && !['and','or','but','nor','yet'].includes(following)
         )
