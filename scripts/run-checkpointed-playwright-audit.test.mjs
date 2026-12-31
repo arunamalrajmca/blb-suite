@@ -237,7 +237,7 @@ test('expected skipped tests are checkpointed as completed without being counted
   const priorLog = [
     '… [63/82] START extension-chromium › generic-selection-extraction.spec.js › zero-clause discovery reports each extraction and qualification stage | completed 62/82',
     '✘ [63/82] FAILED (attempt 1/1, 0.9s) | completed 63/82'
-  ].join('\\n');
+  ].join('\n');
   assert.deepEqual(prioritizePreviouslyFailingTests(selected, priorLog), [
     selected[0], selected[1], selected[2]
   ]);

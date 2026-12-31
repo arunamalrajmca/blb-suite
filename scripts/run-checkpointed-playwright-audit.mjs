@@ -305,7 +305,7 @@ async function runShard(entries, index, directory, workers) {
           skippedEntries = entries.filter((_entry, recordIndex) =>
             isExpectedSkippedBrowserTestRecord(records[recordIndex])
           );
-          var failedEntries = entries.filter((_entry, recordIndex) =>
+          failedEntries = entries.filter((_entry, recordIndex) =>
             !isSuccessfulBrowserTestRecord(records[recordIndex]) &&
             !isExpectedSkippedBrowserTestRecord(records[recordIndex]) &&
             records[recordIndex].status !== null
