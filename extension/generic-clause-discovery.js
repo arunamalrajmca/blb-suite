@@ -295,11 +295,11 @@
         // when no timer yield is due, each await schedules a microtask. Common
         // KJV bigrams can have large posting lists, so that creates millions of
         // avoidable microtasks for long selections. Yield to the task queue only
-        // at bounded work intervals.
+        // at bounded work intervals (every 2,048 visits).
         let cooperativeWork=0;
         const separator=String.fromCharCode(0);
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
-          if((++cooperativeWork & 8191)===0) await yieldToBackgroundEvents();
+          if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
           const key=sourceWords[sourceStart]+separator+sourceWords[sourceStart+1];
           const postings=indexedBigramPositionIndex.get(key)||[];
           for(const encodedPosition of postings) {
