@@ -213,7 +213,7 @@ test('250-point Substack selection cited-verse exclusion completes without block
     const timer = setInterval(() => { heartbeat += 1; }, 0);
     const started = performance.now();
     try {
-      const residual = await removeKjvVerseTextFromSelection(selection, refs);
+      const residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
       return {
         elapsedMs:Number((performance.now() - started).toFixed(1)),
         heartbeat,
@@ -241,7 +241,7 @@ test('250-point Substack legacy residual Criteria scan completes within its perf
     await ensureKjvVerseCorpusLoaded();
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
     const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
-    let residual = await removeKjvVerseTextFromSelection(selection, refs);
+    let residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
     residual = removeQuotedTextFromSelection(residual);
     residual = normalizeMixedReferenceResidualText(residual);
     const started = performance.now();
@@ -270,7 +270,7 @@ test('250-point Substack generic residual Criteria discovery completes without b
     await ensureKjvVerseCorpusLoaded();
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
     const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
-    let residual = await removeKjvVerseTextFromSelection(selection, refs);
+    let residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
     residual = removeQuotedTextFromSelection(residual);
     residual = normalizeMixedReferenceResidualText(residual);
     const excludedVerseRefs = refs.map(ref => {
