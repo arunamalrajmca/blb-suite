@@ -71,6 +71,12 @@ function sendRuntimeMessageWithRetry(message, sendMessage, onError = null) {
       }
     } catch (error) {
       const errorText = String(error?.message || error || '');
+      // An extension reload invalidates every API connection owned by this
+      // content-script instance. Do not retry through the dead context or emit
+      // another runtime message; let the caller show a page-refresh recovery.
+      if (/\bextension context invalidated\b/i.test(errorText)) {
+        return {ok:false, reason:'extension-context-invalidated'};
+      }
       if (retryableSelectionRequest && attempt < 4 && /\bNo SW\b/i.test(errorText)) {
         await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
         return send(attempt + 1);
