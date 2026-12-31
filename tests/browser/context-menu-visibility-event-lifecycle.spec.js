@@ -15,11 +15,13 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
     const originalWebKnownPresent = selectionMenuKnownPresent;
     const originalPdfKnownPresent = pdfSelectionMenuKnownPresent;
     const originalPdfVisibilitySync = syncPdfSelectionContextMenuVisibility;
+    const originalWebVisibilitySync = syncWebSelectionContextMenuVisibility;
     const originalSelectionPermissionCheck = hasSelectionActionPermissionForTab;
     const createdTabIds = [];
     const createdWindowIds = [];
     const updates = [];
     let pdfVisibilitySyncCalls = 0;
+    let webVisibilitySyncCalls = 0;
     let recordFocusEvent;
 
     try {
@@ -28,6 +30,10 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
       syncPdfSelectionContextMenuVisibility = async (...args) => {
         pdfVisibilitySyncCalls += 1;
         return originalPdfVisibilitySync(...args);
+      };
+      syncWebSelectionContextMenuVisibility = async (...args) => {
+        webVisibilitySyncCalls += 1;
+        return originalWebVisibilitySync(...args);
       };
       // This test isolates menu lifecycle behavior; host-grant UX is covered
       // separately, so make the selected fixture host eligible deterministically.
@@ -63,17 +69,23 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
         throw new Error('PDF selection menu was not installed for the lifecycle test');
       }
       await new Promise(resolve => setTimeout(resolve, 100));
+      // Ignore worker-start synchronization; count only the user-triggered
+      // activation below.
+      pdfVisibilitySyncCalls = 0;
+      webVisibilitySyncCalls = 0;
       updates.length = 0;
 
       if (!chrome.tabs.onActivated.hasListeners() || !chrome.tabs.onUpdated.hasListeners()) {
         throw new Error('Expected tab activation and update listeners to be registered');
       }
 
-      // A real tab activation must make both global menus reflect the active tab.
+      // One shared synchronizer must evaluate the active tab and update the
+      // single browser-owned menu; the legacy PDF synchronizer must not repeat
+      // the same eligibility/storage work.
       await chrome.tabs.update(enabledTab.id, {active:true});
       for (let attempt=0; attempt<100 && updates.filter(item =>
         item.id === 'blb-suite-web-selection'
-      ).length < 2; attempt++) {
+      ).length < 1; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       const activationUpdates = [...updates];
@@ -88,10 +100,10 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
       const activationShowsWebMenu = activationUpdates.some(item =>
         item.id === 'blb-suite-web-selection' && item.visible === true
       );
-      // Web and PDF selections intentionally share one browser-owned menu ID.
-      // Observe the PDF synchronizer itself rather than expecting a second
-      // native update for an item that is now shared by both contexts.
-      const activationSynchronizesPdfMenu = pdfVisibilitySyncCalls > 0;
+      // The shared synchronizer dispatches to PDF eligibility when the active
+      // tab is a PDF; ordinary web activation must not invoke the legacy PDF
+      // synchronizer as a second pass.
+      const activationUsesSharedMenuSync = webVisibilitySyncCalls > 0 && pdfVisibilitySyncCalls === 0;
 
       // A navigation in an inactive tab must not change global menu visibility.
       updates.length = 0;
@@ -181,7 +193,7 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
 
       return {
         activationShowsWebMenu,
-        activationSynchronizesPdfMenu,
+        activationUsesSharedMenuSync,
         activationMenuVisibility,
         inactiveNavigationUpdates,
         activeNavigationHidesWebMenu,
@@ -202,6 +214,7 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
       selectionMenuKnownPresent = originalWebKnownPresent;
       pdfSelectionMenuKnownPresent = originalPdfKnownPresent;
       syncPdfSelectionContextMenuVisibility = originalPdfVisibilitySync;
+      syncWebSelectionContextMenuVisibility = originalWebVisibilitySync;
       hasSelectionActionPermissionForTab = originalSelectionPermissionCheck;
       if (recordFocusEvent) {
         chrome.windows.onFocusChanged.removeListener(recordFocusEvent);
@@ -214,7 +227,7 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
   }, previous);
 
   expect(result.activationShowsWebMenu).toBe(true);
-  expect(result.activationSynchronizesPdfMenu).toBe(true);
+  expect(result.activationUsesSharedMenuSync).toBe(true);
   const inactiveNavigationMenuUpdates = result.inactiveNavigationUpdates.filter(item =>
     item.id === 'blb-suite-web-selection'
   );
