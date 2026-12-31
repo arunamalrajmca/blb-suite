@@ -253,7 +253,15 @@
         // regardless of how many source bigrams occur in it.
         const sourceBigramStarts=new Map();
         const candidateVerseIndexes=new Set();
+        // Large pasted articles can contain thousands of source bigrams. Keep
+        // the MV3 worker responsive while constructing the candidate-verse set;
+        // the response channel remains open until the caller receives its result.
+        let cooperativeWork=0;
+        const yieldDuringIndexing=async () => {
+          if(++cooperativeWork%1024===0) await yieldToBackgroundEvents();
+        };
         for(let sourceStart=0;sourceStart<sourceWords.length-1;sourceStart++) {
+          await yieldDuringIndexing();
           const key=sourceWords[sourceStart]+'\\u0000'+sourceWords[sourceStart+1];
           let starts=sourceBigramStarts.get(key);
           if(!starts) {starts=[];sourceBigramStarts.set(key,starts);}
@@ -262,6 +270,7 @@
           const rightPostings=indexedContext.decodeVerseIndexes(sourceWords[sourceStart+1]);
           let leftIndex=0,rightIndex=0;
           while(leftIndex<leftPostings.length && rightIndex<rightPostings.length) {
+            await yieldDuringIndexing();
             const leftVerse=leftPostings[leftIndex],rightVerse=rightPostings[rightIndex];
             if(leftVerse===rightVerse) {candidateVerseIndexes.add(leftVerse);leftIndex++;rightIndex++;}
             else if(leftVerse<rightVerse) leftIndex++;
@@ -279,6 +288,7 @@
             const sourceStarts=sourceBigramStarts.get(key);
             if(!sourceStarts) continue;
             for(const sourceStart of sourceStarts) {
+              await yieldDuringIndexing();
               let left=0;
               while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
                 sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;

@@ -2004,6 +2004,31 @@ test('stopword-heavy exact phrases preserve every KJV match without content-word
 });
 
 
+test('long pasted selections yield to the worker event loop during indexed phrase discovery', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat++; }, 0);
+    try {
+      // One long unit with repeated common KJV words exercises both posting
+      // intersections and repeated source-bigram positions without imposing
+      // grammar or phrase-length filters.
+      const selection = Array.from({length:180}, (_, index) =>
+        index % 2 ? 'the word of God is true' : 'the Lord is good and his mercy endureth'
+      ).join(' ');
+      const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+      );
+      return {ready:discovery.diagnostics.ready, heartbeat, candidateCount:discovery.candidates.length};
+    } finally {
+      clearInterval(timer);
+    }
+  });
+  expect(result.ready).toBe(true);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
 test('generic KJV discovery retains the complete phrase and adds comma and semicolon clauses', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
