@@ -4196,20 +4196,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {
     const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';
-    const expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
-    if (!(await isSuiteEnabled())) {
-      sendResponse({ok:false, reason:'disabled'});
-      return true;
-    }
-    // Optional host access can be revoked while this document's content script
-    // is still resident. Re-check the sender tab at dispatch time so neither
-    // the floating Show on BLB button nor Double-click can use stale access.
-    if (!(await isAuthorizedContentScriptSender(sender))) {
-      sendResponse({ok:false, reason:'host-permission-revoked'});
-      return true;
-    }
-    if (!(await isActiveTabContentScriptSender(sender))) {
-      sendResponse({ok:false, reason:'unauthorized-sender'});
+    let expectedStudySessionId;
+    // Every asynchronous preflight operation must be covered by the same
+    // response boundary as the selection action itself. If storage, permission,
+    // or active-tab validation rejects before the main try block, Chrome sees
+    // a listener that returned true but never received sendResponse().
+    try {
+      expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
+      if (!(await isSuiteEnabled())) {
+        sendResponse({ok:false, reason:'disabled'});
+        return true;
+      }
+      // Optional host access can be revoked while this document's content script
+      // is still resident. Re-check the sender tab at dispatch time so neither
+      // the floating Show on BLB button nor Double-click can use stale access.
+      if (!(await isAuthorizedContentScriptSender(sender))) {
+        sendResponse({ok:false, reason:'host-permission-revoked'});
+        return true;
+      }
+      if (!(await isActiveTabContentScriptSender(sender))) {
+        sendResponse({ok:false, reason:'unauthorized-sender'});
+        return true;
+      }
+    } catch (error) {
+      const errorDetails = {
+        name:String(error?.name || 'Error'),
+        message:String(error?.message || error || ''),
+        stack:String(error?.stack || '')
+      };
+      console.error('KJV Scripture Tools selection message preflight:', {
+        tabId:sender?.tab?.id ?? null,
+        tabUrl:sender?.tab?.url || '',
+        requestId:String(message.requestId || ''),
+        error:errorDetails
+      });
+      sendResponse({
+        ok:false,
+        reason:'selection-preflight-failed',
+        error:errorDetails.message,
+        errorDetails
+      });
       return true;
     }
     const text = String(message.text || '').trim();
