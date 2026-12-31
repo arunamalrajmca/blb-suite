@@ -374,37 +374,39 @@
       if(sourceWords.length<2) return [];
       const found=new Map();
       if(indexedContext) {
-        const anchors=[...new Set(sourceWords)].map(word=>({word,postings:indexedContext.decodeVerseIndexes(word)}))
-          .filter(item=>item.postings.length).sort((a,b)=>a.postings.length-b.postings.length);
-        if(!anchors.length) return [];
-        const processedVerseIndexes=new Set();
+        const sourceOffsetsByWord=new Map();
+        for(let i=0;i<sourceWords.length;i++) {
+          let offsets=sourceOffsetsByWord.get(sourceWords[i]);
+          if(!offsets) {offsets=[];sourceOffsetsByWord.set(sourceWords[i],offsets);}
+          offsets.push(i);
+        }
+        const candidateVerseIndexes=new Set();
+        const anchorWords=[...sourceOffsetsByWord.keys()];
+        for(const word of anchorWords) {
+          for(const verseIndex of indexedContext.decodeVerseIndexes(word)) candidateVerseIndexes.add(verseIndex);
+        }
         let inspected=0;
-        for(const anchor of anchors) {
-          const sourceOffsets=[];
-          for(let i=0;i<sourceWords.length;i++) if(sourceWords[i]===anchor.word) sourceOffsets.push(i);
-          for(const verseIndex of anchor.postings) {
-            if(processedVerseIndexes.has(verseIndex)) continue;
-            processedVerseIndexes.add(verseIndex);
-            if(++inspected%256===0 && processedVerseIndexes.size>512) await yieldToBackgroundEvents();
-            const verse=kjvVerses[verseIndex], verseWords=indexedContext.getVerseWords(verseIndex);
-            if(!verse || verseWords.length<2) continue;
-            for(let verseStart=0;verseStart<verseWords.length;verseStart++) {
-              if(verseWords[verseStart]!==anchor.word) continue;
-              for(const sourceStart of sourceOffsets) {
-                let left=0;
-                while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
-                  sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
-                let right=1;
-                while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
-                  sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
-                const length=left+right;
-                if(length<2) continue;
-                const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
-                let item=found.get(text);
-                if(!item) {item={text,start:sourceStart-left,end:sourceStart+right,verses:[]};found.set(text,item);}
-                const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-                if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
-              }
+        for(const verseIndex of candidateVerseIndexes) {
+          if(++inspected%256===0 && candidateVerseIndexes.size>512) await yieldToBackgroundEvents();
+          const verse=kjvVerses[verseIndex], verseWords=indexedContext.getVerseWords(verseIndex);
+          if(!verse || verseWords.length<2) continue;
+          for(let verseStart=0;verseStart<verseWords.length;verseStart++) {
+            const sourceOffsets=sourceOffsetsByWord.get(verseWords[verseStart]);
+            if(!sourceOffsets) continue;
+            for(const sourceStart of sourceOffsets) {
+              let left=0;
+              while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
+                sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
+              let right=1;
+              while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
+                sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
+              const length=left+right;
+              if(length<2) continue;
+              const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
+              let item=found.get(text);
+              if(!item) {item={text,start:sourceStart-left,end:sourceStart+right,verses:[]};found.set(text,item);}
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
             }
           }
         }
