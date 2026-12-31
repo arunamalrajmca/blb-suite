@@ -100,11 +100,15 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   ]]);
 });
 
-test('all .biz domains are excluded by the shared sensitive-site classifier', async ({ extensionWorker }) => {
+test('all .biz, .shop, and .store domains are excluded by the shared sensitive-site classifier', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     apex: BLBShared.isSensitiveSiteHostname('example.biz'),
     www: BLBShared.isSensitiveSiteHostname('www.example.biz'),
     nested: BLBShared.isSensitiveSiteHostname('account.portal.example.biz'),
+    shop: BLBShared.isSensitiveSiteHostname('www.example.shop'),
+    shopNested: BLBShared.isSensitiveSiteHostname('account.example.shop'),
+    store: BLBShared.isSensitiveSiteHostname('www.example.store'),
+    storeNested: BLBShared.isSensitiveSiteHostname('account.example.store'),
     url: BLBShared.isSensitiveSiteUrl('https://example.biz/account/profile'),
     unrelatedLookalike: BLBShared.isSensitiveSiteHostname('example.biz.com'),
     unrelatedTld: BLBShared.isSensitiveSiteHostname('example.com')
@@ -113,6 +117,10 @@ test('all .biz domains are excluded by the shared sensitive-site classifier', as
     apex: true,
     www: true,
     nested: true,
+    shop: true,
+    shopNested: true,
+    store: true,
+    storeNested: true,
     url: true,
     unrelatedLookalike: false,
     unrelatedTld: false
