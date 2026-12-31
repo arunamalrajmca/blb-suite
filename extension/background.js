@@ -4402,7 +4402,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       console.error('KJV Scripture Tools shared selection action:', {
         tabId:sender?.tab?.id ?? null,
         tabUrl:sender?.tab?.url || '',
-        selectedText:String(message.text || ''),
+        selectedTextLength:String(message.text || '').length,
         requestId:String(message.requestId || ''),
         error:errorDetails
       });
