@@ -69,6 +69,10 @@ test('tab activation and active-tab navigation synchronize the global web/PDF se
         throw new Error('PDF selection menu was not installed for the lifecycle test');
       }
       await new Promise(resolve => setTimeout(resolve, 100));
+      // Ignore worker-start synchronization; count only the user-triggered
+      // activation below.
+      pdfVisibilitySyncCalls = 0;
+      webVisibilitySyncCalls = 0;
       updates.length = 0;
 
       if (!chrome.tabs.onActivated.hasListeners() || !chrome.tabs.onUpdated.hasListeners()) {
