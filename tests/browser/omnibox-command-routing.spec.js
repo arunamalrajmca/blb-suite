@@ -295,4 +295,58 @@ test.describe('remaining omnibox command routing', () => {
     ]);
   });
 
+
+  test('unquoted unique KJV phrase and word matches honor the requested tab disposition', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originals = {
+        isSuiteEnabled,
+        ensureKjvVerseEntriesLoaded,
+        ensureKjvVerseCorpusLoaded,
+        ensureKjvWordVerseIndexLoaded,
+        findSingleKjvPhraseMatch,
+        findSingleKjvWordIntersectionMatch,
+        openSingleKjvVerse,
+        recordStudySearchTerm
+      };
+      const calls = [];
+      try {
+        isSuiteEnabled = async () => true;
+        ensureKjvVerseEntriesLoaded = async () => {};
+        ensureKjvVerseCorpusLoaded = async () => {};
+        ensureKjvWordVerseIndexLoaded = async () => {};
+        findSingleKjvPhraseMatch = query =>
+          query === 'unique phrase' ? [43, 3, 16] : null;
+        findSingleKjvWordIntersectionMatch = query =>
+          query === 'unique words' ? [43, 3, 16] : null;
+        openSingleKjvVerse = async (entry, disposition) => {
+          calls.push({ entry, disposition });
+          return true;
+        };
+        recordStudySearchTerm = async () => {};
+
+        for (const disposition of ['currentTab', 'newForegroundTab', 'newBackgroundTab']) {
+          await handleBCommand('unique phrase', disposition);
+          await handleBCommand('unique words', disposition);
+        }
+        return calls;
+      } finally {
+        isSuiteEnabled = originals.isSuiteEnabled;
+        ensureKjvVerseEntriesLoaded = originals.ensureKjvVerseEntriesLoaded;
+        ensureKjvVerseCorpusLoaded = originals.ensureKjvVerseCorpusLoaded;
+        ensureKjvWordVerseIndexLoaded = originals.ensureKjvWordVerseIndexLoaded;
+        findSingleKjvPhraseMatch = originals.findSingleKjvPhraseMatch;
+        findSingleKjvWordIntersectionMatch = originals.findSingleKjvWordIntersectionMatch;
+        openSingleKjvVerse = originals.openSingleKjvVerse;
+        recordStudySearchTerm = originals.recordStudySearchTerm;
+      }
+    });
+
+    expect(result).toEqual(
+      ['currentTab', 'newForegroundTab', 'newBackgroundTab'].flatMap(disposition => [
+        { entry: [43, 3, 16], disposition },
+        { entry: [43, 3, 16], disposition }
+      ])
+    );
+  });
+
 });
