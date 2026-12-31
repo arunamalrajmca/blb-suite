@@ -200,6 +200,85 @@ test('single-reference handoff resolves residual wording before choosing its des
   expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
 });
 
+test('250-point Substack selection cited-verse exclusion completes without blocking the worker', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat += 1; }, 0);
+    const started = performance.now();
+    try {
+      const residual = await removeKjvVerseTextFromSelection(selection, refs);
+      return {
+        elapsedMs:Number((performance.now() - started).toFixed(1)),
+        heartbeat,
+        referenceCount:refs.length,
+        residualWordCount:normalizeKjvPassageWords(residual).length
+      };
+    } finally {
+      clearInterval(timer);
+    }
+  }, selectedText);
+  expect(result.referenceCount).toBeGreaterThan(100);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.residualWordCount).toBeGreaterThan(100);
+  console.log('BLB_LONG_SELECTION_EXCLUSION ' + JSON.stringify(result));
+});
+
+
+test('250-point Substack residual Criteria extraction completes without blocking the worker', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    let residual = await removeKjvVerseTextFromSelection(selection, refs);
+    residual = removeQuotedTextFromSelection(residual);
+    residual = normalizeMixedReferenceResidualText(residual);
+    const excludedVerseRefs = refs.map(ref => {
+      const book = bookData.find(item =>
+        String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase()
+      );
+      return {
+        bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+        chapter:Number(ref.chapter),
+        from:ref.from,
+        to:ref.to
+      };
+    });
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat += 1; }, 0);
+    const started = performance.now();
+    try {
+      const query = await extractKjvPassageSearchQuery(
+        residual,
+        excludedVerseTexts,
+        {allowResidualProseTerms:true, excludedVerseRefs}
+      );
+      return {
+        elapsedMs:Number((performance.now() - started).toFixed(1)),
+        heartbeat,
+        residualWordCount:normalizeKjvPassageWords(residual).length,
+        queryLength:String(query || '').length
+      };
+    } finally {
+      clearInterval(timer);
+    }
+  }, selectedText);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  console.log('BLB_LONG_SELECTION_CRITERIA ' + JSON.stringify(result));
+});
+
+
 test('the complete 250-point Substack selection yields while removing cited KJV verse wording', async ({ extensionWorker }) => {
   test.setTimeout(120000);
   const selectedText = fs.readFileSync(
