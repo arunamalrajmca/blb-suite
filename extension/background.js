@@ -6132,7 +6132,7 @@ function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
     .filter(Boolean);
   const verseIndexesByTwoGram = new Map();
   for (const entry of verseEntries) {
-    const words = entry.normalizedText.trim().split(/\\s+/);
+    const words = entry.normalizedText.trim().split(/\s+/);
     const seenTwoGrams = new Set();
     for (let i = 0; i < words.length - 1; i++) {
       const key = words[i] + ' ' + words[i + 1];
