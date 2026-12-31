@@ -365,6 +365,43 @@ test('the complete 250-point Substack selection yields while removing cited KJV 
 });
 
 
+test('Show on BLB responds when asynchronous selection preflight rejects', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const tab = await chrome.tabs.create({url:'https://example.com/', active:true});
+    const originalGetSessionId = getStudyCaptureSessionIdAtRequestStart;
+    try {
+      getStudyCaptureSessionIdAtRequestStart = async () => {
+        throw new Error('simulated selection preflight failure');
+      };
+      const injected = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func: () => new Promise(resolve => {
+          chrome.runtime.sendMessage({
+            type:'blbSuiteOpenSelectionText',
+            text:'Romans 1:16',
+            requestId:'show-on-blb-preflight-rejection-regression',
+            contextualReferenceResolved:true
+          }, response => {
+            resolve({
+              response:response || null,
+              lastError:chrome.runtime.lastError?.message || ''
+            });
+          });
+        })
+      });
+      return injected[0]?.result || null;
+    } finally {
+      getStudyCaptureSessionIdAtRequestStart = originalGetSessionId;
+      await chrome.tabs.remove(tab.id).catch(() => {});
+    }
+  });
+  expect(result?.lastError).toBe('');
+  expect(result?.response?.ok).toBe(false);
+  expect(result?.response?.reason).toBe('selection-preflight-failed');
+  expect(result?.response?.error).toContain('simulated selection preflight failure');
+});
+
 test('Show on BLB content-script message responds for the complete 250-point Substack selection', async ({ extensionWorker }) => {
   test.setTimeout(120000);
   const selectedText = fs.readFileSync(
