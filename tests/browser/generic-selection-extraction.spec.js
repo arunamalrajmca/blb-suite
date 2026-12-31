@@ -1949,7 +1949,9 @@ test('production residual Criteria extraction preserves every matching verse acr
   });
 
   expect(result.partiallyCoveredQuery).toContain('"the just shall live by faith"');
-  expect(result.fullyCoveredQuery).toBeNull();
+  // Once all matches for this exact phrase are represented by MultiVerse,
+  // remove that phrase. Other overlapping exact KJV phrases remain eligible.
+  expect(result.fullyCoveredQuery).not.toContain('"the just shall live by faith"');
   expect(result.observedMatches).toContainEqual(['45:1:17','48:3:11','58:10:38']);
 });
 
