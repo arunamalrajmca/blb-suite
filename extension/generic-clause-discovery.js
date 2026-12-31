@@ -340,7 +340,7 @@
         if(!positions) {positions=[];sourcePositionsByWord.set(sourceWords[sourceStart],positions);}
         positions.push(sourceStart);
       }
-      const segments=String(verseText||'').split(/[,;:]|\\b(?:and|or)\\b/gi).map(words).filter(part=>part.length>=2);
+      const segments=String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi).map(words).filter(part=>part.length>=2);
       for(const segment of segments) {
         for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
           const sourceStarts=sourcePositionsByWord.get(segment[segmentStart])||[];
