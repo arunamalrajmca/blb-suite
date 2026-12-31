@@ -7563,9 +7563,19 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         })
       }
     );
-    const uniqueResidualMatch = residualCriteriaQuery
-      ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
-      : null;
+    // The literal residual may identify one verse even when the broader
+    // Criteria query intentionally retains several independently valid KJV
+    // phrases. Prefer that exact residual match before testing the OR query.
+    let uniqueResidualMatch = null;
+    if (residualPhrase && residualCriteriaQuery) {
+      const [literalResidualMatch, criteriaResidualMatch] =
+        await findSingleKjvCriteriaQueryMatches([residualPhrase, residualCriteriaQuery]);
+      uniqueResidualMatch = literalResidualMatch || criteriaResidualMatch;
+    } else if (residualPhrase) {
+      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualPhrase);
+    } else if (residualCriteriaQuery) {
+      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery);
+    }
 
     const residualBook = uniqueResidualMatch
       ? bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]))
