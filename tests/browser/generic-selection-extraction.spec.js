@@ -1864,11 +1864,8 @@ So Christ Is vain.`,
 test('Show on BLB combines a unique Criteria result with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    const selection = `Discernment is a gift that helps us see beyond appearances.
-James 1:5 — “If any of you lacks wisdom, let him ask of God.”
-God calls us to seek His wisdom, not judge by appearances or be led by emotions. Discernment helps us recognize what aligns with His truth and what requires prayerful caution.
-Maybe you've been sensing that something isn't right. Don't rush. Pray, seek God's wisdom, and let His Word guide your decisions.
-You don't need to understand every motive. You need God's wisdom to know which direction to take.`;
+    const selection = `James 1:5
+Do therefore according to thy wisdom, and let not his hoar head go down to the grave in peace.`;
     const decision = await classifySelectionForBlb(selection);
     const criteriaMatch = decision?.kjvPassageQuery
       ? await findSingleKjvCriteriaQueryMatch(decision.kjvPassageQuery)
