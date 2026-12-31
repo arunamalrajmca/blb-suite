@@ -349,4 +349,44 @@ test.describe('remaining omnibox command routing', () => {
     );
   });
 
+  test('omnibox destination helper honors all three dispositions for BLB and external destinations', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originals = {
+        tabsUpdate:chrome.tabs.update,
+        tabsCreate:chrome.tabs.create,
+        openBlbDestination
+      };
+      const calls = [];
+      try {
+        chrome.tabs.update = async details => { calls.push(['update', details.url]); return {id:1}; };
+        chrome.tabs.create = async details => { calls.push(['create', details.url, details.active]); return {id:2}; };
+        openBlbDestination = async (url, active, activateExisting) => {
+          calls.push(['blb', url, active, activateExisting]);
+          return {id:3};
+        };
+        for (const disposition of ['currentTab', 'newForegroundTab', 'newBackgroundTab']) {
+          await openOmniboxDestination('https://www.blueletterbible.org/kjv/jhn/3/16/', disposition);
+        }
+        for (const disposition of ['currentTab', 'newForegroundTab', 'newBackgroundTab']) {
+          await openOmniboxDestination('https://webstersdictionary1828.com/Dictionary/Grace', disposition);
+        }
+        return calls;
+      } finally {
+        chrome.tabs.update = originals.tabsUpdate;
+        chrome.tabs.create = originals.tabsCreate;
+        openBlbDestination = originals.openBlbDestination;
+      }
+    });
+
+    expect(result).toEqual([
+      ['update', 'https://www.blueletterbible.org/kjv/jhn/3/16/'],
+      ['blb', 'https://www.blueletterbible.org/kjv/jhn/3/16/', true, true],
+      ['blb', 'https://www.blueletterbible.org/kjv/jhn/3/16/', false, false],
+      ['update', 'https://webstersdictionary1828.com/Dictionary/Grace'],
+      ['create', 'https://webstersdictionary1828.com/Dictionary/Grace', true],
+      ['create', 'https://webstersdictionary1828.com/Dictionary/Grace', false]
+    ]);
+  });
+
+
 });
