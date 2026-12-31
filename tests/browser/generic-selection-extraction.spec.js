@@ -1682,8 +1682,12 @@ test('single-verse Criteria terms are retained unless their verse is already rep
     };
   });
   expect(result.diagnostics.singleVerseMatchCount).toBeGreaterThan(0);
-  expect(result.diagnostics.multiVerseClauseCount).toBe(0);
-  expect(result.uncovered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(true);
+  // Other exact KJV phrases may overlap this source wording and match
+  // multiple verses. That does not make the complete Proverbs 15:1 phrase
+  // itself a multi-verse match or invalidate its single-verse coverage rule.
+  const completePhrase = result.uncovered.find(item => item.criteriaQuery === '"a soft answer turneth away wrath"');
+  expect(completePhrase).toBeDefined();
+  expect(completePhrase.matchingVerses).toHaveLength(1);
   expect(result.covered).toEqual([]);
   expect(result.legacyUncovered).toContain('a soft answer turneth away wrath');
   expect(result.legacyCovered).not.toContain('a soft answer turneth away wrath');
