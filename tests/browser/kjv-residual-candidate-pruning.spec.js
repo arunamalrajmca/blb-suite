@@ -96,6 +96,7 @@ test('generic clause extraction prunes only fully covered longer clauses and kee
 
   expect(result.diagnostics.ready).toBe(true);
   expect(result.diagnostics.redundantCoveragePrunedCount).toBeGreaterThanOrEqual(1);
+  expect(result.diagnostics.redundantCoveragePrunedQueries).toContain('\"if any man will come after me let him deny himself\"');
   expect(result.candidates).not.toContain('"if any man will come after me let him deny himself"');
   expect(result.candidates).toContain('"if any man will come after me"');
   expect(result.candidates).toContain('"let him deny himself"');
