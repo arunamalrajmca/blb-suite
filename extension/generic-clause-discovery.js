@@ -463,6 +463,11 @@
         });
         if (!relevance || !relevance.verses.length ||
             relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
+        // Keep the source construction's grammar in unit diagnostics, but
+        // assess the extracted phrase separately for redundancy pruning.
+        // An unclassified exact KJV phrase remains eligible; it simply cannot
+        // masquerade as a complete shorter construction when pruning another.
+        const candidateGrammar = assessGrammaticalForm(relevance.text);
         candidates.push({
           phrase:relevance.text,
           sourceUnit:sentence,
@@ -472,7 +477,8 @@
           contentWordCount:contentWordCount(words(relevance.text)),
           criteriaQuery:'"' + relevance.text + '"',
           matchingVerses:relevance.verses,
-          grammaticality:grammar,
+          grammaticality:candidateGrammar,
+          sourceGrammaticality:grammar,
           qualityReasons:[
             'grammar assessment is advisory (' + grammar.form + ')',
             'grammatical acceptability assessed without requiring semantic completeness',
