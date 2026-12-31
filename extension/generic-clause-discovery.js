@@ -216,129 +216,65 @@
   }
 
   async function validateKjvRelevance(statement, kjvVerses, indexedContext = null) {
-    const statementWords=words(statement);
-    // Searchability is separate from grammar. Normally a contiguous KJV match
-    // needs two content words; an exact, sufficiently long, unique full-phrase
-    // match may qualify with one distinctive content word.
-    if(statementWords.length<2 || !Array.isArray(kjvVerses)) return null;
-    const matchesByText=new Map();
-    if (indexedContext) {
-      // Use the existing compact word→verse postings to narrow verification to
-      // verses containing the rarest candidate word. Exact contiguous wording
-      // is still checked against the normalized verse text, and every matching
-      // verse is retained.
-      let anchorWord = '';
-      let anchorPostings = [];
-      const contentWords = [...new Set(statementWords)].filter(word => !stop.has(word));
-      // Every qualifying KJV match must contain at least one content word.
-      // If none of those words has postings, this candidate cannot match the
-      // canonical corpus; scanning stopword postings would only revisit most
-      // of the 31,102 verses and can introduce many unnecessary timer yields.
-      if (!contentWords.length) return null;
-      for (const word of contentWords) {
-        const postings = indexedContext.decodeVerseIndexes(word);
-        if (postings.length && (!anchorPostings.length || postings.length < anchorPostings.length)) {
-          anchorWord = word;
-          anchorPostings = postings;
+    const phraseWords=words(statement);
+    if(phraseWords.length<2 || !Array.isArray(kjvVerses)) return null;
+    if(indexedContext) {
+      let anchorWord='', anchorPostings=[];
+      for(const word of new Set(phraseWords)) {
+        const postings=indexedContext.decodeVerseIndexes(word);
+        if(postings.length && (!anchorPostings.length || postings.length<anchorPostings.length)) {
+          anchorWord=word;
+          anchorPostings=postings;
         }
       }
-      if (!anchorPostings.length) return null;
-      const anchorOffsets = [];
-      for (let i = 0; i < statementWords.length; i++) if (statementWords[i] === anchorWord) anchorOffsets.push(i);
-      let inspectedVerseCount = 0;
-      for (const verseIndex of anchorPostings) {
-        const verseWords = indexedContext.getVerseWords(verseIndex);
-        const verse = kjvVerses[verseIndex];
-        if (!verse || !verseWords.length) continue;
-        // Small candidate sets complete quickly; avoid a timer yield whose background-worker delay can dwarf the scan itself.
-        // Keep periodic yielding for larger posting lists so long validations remain cooperative.
-        if (anchorPostings.length > 512 && ++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
-        for (const anchorOffset of anchorOffsets) {
-          for (let verseStart = 0; verseStart < verseWords.length; verseStart++) {
-            if (verseWords[verseStart] !== anchorWord) continue;
-            let left = 0;
-            while (anchorOffset-left-1 >= 0 && verseStart-left-1 >= 0 &&
-              statementWords[anchorOffset-left-1] === verseWords[verseStart-left-1]) left++;
-            let right = 1;
-            while (anchorOffset+right < statementWords.length && verseStart+right < verseWords.length &&
-              statementWords[anchorOffset+right] === verseWords[verseStart+right]) right++;
-            const length = left + right;
-            const matchedWords = statementWords.slice(anchorOffset-left, anchorOffset+right);
-            const exactSingleContentMatch = matchedWords.length === statementWords.length &&
-              matchedWords.length >= 4 && contentWordCount(matchedWords) === 1;
-            if (contentWordCount(matchedWords) < 2 && !exactSingleContentMatch) continue;
-            const text = matchedWords.join(' ');
-            let group = matchesByText.get(text);
-            if (!group) { group = {start:anchorOffset-left,end:anchorOffset+right,length,text,verses:[]}; matchesByText.set(text,group); }
-            const verseId = String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-            if (!group.verses.some(item => item.id === verseId)) group.verses.push({id:verseId,book:verse[0],chapter:verse[1],verse:verse[2]});
-          }
-        }
-      }
-    } else {
-      await ensureNormalizedKjvVerses(kjvVerses);
-      let inspectedVerseCount = 0;
-      const seedLength=Math.min(5,statementWords.length);
-      for(let start=0;start<=statementWords.length-seedLength;start++) {
-        const seed=statementWords.slice(start,start+seedLength);
-        const exactSingleContentSeed=seedLength===statementWords.length && seedLength>=4 && contentWordCount(seed)===1;
-        if(contentWordCount(seed)<2 && !exactSingleContentSeed) continue;
-        for(const record of normalizedKjvVerses) {
-          if (++inspectedVerseCount % 256 === 0) await yieldToBackgroundEvents();
-          const verse=record.entry, verseWords=record.words;
-          if(verseWords.length<seedLength) continue;
-          for(let verseStart=0;verseStart<=verseWords.length-seedLength;verseStart++) {
+      if(!anchorPostings.length) return null;
+      const anchorOffsets=[];
+      for(let i=0;i<phraseWords.length;i++) if(phraseWords[i]===anchorWord) anchorOffsets.push(i);
+      const verses=[];
+      for(const verseIndex of anchorPostings) {
+        const verse=kjvVerses[verseIndex];
+        const verseWords=indexedContext.getVerseWords(verseIndex);
+        if(!verse || verseWords.length<phraseWords.length) continue;
+        let matched=false;
+        for(const anchorOffset of anchorOffsets) {
+          const verseStart=verseWords.findIndex((word,index)=>index===0 || word===anchorWord
+            ? word===anchorWord && index>=anchorOffset
+            : false);
+          // Check every possible alignment; the anchor narrows the posting list.
+          for(let position=0;position<=verseWords.length-phraseWords.length;position++) {
+            if(verseWords[position+anchorOffset]!==anchorWord) continue;
             let same=true;
-            for(let offset=0;offset<seedLength;offset++) {
-              if(verseWords[verseStart+offset]!==seed[offset]) {same=false;break;}
+            for(let offset=0;offset<phraseWords.length;offset++) {
+              if(verseWords[position+offset]!==phraseWords[offset]) {same=false;break;}
             }
-            if(!same) continue;
-            let left=0;
-            while(start-left-1>=0 && verseStart-left-1>=0 && statementWords[start-left-1]===verseWords[verseStart-left-1]) left++;
-            let right=seedLength;
-            while(start+right<statementWords.length && verseStart+right<verseWords.length && statementWords[start+right]===verseWords[verseStart+right]) right++;
-            const length=left+right, matchedWords=statementWords.slice(start-left,start+right);
-            const exactSingleContentMatch=matchedWords.length===statementWords.length && matchedWords.length>=4 && contentWordCount(matchedWords)===1;
-            if(contentWordCount(matchedWords)<2 && !exactSingleContentMatch) continue;
-            const text=matchedWords.join(' ');
-            let group=matchesByText.get(text);
-            if(!group) {group={start:start-left,end:start+right,length,text,verses:[]};matchesByText.set(text,group);}
-            const verseId=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-            if(!group.verses.some(item=>item.id===verseId)) group.verses.push({id:verseId,book:verse[0],chapter:verse[1],verse:verse[2]});
+            if(same) {matched=true;break;}
           }
+          if(matched) break;
         }
+        if(matched) verses.push({id:String(verse[0])+':'+String(verse[1])+':'+String(verse[2]),book:verse[0],chapter:verse[1],verse:verse[2]});
+      }
+      return verses.length ? {start:0,end:phraseWords.length,length:phraseWords.length,text:phraseWords.join(' '),verses} : null;
+    }
+    await ensureNormalizedKjvVerses(kjvVerses);
+    const verses=[];
+    let inspected=0;
+    for(const record of normalizedKjvVerses) {
+      if(++inspected%256===0) await yieldToBackgroundEvents();
+      const verseWords=record.words;
+      let matched=false;
+      for(let position=0;position<=verseWords.length-phraseWords.length;position++) {
+        let same=true;
+        for(let offset=0;offset<phraseWords.length;offset++) {
+          if(verseWords[position+offset]!==phraseWords[offset]) {same=false;break;}
+        }
+        if(same) {matched=true;break;}
+      }
+      if(matched) {
+        const verse=record.entry;
+        verses.push({id:String(verse[0])+':'+String(verse[1])+':'+String(verse[2]),book:verse[0],chapter:verse[1],verse:verse[2]});
       }
     }
-    const ranked=[...matchesByText.values()].sort((a,b)=>
-      (b.length/statementWords.length)-(a.length/statementWords.length) ||
-      b.length-a.length || b.verses.length-a.verses.length
-    );
-    const best=ranked[0]||null;
-    // A candidate must itself be predominantly Scripture wording. A valid
-    // grammatical sentence containing a short KJV fragment is not a
-    // Scripture candidate merely because that fragment overlaps the verse.
-    // Allow a small amount of grammatical framing (for example, an opening
-    // "that"), but require the matched KJV span to cover at least 80% of the
-    // discovered construction.
-    if(!best || best.length/statementWords.length<0.8) return null;
-    const matchedWords=words(best.text);
-    if(['a','an','the','and','but','or','nor','yet'].includes(matchedWords[matchedWords.length-1])) return null;
-    // A long match made mostly of grammatical filler is often incidental
-    // (for example, "at the end of the year"). Require a modest content-word
-    // density as a separate search-quality check; grammar remains independent.
-    const matchedContentWords=contentWordCount(words(best.text));
-    const exactSingleContentPhrase=matchedContentWords===1 && best.length>=4 &&
-      best.length===statementWords.length && best.verses.length===1;
-    // A complete, exact KJV phrase with at least two content words and one
-    // matching verse is independently searchable even when KJV syntax makes
-    // its stop-word proportion unusually high (e.g. "for thy pleasure they
-    // are and were created"). This exception does not admit partial matches,
-    // multi-verse common fragments, or phrases with only one content word.
-    const exactUniqueContentPhrase=matchedContentWords>=2 && best.length>=6 &&
-      best.length===statementWords.length && best.verses.length===1;
-    if(matchedContentWords/best.length<0.4 &&
-       !exactSingleContentPhrase && !exactUniqueContentPhrase) return null;
-    return best;
+    return verses.length ? {start:0,end:phraseWords.length,length:phraseWords.length,text:phraseWords.join(' '),verses} : null;
   }
 
   function getExcludedVerseIds(kjvVerses, excludedVerseRefs = []) {
@@ -398,122 +334,143 @@
   }
 
   async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {
-    const source = String(residualText || '').trim();
-    if (!source || !Array.isArray(kjvVerses)) {
-      return {source, units:[], unitEvaluations:[], candidates:[], diagnostics:{ready:false}};
-    }
-    normalizedKjvVerses = null;
-    const indexedContext = createIndexedRelevanceContext(kjvVerses, wordVerseIndex);
-    const excludedVerseIds = getExcludedVerseIds(kjvVerses, excludedVerseRefs);
-    const units = sentenceUnits(source);
-    const candidates = [];
-    const unitEvaluations = [];
-    let evaluatedClauseCount = 0;
-    let grammaticalClauseCount = 0;
-    let kjvRelevantClauseCount = 0;
-    let singleVerseMatchCount = 0;
-    let multiVerseClauseCount = 0;
-    let rejectedByMultiVerseCoverageCount = 0;
-    for (let index = 0; index < units.length; index++) {
-      const sentence = units[index];
-      const evaluations = [];
-      for (const discovered of discoverClauseUnits(sentence)) {
-        const clause = discovered.text;
-        evaluatedClauseCount++;
-        const grammar = assessGrammaticalForm(clause);
-        if (grammar.accepted) grammaticalClauseCount++;
-        const relevance = grammar.accepted ? await validateKjvRelevance(clause, kjvVerses, indexedContext) : null;
-        if (relevance) kjvRelevantClauseCount++;
-        if (relevance?.verses?.length === 1) singleVerseMatchCount++;
-        if (relevance?.verses?.length > 1) {
-          multiVerseClauseCount++;
-          if (relevance.verses.every(verse => excludedVerseIds.has(verse.id))) {
-            rejectedByMultiVerseCoverageCount++;
+    const source=String(residualText||'').trim();
+    if(!source || !Array.isArray(kjvVerses)) return {source,units:[],unitEvaluations:[],candidates:[],diagnostics:{ready:false}};
+    normalizedKjvVerses=null;
+    const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
+    const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
+    const units=sentenceUnits(source);
+    const byQuery=new Map();
+    const unitEvaluations=[];
+    let evaluatedPhraseCount=0, exactKjvMatchCount=0, separatorExpansionCount=0;
+
+    const addCandidate=(phrase,unit,index,kind,relevance)=>{
+      if(!relevance?.verses?.length || relevance.verses.every(verse=>excludedVerseIds.has(verse.id))) return;
+      const criteriaQuery='"'+relevance.text+'"';
+      const existing=byQuery.get(criteriaQuery);
+      if(existing) {
+        for(const verse of relevance.verses) if(!existing.matchingVerses.some(item=>item.id===verse.id)) existing.matchingVerses.push(verse);
+        existing.sourceCandidates.push({phrase,sourceUnit:unit,sourceUnitIndex:index,kind});
+        return;
+      }
+      byQuery.set(criteriaQuery,{
+        phrase:relevance.text,sourceUnit:unit,sourceUnitIndex:index,clauseKind:kind,
+        wordCount:words(relevance.text).length,contentWordCount:null,criteriaQuery,
+        matchingVerses:relevance.verses.slice(),
+        sourceCandidates:[{phrase,sourceUnit:unit,sourceUnitIndex:index,kind}],
+        qualityReasons:[
+          'candidate is an exact contiguous multiword KJV phrase',
+          'no grammar, stop-word, content-word-density, or coverage threshold is applied',
+          'all matching KJV verses are retained'
+        ]
+      });
+    };
+
+    // Return the maximal contiguous KJV spans found inside the source unit.
+    // Each span is retained whole; shorter phrases are not generated by
+    // arbitrary n-gram pruning.
+    async function findMatchingSpans(unit) {
+      const sourceWords=words(unit);
+      if(sourceWords.length<2) return [];
+      const found=new Map();
+      if(indexedContext) {
+        const anchors=[...new Set(sourceWords)].map(word=>({word,postings:indexedContext.decodeVerseIndexes(word)}))
+          .filter(item=>item.postings.length).sort((a,b)=>a.postings.length-b.postings.length);
+        if(!anchors.length) return [];
+        const anchor=anchors[0];
+        const sourceOffsets=[];
+        for(let i=0;i<sourceWords.length;i++) if(sourceWords[i]===anchor.word) sourceOffsets.push(i);
+        let inspected=0;
+        for(const verseIndex of anchor.postings) {
+          if(++inspected%256===0 && anchor.postings.length>512) await yieldToBackgroundEvents();
+          const verse=kjvVerses[verseIndex], verseWords=indexedContext.getVerseWords(verseIndex);
+          if(!verse || verseWords.length<2) continue;
+          for(let verseStart=0;verseStart<verseWords.length;verseStart++) {
+            if(verseWords[verseStart]!==anchor.word) continue;
+            for(const sourceStart of sourceOffsets) {
+              let left=0;
+              while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
+                sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
+              let right=1;
+              while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
+                sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
+              const length=left+right;
+              if(length<2) continue;
+              const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
+              let item=found.get(text);
+              if(!item) {item={text,start:sourceStart-left,end:sourceStart+right,verses:[]};found.set(text,item);}
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+            }
           }
         }
-        evaluations.push({
-          text:clause,
-          kind:discovered.kind,
-          grammaticality:grammar,
-          searchability:relevance
-            ? {searchable:true, matchedText:relevance.text, matchingVerseCount:relevance.verses.length}
-            : {searchable:false, reason:grammar.accepted ? 'no-sufficient-KJV-match' : 'not-a-recognized-grammatical-form'}
-        });
-        if (!grammar.accepted || !relevance || !relevance.verses.length ||
-            relevance.verses.every(verse => excludedVerseIds.has(verse.id))) continue;
-        candidates.push({
-          phrase:clause,
-          sourceUnit:sentence,
-          sourceUnitIndex:index,
-          clauseKind:discovered.kind,
-          wordCount:grammar.wordCount,
-          contentWordCount:grammar.contentWordCount,
-          criteriaQuery:'"' + relevance.text + '"',
-          matchingVerses:relevance.verses,
-          qualityReasons:[
-            'grammatical-form assessment passed (' + grammar.predicateType + ')',
-            'grammatical acceptability assessed without requiring semantic completeness',
-            'candidate preserved in original wording',
-            'KJV wording covers ' + Math.round(relevance.length / grammar.wordCount * 100) + '% of candidate words (minimum 80%)',
-            'all matching KJV verses retained (' + relevance.verses.length + ')'
-          ]
-        });
+      } else {
+        await ensureNormalizedKjvVerses(kjvVerses);
+        let inspected=0;
+        for(const record of normalizedKjvVerses) {
+          if(++inspected%256===0) await yieldToBackgroundEvents();
+          const verseWords=record.words, verse=record.entry;
+          for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
+            for(let verseStart=0;verseStart<verseWords.length;verseStart++) {
+              if(sourceWords[sourceStart]!==verseWords[verseStart]) continue;
+              let length=0;
+              while(sourceStart+length<sourceWords.length && verseStart+length<verseWords.length &&
+                sourceWords[sourceStart+length]===verseWords[verseStart+length]) length++;
+              if(length<2) continue;
+              const text=sourceWords.slice(sourceStart,sourceStart+length).join(' ');
+              let item=found.get(text);
+              if(!item) {item={text,start:sourceStart,end:sourceStart+length,verses:[]};found.set(text,item);}
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+            }
+          }
+        }
       }
-      unitEvaluations.push({sentence, evaluations});
+      return [...found.values()];
     }
-    const uniqueCandidates = [];
-    const byQuery = new Map();
-    for (const candidate of candidates) {
-      const existing = byQuery.get(candidate.criteriaQuery);
-      if (!existing) {
-        candidate.sourceCandidates = [{
-          phrase:candidate.phrase,
-          sourceUnit:candidate.sourceUnit,
-          sourceUnitIndex:candidate.sourceUnitIndex,
-          kind:candidate.clauseKind
-        }];
-        byQuery.set(candidate.criteriaQuery, candidate);
-        uniqueCandidates.push(candidate);
-        continue;
-      }
-      existing.sourceCandidates.push({
-        phrase:candidate.phrase,
-        sourceUnit:candidate.sourceUnit,
-        sourceUnitIndex:candidate.sourceUnitIndex,
-        kind:candidate.clauseKind
-      });
-      for (const verse of candidate.matchingVerses) {
-        if (!existing.matchingVerses.some(item => item.id === verse.id)) existing.matchingVerses.push(verse);
-      }
+
+    // A separator creates additional clause candidates only when it occurs
+    // in the actual KJV verse wording. It never replaces the full matched span.
+    function verseDelimitedClauses(verseText) {
+      return String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi)
+        .map(part=>words(part).join(' ')).filter(part=>words(part).length>=2);
     }
-    const diagnostics = {
-      ready:true,
-      sentenceCount:units.length,
-      evaluatedClauseCount,
-      grammaticalClauseCount,
-      kjvRelevantClauseCount,
-      singleVerseMatchCount,
-      multiVerseClauseCount,
-      rejectedByMultiVerseCoverageCount,
-      discoveredClauseCount:candidates.length,
-      rawCandidateCount:candidates.length,
-      retainedClauseCount:uniqueCandidates.length,
-      candidateCount:uniqueCandidates.length
+
+    for(let index=0;index<units.length;index++) {
+      const unit=units[index];
+      const spans=await findMatchingSpans(unit);
+      const evaluations=[];
+      for(const span of spans) {
+        evaluatedPhraseCount++;
+        exactKjvMatchCount++;
+        const relevance={text:span.text,length:words(span.text).length,verses:span.verses};
+        addCandidate(span.text,unit,index,'complete-kjv-span',relevance);
+        evaluations.push({text:span.text,kind:'complete-kjv-span',grammaticality:{accepted:null,reason:'not-used'},searchability:{searchable:true,matchingVerseCount:span.verses.length}});
+        for(const verseMatch of span.verses) {
+          const verseEntry=kjvVerses.find(entry=>String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2])===verseMatch.id);
+          for(const clause of verseDelimitedClauses(verseEntry?.[3])) {
+            if(!unit.toLowerCase().includes(clause)) continue;
+            separatorExpansionCount++;
+            const clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
+            if(!clauseMatch) continue;
+            addCandidate(clause,unit,index,'kjv-separator-clause',clauseMatch);
+          }
+        }
+      }
+      unitEvaluations.push({sentence:unit,evaluations});
+    }
+    const candidates=[...byQuery.values()];
+    const diagnostics={
+      ready:true,sentenceCount:units.length,evaluatedClauseCount:evaluatedPhraseCount,
+      grammaticalClauseCount:0,kjvRelevantClauseCount:exactKjvMatchCount,
+      singleVerseMatchCount:candidates.filter(item=>item.matchingVerses.length===1).length,
+      multiVerseClauseCount:candidates.filter(item=>item.matchingVerses.length>1).length,
+      rejectedByMultiVerseCoverageCount:0,discoveredClauseCount:evaluatedPhraseCount,
+      rawCandidateCount:evaluatedPhraseCount,retainedClauseCount:candidates.length,
+      candidateCount:candidates.length,separatorExpansionCount
     };
-    // A zero-candidate result is otherwise indistinguishable from a discovery
-    // phase that never ran. Emit one compact service-worker diagnostic only
-    // when no generic clause survives; no reference or navigation behavior is
-    // involved.
-    if (diagnostics.retainedClauseCount === 0) {
-      console.info('[KJV-ST] Generic clause discovery found no retained clauses.', diagnostics);
-    }
-    return {
-      source,
-      units,
-      unitEvaluations,
-      candidates:uniqueCandidates,
-      diagnostics
-    };
+    if(!candidates.length) console.info('[KJV-ST] Generic clause discovery found no retained clauses.',diagnostics);
+    return {source,units,unitEvaluations,candidates,diagnostics};
   }
   root.BLBGenericClauseDiscovery = {discoverGenericClauseCandidates, qualifyCriteriaTerms};
 })(globalThis);
