@@ -719,19 +719,34 @@ test('persistent registrations exclude every hostname rejected by the shared sen
 });
 
 
-test('Brave domains are sensitive except the explicitly excluded Search subdomain', async ({ extensionWorker }) => {
+test('generic subdomain-only sensitive suffixes honor exact hostname exclusions', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
+    suffixes: BLBShared.sensitiveSiteSubdomainSuffixes,
+    exclusions: BLBShared.sensitiveSiteHostnameExclusions,
     root: BLBShared.isSensitiveSiteHostname('brave.com'),
     www: BLBShared.isSensitiveSiteHostname('www.brave.com'),
     subdomain: BLBShared.isSensitiveSiteHostname('account.brave.com'),
     search: BLBShared.isSensitiveSiteHostname('search.brave.com'),
     searchUrl: BLBShared.isSensitiveSiteUrl('https://search.brave.com/search?q=KJV'),
+    wwwSearch: BLBShared.isSensitiveSiteHostname('www.search.brave.com'),
+    uppercaseSearch: BLBShared.isSensitiveSiteHostname('SEARCH.BRAVE.COM'),
     lookalikePrefix: BLBShared.isSensitiveSiteHostname('notbrave.com'),
-    lookalikeSuffix: BLBShared.isSensitiveSiteHostname('brave.com.example')
+    lookalikeSuffix: BLBShared.isSensitiveSiteHostname('brave.com.example'),
+    unrelated: BLBShared.isSensitiveSiteHostname('example.com')
   }));
   expect(result).toEqual({
-    root:true, www:true, subdomain:true, search:false, searchUrl:false,
-    lookalikePrefix:false, lookalikeSuffix:false
+    suffixes:['brave.com'],
+    exclusions:['search.brave.com'],
+    root:false,
+    www:true,
+    subdomain:true,
+    search:false,
+    searchUrl:false,
+    wwwSearch:true,
+    uppercaseSearch:false,
+    lookalikePrefix:false,
+    lookalikeSuffix:false,
+    unrelated:false
   });
 });
 
