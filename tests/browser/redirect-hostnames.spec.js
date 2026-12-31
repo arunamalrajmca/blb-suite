@@ -1479,3 +1479,40 @@ test('table-driven malformed reference matrix refuses unsafe or ambiguous destin
 
 
 
+
+
+test('Brave subdomains are sensitive except for the exact Brave Search hostname', async ({ page }) => {
+  await page.setContent('<!doctype html><title>Brave sensitive-site classification</title>');
+  await page.addScriptTag({ content: read('extension/regex-patterns.js') });
+  const result = await page.evaluate(() => {
+    const hosts = [
+      'brave.com',
+      'www.brave.com',
+      'account.brave.com',
+      'search.brave.com',
+      'www.search.brave.com',
+      'SEARCH.BRAVE.COM',
+      'notbrave.com',
+      'brave.com.example.test'
+    ];
+    return {
+      hosts: Object.fromEntries(hosts.map(host => [host, BLBShared.isSensitiveSiteHostname(host)])),
+      urls: {
+        brave: BLBShared.isSensitiveSiteUrl('https://www.brave.com/'),
+        account: BLBShared.isSensitiveSiteUrl('https://account.brave.com/settings'),
+        search: BLBShared.isSensitiveSiteUrl('https://search.brave.com/'),
+        searchWithWww: BLBShared.isSensitiveSiteUrl('https://www.search.brave.com/')
+      }
+    };
+  });
+
+  expect(result.hosts['brave.com']).toBe(false);
+  expect(result.hosts['www.brave.com']).toBe(true);
+  expect(result.hosts['account.brave.com']).toBe(true);
+  expect(result.hosts['search.brave.com']).toBe(false);
+  expect(result.hosts['www.search.brave.com']).toBe(true);
+  expect(result.hosts['SEARCH.BRAVE.COM']).toBe(false);
+  expect(result.hosts['notbrave.com']).toBe(false);
+  expect(result.hosts['brave.com.example.test']).toBe(false);
+  expect(result.urls).toEqual({ brave:true, account:true, search:false, searchWithWww:true });
+});

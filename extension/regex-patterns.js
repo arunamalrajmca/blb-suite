@@ -100,8 +100,13 @@ globalThis.BLBShared = Object.freeze({
     try {
       if (/^[a-z][a-z\d+.-]*:\/\//i.test(host)) host = new URL(host).hostname.toLowerCase().replace(/\.$/, '');
     } catch (_) {}
-    if (host.startsWith('www.')) host = host.slice(4);
     if (!host || host === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(host)) return false;
+    // Brave's public search site is the sole exception to the sensitive
+    // *.brave.com hostname family. Check before stripping www so only the
+    // exact search.brave.com hostname is exempt; all other subdomains match.
+    if (host === 'search.brave.com') return false;
+    if (host.endsWith('.brave.com')) return true;
+    if (host.startsWith('www.')) host = host.slice(4);
     // Russian country-code domains are treated as sensitive by policy.
     if (host === 'ru' || host.endsWith('.ru')) return true;
     if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host)) return true;
