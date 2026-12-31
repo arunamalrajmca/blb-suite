@@ -915,6 +915,7 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
     trustedFaith: sensitiveUrlExclusionPatternsForMatchPattern('https://faith.example/*'),
     trustedButCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://bible.chase.com/*'),
     wildcardSubdomainOnly: sensitiveUrlExclusionPatternsForMatchPattern('https://*.brave.com/*'),
+    wildcardOrdinary: sensitiveUrlExclusionPatternsForMatchPattern('https://*.example.com/*'),
     wildcardExactExclusion: sensitiveUrlExclusionPatternsForMatchPattern('https://*.search.brave.com/*'),
     wildcardTrustedBible: sensitiveUrlExclusionPatternsForMatchPattern('https://*.bible.example/*'),
     wildcardCuratedSensitive: sensitiveUrlExclusionPatternsForMatchPattern('https://*.chase.com/*'),
@@ -936,6 +937,8 @@ test('dynamic registration pre-injection exclusions follow the shared hostname a
   // hostname is sensitive. Exact-host exceptions remain usable through exact
   // origin registrations; they must not exempt sensitive descendants.
   expect(result.wildcardSubdomainOnly).toContain('https://*.brave.com/*');
+  expect(result.wildcardOrdinary).toContain('https://*.example.com/*/payments*');
+  expect(result.wildcardOrdinary).not.toContain('https://*.example.com/*');
   expect(result.wildcardExactExclusion).toContain('https://*.search.brave.com/*');
   expect(result.wildcardTrustedBible).toEqual([]);
   expect(result.wildcardCuratedSensitive).toContain('https://*.chase.com/*');
