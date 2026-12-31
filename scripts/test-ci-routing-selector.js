@@ -349,6 +349,7 @@ try {
   write('extension/popup.html');
   write('extension/popup.js');
   write('extension/background.js');
+  write('extension/generic-clause-discovery.js');
   write('extension/study-session-service.js');
   write('extension/content.js');
   write('extension/reference-core.js');
@@ -403,6 +404,31 @@ try {
   assert.ok(genericMatrix.entries.some(entry => entry.group === 'generic-selection-extraction' &&
     entry.file === 'tests/browser/generic-selection-extraction.spec.js'),
   'generic selection research changes must allocate their existing References matrix job: ' + genericMatrix.output);
+  resetScenario(base);
+  write('extension/generic-clause-discovery.js', '// KJV clause extraction runtime change\n');
+  write('tests/browser/kjv-residual-candidate-pruning.spec.js', '// focused KJV clause regression\n');
+  commit('change KJV clause extraction with focused regression');
+  result = selectorResult(base);
+  assertValue(result, 'full_browser_suite', false, 'focused KJV clause extraction');
+  assertValue(result, 'group_a_required', false, 'focused KJV clause extraction');
+  assertValue(result, 'group_b_required', false, 'focused KJV clause extraction');
+  assertValue(result, 'study_sessions_required', false, 'focused KJV clause extraction');
+  assertValue(result, 'reference_required', true, 'focused KJV clause extraction');
+  assert.equal(result.values.group_a_changed_browser_specs,
+    'tests/browser/kjv-residual-candidate-pruning.spec.js',
+    'focused KJV clause extraction must run only its changed browser spec, not the broad Group A suite');
+  assert.ok(result.values.changed_specs.includes('tests/browser/generic-selection-extraction.spec.js'),
+    'the related generic-selection extraction matrix remains required for shared production code');
+  matrix = referenceMatrixResult({
+    CHANGED_SPECS: result.values.changed_specs,
+    CHANGED_BROWSER_SPECS: result.values.changed_browser_specs
+  });
+  assert.equal(matrix.entries.length, 1,
+    'focused KJV clause extraction must select exactly one related References matrix job');
+  assert.equal(matrix.entries[0].group, 'generic-selection-extraction',
+    'focused KJV clause extraction must retain the related generic extraction regression');
+  console.log('PASS: KJV clause extraction selects only related References and changed-spec jobs');
+
   resetScenario(base);
 
   // A mapped production feature should select only its declared E2E specs.
