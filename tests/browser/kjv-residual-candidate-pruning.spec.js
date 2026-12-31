@@ -103,3 +103,19 @@ test('generic clause extraction prunes only fully covered longer clauses and kee
   expect(result.candidates).toContain('"their own works"');
   expect(result.candidates).toContain('"work of christ"');
 });
+
+test('KJV phrase extraction does not require a minimum content-word count', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The Lord. I am.',
+      KJV_CORPUS_VERSES,
+      KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return discovery.candidates.map(candidate => candidate.criteriaQuery);
+  });
+
+  expect(result).toContain('"the lord"');
+  expect(result).toContain('"i am"');
+});
