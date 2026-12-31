@@ -437,9 +437,22 @@
 
     // A separator creates additional clause candidates only when it occurs
     // in the actual KJV verse wording. It never replaces the full matched span.
-    function verseDelimitedClauses(verseText) {
-      return String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi)
-        .map(part=>words(part).join(' ')).filter(part=>words(part).length>=2);
+    function verseDelimitedClauses(verseText, sourceUnit) {
+      const sourceWords=words(sourceUnit);
+      const clauses=new Set();
+      const segments=String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi).map(words).filter(part=>part.length>=2);
+      for(const segment of segments) {
+        for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
+          for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
+            if(sourceWords[sourceStart]!==segment[segmentStart]) continue;
+            let length=0;
+            while(sourceStart+length<sourceWords.length && segmentStart+length<segment.length &&
+              sourceWords[sourceStart+length]===segment[segmentStart+length]) length++;
+            if(length>=2) clauses.add(sourceWords.slice(sourceStart,sourceStart+length).join(' '));
+          }
+        }
+      }
+      return [...clauses];
     }
 
     for(let index=0;index<units.length;index++) {
@@ -454,8 +467,7 @@
         evaluations.push({text:span.text,kind:'complete-kjv-span',grammaticality:{accepted:null,reason:'not-used'},searchability:{searchable:true,matchingVerseCount:span.verses.length}});
         for(const verseMatch of span.verses) {
           const verseEntry=kjvVerses.find(entry=>String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2])===verseMatch.id);
-          for(const clause of verseDelimitedClauses(verseEntry?.[3])) {
-            if(!unit.toLowerCase().includes(clause)) continue;
+          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
             separatorExpansionCount++;
             const clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
             if(!clauseMatch) continue;
