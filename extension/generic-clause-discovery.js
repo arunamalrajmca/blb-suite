@@ -295,10 +295,18 @@
         for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
           for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
             if(sourceWords[sourceStart]!==segment[segmentStart]) continue;
-            let length=0;
-            while(sourceStart+length<sourceWords.length && segmentStart+length<segment.length &&
-              sourceWords[sourceStart+length]===segment[segmentStart+length]) length++;
-            if(length>=2) clauses.add(sourceWords.slice(sourceStart,sourceStart+length).join(' '));
+            // Keep the maximal contiguous overlap for this separator-delimited
+            // KJV segment. Shorter prefixes/suffixes are not separate
+            // separator clauses; complete spans are already retained above.
+            let left=0;
+            while(sourceStart-left-1>=0 && segmentStart-left-1>=0 &&
+              sourceWords[sourceStart-left-1]===segment[segmentStart-left-1]) left++;
+            let right=1;
+            while(sourceStart+right<sourceWords.length && segmentStart+right<segment.length &&
+              sourceWords[sourceStart+right]===segment[segmentStart+right]) right++;
+            if(left+right>=2) {
+              clauses.add(sourceWords.slice(sourceStart-left,sourceStart+right).join(' '));
+            }
           }
         }
       }
