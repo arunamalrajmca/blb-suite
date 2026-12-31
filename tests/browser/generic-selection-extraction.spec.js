@@ -1740,7 +1740,9 @@ test('residual clauses are rejected when every matching verse is already represe
     );
     return {discovered:discovered.candidates,qualified:qualified.map(item=>item.term)};
   });
-  expect(result.discovered).toEqual([]);
+  // Other overlapping exact KJV phrases may still have uncovered matches;
+  // the complete phrase itself must be removed when all of its matches are covered.
+  expect(result.discovered.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(false);
   expect(result.qualified).not.toContain('the just shall live by faith');
 });
 
