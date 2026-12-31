@@ -2,13 +2,15 @@
   const stop = new Set(('a an and are as at be been but by for from had has have he her him his i if in into is it me my nor not of on or our she that the their them then there these they this those thou thy to was we were which who whom with ye you your unto upon when where while whose shall should would could will can may might must do does did done being am art hath doth said saith say says came come go went goeth pass maketh made').split(' '));
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
   const contentWordCount = tokens => tokens.filter(word=>!stop.has(word)).length;
-  const containsContiguousWordPhrase = (container, phrase) => {
+  const findContiguousWordPhraseRange = (container, phrase) => {
     const containerWords=words(container), phraseWords=words(phrase);
-    if(!phraseWords.length || phraseWords.length>=containerWords.length) return false;
+    if(!phraseWords.length || phraseWords.length>=containerWords.length) return null;
     for(let start=0;start<=containerWords.length-phraseWords.length;start++) {
-      if(phraseWords.every((word,index)=>containerWords[start+index]===word)) return true;
+      if(phraseWords.every((word,index)=>containerWords[start+index]===word)) {
+        return {start,end:start+phraseWords.length};
+      }
     }
-    return false;
+    return null;
   };
   // The caller supplies residual prose after its existing reference and cited-verse
   // handling. This module never parses, removes, or loads Bible references.
@@ -511,26 +513,37 @@
       const candidateVerseIds = new Set(candidate.matchingVerses.map(verse => verse.id));
       if (!candidateVerseIds.size) return true;
       const shorterCoverage = new Set();
-      let shorterConstructionCount = 0;
+      const shorterCandidates = [];
       for (const other of uniqueCandidates) {
         if (other === candidate || other.wordCount >= candidate.wordCount) continue;
         // A shorter construction must be an actual contiguous part of this
         // candidate. Do not let an unrelated clause from another sentence
         // erase it merely because both happen to match the same KJV verse.
-        if (!containsContiguousWordPhrase(candidate.phrase, other.phrase)) continue;
+        const range = findContiguousWordPhraseRange(candidate.phrase, other.phrase);
+        if (!range) continue;
         // Only independently well-formed shorter constructions can make a
         // longer construction redundant. A matching fragment such as
         // "after me" or "were created" must not erase a complete KJV clause.
         // Grammar remains advisory for extraction; it is used here only to
         // distinguish actual shorter clauses/phrases from incidental spans.
         if (other.grammaticality?.accepted !== true) continue;
-        shorterConstructionCount++;
-        for (const verse of other.matchingVerses) shorterCoverage.add(verse.id);
+        shorterCandidates.push({candidate:other,range});
       }
-      // A single shorter clause may share the same verse without replacing
-      // the larger statement's useful context. Require at least two distinct
-      // shorter constructions before applying union-based redundancy pruning.
-      const fullyCovered = shorterConstructionCount >= 2 &&
+      // Nested/overlapping fragments are one construction, not two independent
+      // clauses. Count only non-overlapping spans (adjacent clauses are allowed).
+      shorterCandidates.sort((a,b)=>a.range.start-b.range.start || b.range.end-a.range.end);
+      const disjointShorterCandidates = [];
+      for (const item of shorterCandidates) {
+        const previous = disjointShorterCandidates[disjointShorterCandidates.length-1];
+        if (previous && item.range.start < previous.range.end) continue;
+        disjointShorterCandidates.push(item);
+      }
+      for (const item of disjointShorterCandidates) {
+        for (const verse of item.candidate.matchingVerses) shorterCoverage.add(verse.id);
+      }
+      // A single shorter clause or two overlapping fragments may share the
+      // same verse without replacing the larger statement's useful context.
+      const fullyCovered = disjointShorterCandidates.length >= 2 &&
         [...candidateVerseIds].every(id => shorterCoverage.has(id));
       if (fullyCovered) coveragePrunedCandidates.push(candidate);
       return !fullyCovered;
