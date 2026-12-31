@@ -1999,3 +1999,87 @@ test('content-word anchoring preserves every exact KJV match for a stopword-heav
     matchingVerseIds:['45:1:17','48:3:11','58:10:38']
   }]);
 });
+
+
+test('generic KJV discovery retains the complete phrase and adds comma and semicolon clauses', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const comma = await discovery.discoverGenericClauseCandidates(
+      'For God so loved the world, that he gave his only begotten Son.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    const semicolon = await discovery.discoverGenericClauseCandidates(
+      'The Lord is my shepherd; I shall not want.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return {
+      comma:comma.candidates.map(item=>item.criteriaQuery),
+      semicolon:semicolon.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.comma).toEqual(expect.arrayContaining([
+    '"for god so loved the world that he gave his only begotten son"',
+    '"for god so loved the world"',
+    '"that he gave his only begotten son"'
+  ]));
+  expect(result.semicolon).toEqual(expect.arrayContaining([
+    '"the lord is my shepherd i shall not want"',
+    '"the lord is my shepherd"',
+    '"i shall not want"'
+  ]));
+});
+
+test('generic KJV discovery expands only at separators present in the matched KJV verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return discovery.candidates.map(item=>item.criteriaQuery);
+  });
+  expect(result).toEqual(['"the just shall live by faith"']);
+});
+
+test('generic KJV discovery recognizes and/or as separators without dropping the complete phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const andPhrase = await discovery.discoverGenericClauseCandidates(
+      'I am the way, the truth, and the life.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    const orPhrase = await discovery.discoverGenericClauseCandidates(
+      'Whether it be good, or whether it be evil.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return {
+      and:andPhrase.candidates.map(item=>item.criteriaQuery),
+      or:orPhrase.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.and).toEqual(expect.arrayContaining([
+    '"i am the way the truth and the life"',
+    '"i am the way"',
+    '"the truth"',
+    '"the life"'
+  ]));
+  expect(result.or).toEqual(expect.arrayContaining([
+    '"whether it be good or whether it be evil"',
+    '"whether it be good"',
+    '"whether it be evil"'
+  ]));
+});
+
+test('generic KJV discovery preserves a complete colon-delimited verse phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return discovery.candidates.map(item=>item.criteriaQuery);
+  });
+  expect(result).toContain('"for therein is the righteousness of god revealed from faith to faith as it is written the just shall live by faith"');
+});
