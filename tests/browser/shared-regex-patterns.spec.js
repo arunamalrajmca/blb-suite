@@ -100,6 +100,25 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   ]]);
 });
 
+test('all .biz domains are excluded by the shared sensitive-site classifier', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    apex: BLBShared.isSensitiveSiteHostname('example.biz'),
+    www: BLBShared.isSensitiveSiteHostname('www.example.biz'),
+    nested: BLBShared.isSensitiveSiteHostname('account.portal.example.biz'),
+    url: BLBShared.isSensitiveSiteUrl('https://example.biz/account/profile'),
+    unrelatedLookalike: BLBShared.isSensitiveSiteHostname('example.biz.com'),
+    unrelatedTld: BLBShared.isSensitiveSiteHostname('example.com')
+  }));
+  expect(result).toEqual({
+    apex: true,
+    www: true,
+    nested: true,
+    url: true,
+    unrelatedLookalike: false,
+    unrelatedTld: false
+  });
+});
+
 test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ page, extensionStorage, extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     chase: BLBShared.isSensitiveSiteHostname('chase.com'),
