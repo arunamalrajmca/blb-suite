@@ -2305,12 +2305,14 @@ test('stopword-heavy exact phrases preserve every KJV match without content-word
   });
 
   expect(result.diagnostics.ready).toBe(true);
-  expect(result.diagnostics.multiVerseClauseCount).toBe(1);
-  expect(result.candidates).toEqual([{
-    phrase:'the just shall live by faith',
-    criteriaQuery:'"the just shall live by faith"',
-    matchingVerseIds:['45:1:17','48:3:11','58:10:38']
-  }]);
+  expect(result.diagnostics.multiVerseClauseCount).toBeGreaterThan(0);
+  // Keep every match for the complete phrase while also retaining other
+  // overlapping exact KJV phrases discovered in the same source wording.
+  const completePhrase = result.candidates.find(candidate =>
+    candidate.criteriaQuery === '"the just shall live by faith"'
+  );
+  expect(completePhrase).toBeDefined();
+  expect(completePhrase.matchingVerseIds).toEqual(['45:1:17','48:3:11','58:10:38']);
 });
 
 
