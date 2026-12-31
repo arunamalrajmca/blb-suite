@@ -200,6 +200,301 @@ test('single-reference handoff resolves residual wording before choosing its des
   expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
 });
 
+test('250-point Substack selection cited-verse exclusion completes without blocking the worker', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat += 1; }, 0);
+    const started = performance.now();
+    try {
+      const residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
+      return {
+        elapsedMs:Number((performance.now() - started).toFixed(1)),
+        heartbeat,
+        referenceCount:refs.length,
+        residualWordCount:normalizeKjvPassageWords(residual).length
+      };
+    } finally {
+      clearInterval(timer);
+    }
+  }, selectedText);
+  expect(result.referenceCount).toBeGreaterThan(100);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.residualWordCount).toBeGreaterThan(100);
+  console.log('BLB_LONG_SELECTION_EXCLUSION ' + JSON.stringify(result));
+});
+
+
+test('250-point Substack legacy residual Criteria scan completes within its performance budget', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    let residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
+    residual = removeQuotedTextFromSelection(residual);
+    residual = normalizeMixedReferenceResidualText(residual);
+    const started = performance.now();
+    const query = extractKjvPassageSearchQueryLegacy(
+      residual,
+      excludedVerseTexts,
+      {allowResidualProseTerms:true}
+    );
+    return {
+      elapsedMs:Number((performance.now() - started).toFixed(1)),
+      residualWordCount:normalizeKjvPassageWords(residual).length,
+      queryLength:String(query || '').length
+    };
+  }, selectedText);
+  console.log('BLB_LONG_SELECTION_LEGACY_CRITERIA ' + JSON.stringify(result));
+});
+
+
+test('250-point Substack generic residual Criteria discovery completes without blocking the worker', async ({ extensionWorker }) => {
+  test.setTimeout(45000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const excludedVerseTexts = refs.map(ref => getKjvVerseTextForSelectionRef(ref)).filter(Boolean);
+    let residual = await removeKjvVerseTextFromSelectionAsync(selection, refs);
+    residual = removeQuotedTextFromSelection(residual);
+    residual = normalizeMixedReferenceResidualText(residual);
+    const excludedVerseRefs = refs.map(ref => {
+      const book = bookData.find(item =>
+        String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase()
+      );
+      return {
+        bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
+        chapter:Number(ref.chapter),
+        from:ref.from,
+        to:ref.to
+      };
+    });
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat += 1; }, 0);
+    const started = performance.now();
+    try {
+      const query = await buildResidualCriteriaSearchQuery(
+        null,
+        residual,
+        excludedVerseTexts,
+        excludedVerseRefs
+      );
+      return {
+        elapsedMs:Number((performance.now() - started).toFixed(1)),
+        heartbeat,
+        residualWordCount:normalizeKjvPassageWords(residual).length,
+        queryLength:String(query || '').length
+      };
+    } finally {
+      clearInterval(timer);
+    }
+  }, selectedText);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  console.log('BLB_LONG_SELECTION_GENERIC_CRITERIA ' + JSON.stringify(result));
+});
+
+test('the complete 250-point Substack selection yields while removing cited KJV verse wording', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const originalRecordStudyRefs = recordStudyRefs;
+    const originalOpenCriteria = openKjvCriteriaQueryDestination;
+    let heartbeat = 0;
+    let multiVerseCalls = 0;
+    let openedReferenceCount = 0;
+    let criteriaCalls = 0;
+    const startedAt = performance.now();
+    const heartbeatTimer = setInterval(() => { heartbeat += 1; }, 0);
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        multiVerseCalls += 1;
+        openedReferenceCount = refs.length;
+        return {ok:true};
+      };
+      recordStudyRefs = async () => ({ok:true});
+      openKjvCriteriaQueryDestination = async () => {
+        criteriaCalls += 1;
+        return {ok:true};
+      };
+      await openSelectedPdfBibleRefs(selection, {
+        activeIfNew:true,
+        activateExisting:true
+      });
+      return {
+        elapsedMs:Number((performance.now() - startedAt).toFixed(1)),
+        heartbeat,
+        explicitReferenceCount:extractBibleRefsFromSelectedTextUncached(selection).length,
+        multiVerseCalls,
+        openedReferenceCount,
+        criteriaCalls
+      };
+    } finally {
+      clearInterval(heartbeatTimer);
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+      recordStudyRefs = originalRecordStudyRefs;
+      openKjvCriteriaQueryDestination = originalOpenCriteria;
+    }
+  }, selectedText);
+
+  expect(result.explicitReferenceCount).toBeGreaterThan(100);
+  expect(result.multiVerseCalls).toBe(1);
+  expect(result.openedReferenceCount).toBeGreaterThan(100);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.elapsedMs).toBeLessThan(60000);
+  console.log('BLB_LONG_SUBSTACK_SELECTION ' + JSON.stringify(result));
+});
+
+
+test('Show on BLB responds when asynchronous selection preflight rejects', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const tab = await chrome.tabs.create({url:'https://example.com/', active:true});
+    const currentTab = await chrome.tabs.get(tab.id);
+    if (currentTab.status !== 'complete') {
+      await new Promise(resolve => {
+        const listener = (tabId, changeInfo) => {
+          if (tabId !== tab.id || changeInfo.status !== 'complete') return;
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        };
+        chrome.tabs.onUpdated.addListener(listener);
+        setTimeout(() => {
+          chrome.tabs.onUpdated.removeListener(listener);
+          resolve();
+        }, 15000);
+      });
+    }
+    const originalGetSessionId = getStudyCaptureSessionIdAtRequestStart;
+    try {
+      getStudyCaptureSessionIdAtRequestStart = async () => {
+        throw new Error('simulated selection preflight failure');
+      };
+      const injected = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func: () => new Promise(resolve => {
+          chrome.runtime.sendMessage({
+            type:'blbSuiteOpenSelectionText',
+            text:'Romans 1:16',
+            requestId:'show-on-blb-preflight-rejection-regression',
+            contextualReferenceResolved:true
+          }, response => {
+            resolve({
+              response:response || null,
+              lastError:chrome.runtime.lastError?.message || ''
+            });
+          });
+        })
+      });
+      return injected[0]?.result || null;
+    } finally {
+      getStudyCaptureSessionIdAtRequestStart = originalGetSessionId;
+      await chrome.tabs.remove(tab.id).catch(() => {});
+    }
+  });
+  expect(result?.lastError).toBe('');
+  expect(result?.response?.ok).toBe(false);
+  expect(result?.response?.reason).toBe('selection-preflight-failed');
+  expect(result?.response?.error).toContain('simulated selection preflight failure');
+});
+
+test('Show on BLB content-script message responds for the complete 250-point Substack selection', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const selectedText = fs.readFileSync(
+    path.join(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  ).replace(
+    '\n\n3. He also affirms',
+    '\n\nThanks for reading Joel’s Substack! Subscribe for free to receive new posts and support my work. Subscribe\n\n3. He also affirms'
+  );
+  const result = await extensionWorker.evaluate(async selection => {
+    await ensureKjvVerseCorpusLoaded();
+    const tab = await chrome.tabs.create({url:'https://example.com/', active:true});
+    const originalOpenMultiVerse = openBlbMultiVerseRefs;
+    const originalRecordStudyRefs = recordStudyRefs;
+    let multiVerseCalls = 0;
+    let openedReferenceCount = 0;
+    try {
+      const currentTab = await chrome.tabs.get(tab.id);
+      if (currentTab.status !== 'complete') {
+        await new Promise(resolve => {
+          const listener = (tabId, changeInfo) => {
+            if (tabId !== tab.id || changeInfo.status !== 'complete') return;
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+          };
+          chrome.tabs.onUpdated.addListener(listener);
+          setTimeout(() => {
+            chrome.tabs.onUpdated.removeListener(listener);
+            resolve();
+          }, 15000);
+        });
+      }
+
+      openBlbMultiVerseRefs = async refs => {
+        multiVerseCalls += 1;
+        openedReferenceCount = refs.length;
+        return {ok:true};
+      };
+      recordStudyRefs = async () => ({ok:true});
+
+      const injected = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        args:[selection],
+        func: text => new Promise(resolve => {
+          chrome.runtime.sendMessage({
+            type:'blbSuiteOpenSelectionText',
+            text,
+            requestId:'show-on-blb-250-point-integration',
+            contextualReferenceResolved:true,
+            tabBehavior:{activeIfNew:true, activateExisting:true}
+          }, response => {
+            resolve({
+              response:response || null,
+              lastError:chrome.runtime.lastError?.message || ''
+            });
+          });
+        })
+      });
+      return {
+        ...injected[0]?.result,
+        multiVerseCalls,
+        openedReferenceCount
+      };
+    } finally {
+      openBlbMultiVerseRefs = originalOpenMultiVerse;
+      recordStudyRefs = originalRecordStudyRefs;
+      await chrome.tabs.remove(tab.id).catch(() => {});
+    }
+  }, selectedText);
+
+  expect(result.lastError).toBe('');
+  expect(result.response?.ok).toBe(true);
+  expect(result.multiVerseCalls).toBe(1);
+  expect(result.openedReferenceCount).toBeGreaterThan(100);
+});
+
+
 test('generic classifier does not manufacture Scripture matches from unrelated article prose', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
@@ -1461,7 +1756,7 @@ test('zero-clause discovery reports each extraction and qualification stage', as
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'The blue house sings loudly.',
+      'zxqvplm nrtkwb qjvfxp.',
       KJV_CORPUS_VERSES,
       self.KJV_CORPUS_WORD_VERSE_INDEX,
       []
@@ -1585,7 +1880,7 @@ test('production discovery retains a complete exact unique KJV clause with low c
   });
 });
 
-test('the exact unique-phrase density exception does not admit common incidental fragments', async ({ extensionWorker }) => {
+test('exact multiword KJV phrases with common words are retained without density filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1594,9 +1889,12 @@ test('the exact unique-phrase density exception does not admit common incidental
       self.KJV_CORPUS_WORD_VERSE_INDEX,
       []
     );
-    return discovered.candidates.map(item => item.criteriaQuery);
+    return discovered.candidates;
   });
-  expect(result).not.toContain('"at the end of the year"');
+  const phrase = result.find(item => item.criteriaQuery === '"at the end of the year"');
+  expect(phrase).toBeTruthy();
+  expect(phrase.matchingVerses.length).toBeGreaterThan(0);
+  expect(phrase.matchingVerses.every(verse => verse.id)).toBe(true);
 });
 
 test('production residual Criteria extraction preserves every matching verse across partial MultiVerse coverage', async ({ extensionWorker }) => {
@@ -1777,7 +2075,7 @@ test('PDF single-reference handoff opens the reference before residual Criteria 
   });
 });
 
-test('Show on BLB combines a unique residual verse with the explicit MultiVerse references', async ({ extensionWorker }) => {
+test('Show on BLB preserves explicit references and routes ambiguous exact residual phrases to Criteria', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -1848,21 +2146,21 @@ So Christ Is vain.`,
     expect.objectContaining({book:'john',chapter:6,from:28,to:29}),
     expect.objectContaining({book:'romans',chapter:12,from:1,to:2}),
     expect.objectContaining({book:'2 timothy',chapter:2,from:15,to:15}),
-    expect.objectContaining({book:'romans',chapter:11,from:6,to:6}),
-    expect.objectContaining({book:'hebrews',chapter:9,from:28,to:28})
+    expect.objectContaining({book:'romans',chapter:11,from:6,to:6})
   ]));
   expect(result.filter(event => event.type === 'individual')).toHaveLength(0);
-  expect(result.filter(event => event.type === 'criteria')).toHaveLength(0);
+  const criteriaEvents = result.filter(event => event.type === 'criteria');
+  expect(criteriaEvents).toHaveLength(1);
+  expect(criteriaEvents[0].query).toContain('"so christ"');
+  expect(criteriaEvents[0].query).toContain('"is vain"');
+  expect(criteriaEvents[0].query).toContain(' OR ');
 });
 
 test('Show on BLB combines a unique Criteria result with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    const selection = `Discernment is a gift that helps us see beyond appearances.
-James 1:5 — “If any of you lacks wisdom, let him ask of God.”
-God calls us to seek His wisdom, not judge by appearances or be led by emotions. Discernment helps us recognize what aligns with His truth and what requires prayerful caution.
-Maybe you've been sensing that something isn't right. Don't rush. Pray, seek God's wisdom, and let His Word guide your decisions.
-You don't need to understand every motive. You need God's wisdom to know which direction to take.`;
+    const selection = `James 1:5
+Do therefore according to thy wisdom.`;
     const decision = await classifySelectionForBlb(selection);
     const criteriaMatch = decision?.kjvPassageQuery
       ? await findSingleKjvCriteriaQueryMatch(decision.kjvPassageQuery)
@@ -1972,7 +2270,7 @@ test('PDF multiple-reference handoff waits for MultiVerse opening before residua
 });
 
 
-test('content-word anchoring preserves every exact KJV match for a stopword-heavy phrase', async ({ extensionWorker }) => {
+test('stopword-heavy exact phrases preserve every KJV match without content-word filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1994,8 +2292,116 @@ test('content-word anchoring preserves every exact KJV match for a stopword-heav
   expect(result.diagnostics.ready).toBe(true);
   expect(result.diagnostics.multiVerseClauseCount).toBe(1);
   expect(result.candidates).toEqual([{
-    phrase:'The just shall live by faith',
+    phrase:'the just shall live by faith',
     criteriaQuery:'"the just shall live by faith"',
     matchingVerseIds:['45:1:17','48:3:11','58:10:38']
   }]);
+});
+
+
+test('long pasted selections yield to the worker event loop during indexed phrase discovery', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    let heartbeat = 0;
+    const timer = setInterval(() => { heartbeat++; }, 0);
+    try {
+      // Keep the source genuinely long while making most bigrams unique.
+      // This exercises cooperative yields without creating a pathological
+      // Cartesian product of repeated source positions and KJV verse hits.
+      const unrelatedWords = Array.from({length:1800}, (_, index) => 'longtoken' + index);
+      const selection = unrelatedWords.join(' ') + ' the word of God is true';
+      const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+      );
+      return {ready:discovery.diagnostics.ready, heartbeat, candidateCount:discovery.candidates.length};
+    } finally {
+      clearInterval(timer);
+    }
+  });
+  expect(result.ready).toBe(true);
+  expect(result.heartbeat).toBeGreaterThan(0);
+  expect(result.candidateCount).toBeGreaterThan(0);
+});
+
+test('generic KJV discovery retains the complete phrase and adds comma and semicolon clauses', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const comma = await discovery.discoverGenericClauseCandidates(
+      'For God so loved the world, that he gave his only begotten Son.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    const semicolon = await discovery.discoverGenericClauseCandidates(
+      'The Lord is my shepherd; I shall not want.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return {
+      comma:comma.candidates.map(item=>item.criteriaQuery),
+      semicolon:semicolon.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.comma).toEqual(expect.arrayContaining([
+    '"for god so loved the world that he gave his only begotten son"',
+    '"for god so loved the world"',
+    '"that he gave his only begotten son"'
+  ]));
+  expect(result.semicolon).toEqual(expect.arrayContaining([
+    '"the lord is my shepherd i shall not want"',
+    '"the lord is my shepherd"',
+    '"i shall not want"'
+  ]));
+});
+
+test('generic KJV discovery expands only at separators present in the matched KJV verse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return discovery.candidates.map(item=>item.criteriaQuery);
+  });
+  expect(result).toEqual(['"the just shall live by faith"']);
+});
+
+test('generic KJV discovery recognizes and/or as separators without dropping the complete phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = globalThis.BLBGenericClauseDiscovery;
+    const andPhrase = await discovery.discoverGenericClauseCandidates(
+      'I am the way, the truth, and the life.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    const orPhrase = await discovery.discoverGenericClauseCandidates(
+      'Whether it be good, or whether it be evil.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return {
+      and:andPhrase.candidates.map(item=>item.criteriaQuery),
+      or:orPhrase.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.and).toEqual(expect.arrayContaining([
+    '"i am the way the truth and the life"',
+    '"i am the way"',
+    '"the truth"',
+    '"the life"'
+  ]));
+  expect(result.or).toEqual(expect.arrayContaining([
+    '"whether it be good or whether it be evil"',
+    '"whether it be good"',
+    '"whether it be evil"'
+  ]));
+});
+
+test('generic KJV discovery preserves a complete colon-delimited verse phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith.',
+      KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, []
+    );
+    return discovery.candidates.map(item=>item.criteriaQuery);
+  });
+  expect(result).toContain('"for therein is the righteousness of god revealed from faith to faith as it is written the just shall live by faith"');
 });

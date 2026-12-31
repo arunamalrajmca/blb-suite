@@ -4196,20 +4196,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {
     const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';
-    const expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
-    if (!(await isSuiteEnabled())) {
-      sendResponse({ok:false, reason:'disabled'});
-      return true;
-    }
-    // Optional host access can be revoked while this document's content script
-    // is still resident. Re-check the sender tab at dispatch time so neither
-    // the floating Show on BLB button nor Double-click can use stale access.
-    if (!(await isAuthorizedContentScriptSender(sender))) {
-      sendResponse({ok:false, reason:'host-permission-revoked'});
-      return true;
-    }
-    if (!(await isActiveTabContentScriptSender(sender))) {
-      sendResponse({ok:false, reason:'unauthorized-sender'});
+    let expectedStudySessionId;
+    // Every asynchronous preflight operation must be covered by the same
+    // response boundary as the selection action itself. If storage, permission,
+    // or active-tab validation rejects before the main try block, Chrome sees
+    // a listener that returned true but never received sendResponse().
+    try {
+      expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
+      if (!(await isSuiteEnabled())) {
+        sendResponse({ok:false, reason:'disabled'});
+        return true;
+      }
+      // Optional host access can be revoked while this document's content script
+      // is still resident. Re-check the sender tab at dispatch time so neither
+      // the floating Show on BLB button nor Double-click can use stale access.
+      if (!(await isAuthorizedContentScriptSender(sender))) {
+        sendResponse({ok:false, reason:'host-permission-revoked'});
+        return true;
+      }
+      if (!(await isActiveTabContentScriptSender(sender))) {
+        sendResponse({ok:false, reason:'unauthorized-sender'});
+        return true;
+      }
+    } catch (error) {
+      const errorDetails = {
+        name:String(error?.name || 'Error'),
+        message:String(error?.message || error || ''),
+        stack:String(error?.stack || '')
+      };
+      console.error('KJV Scripture Tools selection message preflight:', {
+        tabId:sender?.tab?.id ?? null,
+        tabUrl:sender?.tab?.url || '',
+        requestId:String(message.requestId || ''),
+        error:errorDetails
+      });
+      sendResponse({
+        ok:false,
+        reason:'selection-preflight-failed',
+        error:errorDetails.message,
+        errorDetails
+      });
       return true;
     }
     const text = String(message.text || '').trim();
@@ -6085,30 +6111,82 @@ function normalizeMixedReferenceResidualText(text) {
     .trim();
 }
 
+const citedVerseWordingExcluderCache = new WeakMap();
 function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
-  const excluded = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
-    .map(text => normalizeKjvPassageWords(text))
-    .filter(words => words.length >= KJV_PASSAGE_MIN_WORDS);
-  return text => {
-    const candidate = normalizeKjvPassageWords(text);
-    // Preserve the established conservative boundary: two-word fragments and
-    // substantial runs are excluded, while independent 3-4 word prose is not
-    // suppressed solely because it also occurs inside a cited verse.
-    if (!candidate.length || !excluded.length ||
-        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) return false;
-    return excluded.some(verseWords => {
-      if (candidate.length > verseWords.length) return false;
-      outer: for (let i = 0; i <= verseWords.length - candidate.length; i++) {
-        for (let j = 0; j < candidate.length; j++) {
-          if (candidate[j] !== verseWords[i + j]) continue outer;
-        }
-        return true;
-      }
-      return false;
-    });
-  };
-}
+  const cacheKey = Array.isArray(excludedVerseTexts) ? excludedVerseTexts : null;
+  if (cacheKey && citedVerseWordingExcluderCache.has(cacheKey)) {
+    return citedVerseWordingExcluderCache.get(cacheKey);
+  }
 
+  // Candidate phrases are excluded only when they are 2 words or at least
+  // KJV_CITED_VERSE_MIN_EXCLUSION_WORDS long. Index those exact seeds once:
+  // two-word candidates are decided directly by their pair, while longer
+  // candidates use their first five-word seed to narrow verification to the
+  // small set of cited verses that could contain the complete phrase.
+  const verseEntries = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
+    .map(text => {
+      const words = normalizeKjvPassageWords(text);
+      return words.length >= KJV_PASSAGE_MIN_WORDS
+        ? {words, normalizedText:' ' + words.join(' ') + ' '}
+        : null;
+    })
+    .filter(Boolean);
+  const verseIndexesByTwoGram = new Map();
+  const verseIndexesByFiveGram = new Map();
+  const addVerseSeed = (index, key, entry, seen) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    let entries = index.get(key);
+    if (!entries) {
+      entries = [];
+      index.set(key, entries);
+    }
+    entries.push(entry);
+  };
+
+  for (const entry of verseEntries) {
+    const seenTwoGrams = new Set();
+    for (let i = 0; i < entry.words.length - 1; i++) {
+      addVerseSeed(
+        verseIndexesByTwoGram,
+        entry.words[i] + ' ' + entry.words[i + 1],
+        entry,
+        seenTwoGrams
+      );
+    }
+    if (entry.words.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) {
+      const seenFiveGrams = new Set();
+      for (let i = 0; i <= entry.words.length - KJV_CITED_VERSE_MIN_EXCLUSION_WORDS; i++) {
+        addVerseSeed(
+          verseIndexesByFiveGram,
+          entry.words.slice(i, i + KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' '),
+          entry,
+          seenFiveGrams
+        );
+      }
+    }
+  }
+
+  const isExcluded = text => {
+    const candidate = normalizeKjvPassageWords(text);
+    if (!candidate.length ||
+        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) {
+      return false;
+    }
+    if (candidate.length === 2) {
+      return (verseIndexesByTwoGram.get(candidate.join(' '))?.length || 0) > 0;
+    }
+    if (candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) return false;
+    const seed = candidate.slice(0, KJV_CITED_VERSE_MIN_EXCLUSION_WORDS).join(' ');
+    const possibleVerses = verseIndexesByFiveGram.get(seed) || [];
+    if (!possibleVerses.length) return false;
+    const phrase = ' ' + candidate.join(' ') + ' ';
+    return possibleVerses.some(entry => entry.normalizedText.includes(phrase));
+  };
+
+  if (cacheKey) citedVerseWordingExcluderCache.set(cacheKey, isExcluded);
+  return isExcluded;
+}
 function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // Apply the same cited-verse exclusion to every Criteria candidate source.
@@ -6277,7 +6355,13 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   // only when it also resolves to exactly one verse. Once a verse is identified,
   // the scanner advances past the entire matched region so smaller fragments
   // inside that same region are never searched again.
-  if (words.length > 8) {
+  if (words.length > 8 && !allowResidualProseTerms) {
+    // In residual-prose mode, the exhaustive generic discovery pass below is
+    // the authoritative exact contiguous-phrase scanner. Re-running the older
+    // uniqueness-oriented left-to-right scan duplicates that work and can
+    // monopolize the MV3 worker on long selections. Keep the quoted-snippet
+    // compatibility pass above, which intentionally permits one omitted KJV
+    // word, then let generic discovery provide all exact contiguous phrases.
     const matchedVerseIds = new Set(matches.map(match => String(match.verseId || '')));
     const maxPhraseWords = Math.min(12, words.length);
     let cursor = 0;
@@ -6690,8 +6774,6 @@ function removeKjvVerseTextFromSelection(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
-  // Remove the explicit reference text first. This prevents the reference
-  // itself from becoming part of the KJV contiguous-text search below.
   const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
     .sort((a,b) => b.length - a.length);
   for (const refText of referenceTexts) {
@@ -6699,10 +6781,6 @@ function removeKjvVerseTextFromSelection(source, refs) {
     remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
   }
 
-  // The selected paragraph may contain only part of a cited verse. Find the
-  // longest contiguous KJV word run shared by the selection and each cited
-  // verse, then remove that run from the search source. This exclusion is
-  // deliberately reference-scoped: unrelated paragraph wording remains.
   for (const ref of refs) {
     const verseText = getKjvVerseTextForSelectionRef(ref);
     if (!verseText) continue;
@@ -6714,9 +6792,10 @@ function removeKjvVerseTextFromSelection(source, refs) {
     for (let i = 0; i < selectionWords.length; i++) {
       for (let j = 0; j < verseWords.length; j++) {
         if (selectionWords[i] !== verseWords[j]) continue;
-        let k = 0;
-        while (i + k < selectionWords.length && j + k < verseWords.length && selectionWords[i + k] === verseWords[j + k]) k++;
-        if (!best || k > best.length) best = {start:i, length:k};
+        let length = 0;
+        while (i + length < selectionWords.length && j + length < verseWords.length &&
+            selectionWords[i + length] === verseWords[j + length]) length++;
+        if (!best || length > best.length) best = {start:i, length};
       }
     }
     if (!best) continue;
@@ -6724,26 +6803,156 @@ function removeKjvVerseTextFromSelection(source, refs) {
     const words = selectionWords.slice(best.start, best.start + best.length);
     const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
     const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
-    // A short overlap is cited-verse wording only when it begins at a sentence
-    // boundary (for example, "John 14:6. The way ..."). Mid-sentence two- to
-    // four-word overlaps can be independently authored prose, so leave those
-    // in place and let the Criteria-stage exclusion guard handle substantial
-    // cited-verse runs.
     let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
     if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
       const match = remaining.match(re);
       if (match && match.index != null) {
         const before = remaining.slice(0, match.index).trimEnd();
-        removeMatch = !before || /[.!?;:—–-][\s\"'”’)]*$/.test(before);
+        removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
       }
     }
-    if (!removeMatch) continue;
-    remaining = remaining.replace(re, ' ');
+    if (removeMatch) remaining = remaining.replace(re, ' ');
+  }
+  return normalizeSelectedScriptureText(remaining);
+}
+
+async function removeKjvVerseTextFromSelectionAsync(source, refs) {
+  let remaining = String(source || '');
+  if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
+
+  const regexMetaCharacters = new Set([
+    '.', '*', '+', '?', '^', String.fromCharCode(36), '{', '}', '(', ')', '|', '[', ']',
+    String.fromCharCode(92)
+  ]);
+  const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
+    .sort((a,b) => b.length - a.length);
+  for (const refText of referenceTexts) {
+    const escaped = [...refText].map(character =>
+      regexMetaCharacters.has(character) ? String.fromCharCode(92) + character : character
+    ).join('');
+    const referencePattern = new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig');
+    remaining = remaining.replace(referencePattern, ' ');
+  }
+
+  // Preserve the exact longest-overlap decision while avoiding an O(selection ×
+  // verse) scan for every citation. A shared threshold-length n-gram proves
+  // that a removable long overlap may exist; if none exists, the indexed
+  // shorter n-grams locate the best 2–4 word overlap without dynamic programming.
+  const minimumOverlapWords = Math.max(2, Number(KJV_PASSAGE_MIN_WORDS) || 2);
+  const longOverlapWords = Math.max(
+    minimumOverlapWords,
+    Number(KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) || minimumOverlapWords
+  );
+  const buildSelectionNgramIndexes = words => {
+    const indexes = new Map();
+    for (let length = minimumOverlapWords; length <= longOverlapWords; length++) {
+      const positionsByPhrase = new Map();
+      for (let i = 0; i <= words.length - length; i++) {
+        const phrase = words.slice(i, i + length).join(' ');
+        let positions = positionsByPhrase.get(phrase);
+        if (!positions) {
+          positions = [];
+          positionsByPhrase.set(phrase, positions);
+        }
+        positions.push(i);
+      }
+      indexes.set(length, positionsByPhrase);
+    }
+    return indexes;
+  };
+  let selectionWords = normalizeKjvPassageWords(remaining);
+  let selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
+  const closingCharacters = new Set(['"', "'", '”', '’', ')']);
+
+  for (let refIndex = 0; refIndex < refs.length; refIndex++) {
+    const verseText = getKjvVerseTextForSelectionRef(refs[refIndex]);
+    if (verseText) {
+      const verseWords = normalizeKjvPassageWords(verseText);
+      if (selectionWords.length >= minimumOverlapWords &&
+          verseWords.length >= minimumOverlapWords) {
+        let hasLongOverlap = false;
+        const longIndex = selectionNgramIndexes.get(longOverlapWords);
+        if (longIndex && verseWords.length >= longOverlapWords) {
+          for (let j = 0; j <= verseWords.length - longOverlapWords; j++) {
+            if (longIndex.has(verseWords.slice(j, j + longOverlapWords).join(' '))) {
+              hasLongOverlap = true;
+              break;
+            }
+          }
+        }
+
+        let best = null;
+        if (hasLongOverlap) {
+          let previous = new Uint32Array(verseWords.length + 1);
+          let current = new Uint32Array(verseWords.length + 1);
+          for (let i = 0; i < selectionWords.length; i++) {
+            current.fill(0);
+            for (let j = 0; j < verseWords.length; j++) {
+              if (selectionWords[i] !== verseWords[j]) continue;
+              const length = previous[j] + 1;
+              current[j + 1] = length;
+              if (!best || length > best.length) best = {start:i - length + 1, length, verseStart:j - length + 1};
+            }
+            const previousRow = previous;
+            previous = current;
+            current = previousRow;
+            if (selectionWords.length > 8192 && (i & 2047) === 2047) {
+              await new Promise(resolve => setTimeout(resolve, 0));
+            }
+          }
+        } else {
+          // No match at the unconditional-removal threshold. Find the longest
+          // shorter overlap (2–4 words) by exact indexed lookup, retaining the
+          // original earliest-selection-position / earliest-verse-position tie break.
+          for (let length = Math.min(longOverlapWords - 1, verseWords.length, selectionWords.length);
+               length >= minimumOverlapWords && !best;
+               length--) {
+            const positionsByPhrase = selectionNgramIndexes.get(length);
+            if (!positionsByPhrase) continue;
+            for (let j = 0; j <= verseWords.length - length; j++) {
+              const positions = positionsByPhrase.get(verseWords.slice(j, j + length).join(' '));
+              if (!positions?.length) continue;
+              const start = positions[0];
+              if (!best || start < best.start ||
+                  (start === best.start && j < best.verseStart)) {
+                best = {start, length, verseStart:j};
+              }
+            }
+          }
+        }
+
+        if (best) {
+          const words = selectionWords.slice(best.start, best.start + best.length);
+          const tokenPattern = new RegExp(
+            '(?<![A-Za-z0-9])' + words.join('[^A-Za-z0-9]+') + '(?![A-Za-z0-9])',
+            'i'
+          );
+          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+            const match = remaining.match(tokenPattern);
+            if (match && match.index != null) {
+              const before = remaining.slice(0, match.index).trimEnd();
+              let boundaryIndex = before.length - 1;
+              while (boundaryIndex >= 0 && closingCharacters.has(before[boundaryIndex])) boundaryIndex--;
+              const precedingCharacter = before.slice(0, boundaryIndex + 1).trimEnd().slice(-1);
+              removeMatch = !precedingCharacter || '.!?;:—–-'.includes(precedingCharacter);
+            }
+          }
+          if (removeMatch) {
+            remaining = remaining.replace(tokenPattern, ' ');
+            selectionWords = normalizeKjvPassageWords(remaining);
+            selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
+          }
+        }
+      }
+    }
+
+    // Keep the MV3 worker responsive while reconciling long reference lists.
+    if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
   }
 
   return normalizeSelectedScriptureText(remaining);
 }
-
 function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts = []) {
   const words = normalizeKjvPassageWords(selectionText);
   if (words.length < 2) return null;
@@ -6874,7 +7083,7 @@ async function classifySelectionForBlb(selectionText) {
     .map(ref => getKjvVerseTextForSelectionRef(ref))
     .filter(Boolean) : [];
   if (extractedRefs.length && hasResidualWords) {
-    remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
+    remainingText = await removeKjvVerseTextFromSelectionAsync(remainingText, extractedRefs);
   }
   if (extractedRefs.length) {
     remainingText = normalizeMixedReferenceResidualText(remainingText);
@@ -7225,7 +7434,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
       .filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7319,7 +7528,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvVerseCorpusLoaded();
 
     const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
+    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     residualText = removeQuotedTextFromSelection(residualText);
     residualText = normalizeMixedReferenceResidualText(residualText);
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
@@ -7431,7 +7640,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       const excludedVerseTexts = contextualRefs
         .map(ref => getKjvVerseTextForSelectionRef(ref))
         .filter(Boolean);
-      let residualText = removeKjvVerseTextFromSelection(text, contextualRefs);
+      let residualText = await removeKjvVerseTextFromSelectionAsync(text, contextualRefs);
       residualText = removeQuotedTextFromSelection(residualText);
       const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
 
