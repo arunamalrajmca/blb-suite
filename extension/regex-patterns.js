@@ -61,6 +61,8 @@ const BLB_SENSITIVE_SITE_SUBDOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_SUBDO
 // Exact hostnames intentionally exempt from all curated sensitive-host rules.
 const BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSIONS = Object.freeze(['search.brave.com']);
 const BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET = new Set(BLB_SENSITIVE_SITE_DOMAIN_SUFFIXES);
+// These labels are excluded anywhere in a hostname, not in URL paths or queries.
+const BLB_SENSITIVE_SITE_HOSTNAME_LABEL_SET = new Set(['biz', 'shop', 'store']);
 const BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSION_SET = new Set(BLB_SENSITIVE_SITE_HOSTNAME_EXCLUSIONS);
 
 // Trusted Bible-related hosts bypass URL-path/query keyword suppression.
@@ -117,6 +119,8 @@ globalThis.BLBShared = Object.freeze({
       if (host.endsWith('.' + suffix)) return true;
     }
     if (host.startsWith('www.')) host = host.slice(4);
+    // Commercial namespace labels are sensitive anywhere in the hostname.
+    if (host.split('.').some(label => BLB_SENSITIVE_SITE_HOSTNAME_LABEL_SET.has(label))) return true;
     // Russian country-code domains are treated as sensitive by policy.
     if (host === 'ru' || host.endsWith('.ru')) return true;
     if (BLB_SENSITIVE_SITE_DOMAIN_SUFFIX_SET.has(host)) return true;
