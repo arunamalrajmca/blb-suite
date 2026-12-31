@@ -307,7 +307,7 @@ jobs:
   core-group-a-changed-browser-specs:
     # Split the selected changed-spec inventory across two isolated runners.
     # Each Playwright process retains the repository's one-worker setting.
-    if: ${{ inputs.group_a_required == 'true' && inputs.group_a_changed_browser_specs != '' }}
+    if: ${{ inputs.group_a_changed_browser_specs != '' }}
     name: BROWSER E2E — GROUP A — CHANGED SPECS — shard ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -546,7 +546,7 @@ jobs:
         env:
           GROUP_A_REQUIRED: ${{ inputs.group_a_required }}
           GROUP_A_RESULT: ${{ needs.core-group-a.result }}
-          GROUP_A_CHANGED_SPECS_REQUIRED: ${{ inputs.group_a_required == 'true' && inputs.group_a_changed_browser_specs != '' }}
+          GROUP_A_CHANGED_SPECS_REQUIRED: ${{ inputs.group_a_changed_browser_specs != '' }}
           GROUP_A_CHANGED_SPECS_RESULT: ${{ needs.core-group-a-changed-browser-specs.result }}
           CORE_USER_ACTIONS_REQUIRED: ${{ inputs.group_a_required == 'true' && (inputs.full_browser_suite == 'true' || contains(inputs.changed_specs, 'tests/browser/e2e-core-user-actions.spec.js')) && !contains(inputs.changed_browser_specs, 'tests/browser/e2e-core-user-actions.spec.js') }}
           CORE_USER_ACTIONS_RESULT: ${{ needs.core-user-actions.result }}
