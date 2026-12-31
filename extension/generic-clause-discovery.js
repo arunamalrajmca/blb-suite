@@ -421,13 +421,13 @@
         // prevent a candidate from reaching canonical KJV validation.
         const grammar = {
           ...grammaticalAssessment,
-          accepted:true,
+          accepted:grammaticalAssessment.accepted,
           form:grammaticalAssessment.accepted ? grammaticalAssessment.form : 'unclassified',
           predicateType:grammaticalAssessment.accepted ? grammaticalAssessment.predicateType : 'not-required-for-kjv-match',
           wordCount:words(clause).length,
           contentWordCount:contentWordCount(words(clause))
         };
-        grammaticalClauseCount++;
+        if (grammaticalAssessment.accepted) grammaticalClauseCount++;
         const relevance = await validateKjvRelevance(clause, kjvVerses, indexedContext);
         if (relevance) kjvRelevantClauseCount++;
         if (relevance?.verses?.length === 1) singleVerseMatchCount++;
@@ -457,7 +457,7 @@
           criteriaQuery:'"' + relevance.text + '"',
           matchingVerses:relevance.verses,
           qualityReasons:[
-            'grammatical-form assessment passed (' + grammar.predicateType + ')',
+            'grammar assessment is advisory (' + grammar.form + ')',
             'grammatical acceptability assessed without requiring semantic completeness',
             'candidate preserved in original wording',
             'KJV wording covers ' + Math.round(relevance.length / grammar.wordCount * 100) + '% of candidate words (minimum 80%)',
