@@ -309,6 +309,11 @@
       const unit=units[index];
       const spans=await findMatchingSpans(unit);
       const evaluations=[];
+      // A verse can contain several overlapping source spans. Separator
+      // expansion depends on the verse wording and source unit, not on how
+      // many spans happened to discover that verse. Collect verse IDs first
+      // so each verse is expanded exactly once per source unit.
+      const matchedVerses=new Map();
       for(const span of spans) {
         evaluatedPhraseCount++;
         exactKjvMatchCount++;
@@ -316,18 +321,28 @@
         addCandidate(span.text,unit,index,'complete-kjv-span',relevance);
         evaluations.push({text:span.text,kind:'complete-kjv-span',grammaticality:{accepted:null,reason:'not-used'},searchability:{searchable:true,matchingVerseCount:span.verses.length}});
         for(const verseMatch of span.verses) {
-          const verseEntry=verseById.get(verseMatch.id);
-          for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
-            separatorExpansionCount++;
-            let clauseMatch=separatorValidationCache.get(clause);
-            if(clauseMatch===undefined) {
-              clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
-              separatorValidationCache.set(clause,clauseMatch||null);
-            }
-            if(!clauseMatch) continue;
-            addCandidate(clause,unit,index,'kjv-separator-clause',clauseMatch);
-          }
+          if(!matchedVerses.has(verseMatch.id)) matchedVerses.set(verseMatch.id,verseMatch);
         }
+      }
+      // Discover all separator clauses before validating. This deduplicates
+      // clauses across verses and overlapping spans, avoiding repeated index
+      // lookups and full KJV relevance scans for identical wording.
+      const separatorClauses=new Set();
+      for(const verseMatch of matchedVerses.values()) {
+        const verseEntry=verseById.get(verseMatch.id);
+        for(const clause of verseDelimitedClauses(verseEntry?.[3],unit)) {
+          separatorClauses.add(clause);
+        }
+      }
+      separatorExpansionCount+=separatorClauses.size;
+      for(const clause of separatorClauses) {
+        let clauseMatch=separatorValidationCache.get(clause);
+        if(clauseMatch===undefined) {
+          clauseMatch=await validateKjvRelevance(clause,kjvVerses,indexedContext);
+          separatorValidationCache.set(clause,clauseMatch||null);
+        }
+        if(!clauseMatch) continue;
+        addCandidate(clause,unit,index,'kjv-separator-clause',clauseMatch);
       }
       unitEvaluations.push({sentence:unit,evaluations});
     }
