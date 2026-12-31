@@ -493,11 +493,17 @@
         const sourceWords=words(unit);
         const sourceWordCounts=new Map();
         for(const word of sourceWords) sourceWordCounts.set(word,(sourceWordCounts.get(word)||0)+1);
-        separatorOccurrences.sort((a,b)=>
+        // The complete source-matching KJV span is retained independently.
+        // Do not let that whole-unit phrase consume the source positions that
+        // are needed for its distinct punctuation-delimited clauses.
+        const clauseOccurrences=separatorOccurrences.filter(occurrence=>
+          occurrence.start!==0 || occurrence.end!==sourceWords.length
+        );
+        clauseOccurrences.sort((a,b)=>
           (b.end-b.start)-(a.end-a.start)||a.start-b.start||a.text.localeCompare(b.text)
         );
         const claimedUniqueSourcePositions=new Set();
-        for(const occurrence of separatorOccurrences) {
+        for(const occurrence of clauseOccurrences) {
           let conflicts=false;
           for(let position=occurrence.start;position<occurrence.end;position++) {
             if(sourceWordCounts.get(sourceWords[position])===1 && claimedUniqueSourcePositions.has(position)) {
