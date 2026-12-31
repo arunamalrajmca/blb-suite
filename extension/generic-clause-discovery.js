@@ -503,6 +503,7 @@
       const candidateVerseIds = new Set(candidate.matchingVerses.map(verse => verse.id));
       if (!candidateVerseIds.size) return true;
       const shorterCoverage = new Set();
+      let shorterConstructionCount = 0;
       for (const other of uniqueCandidates) {
         if (other === candidate || other.wordCount >= candidate.wordCount) continue;
         // Only independently well-formed shorter constructions can make a
@@ -511,9 +512,14 @@
         // Grammar remains advisory for extraction; it is used here only to
         // distinguish actual shorter clauses/phrases from incidental spans.
         if (other.grammaticality?.accepted !== true) continue;
+        shorterConstructionCount++;
         for (const verse of other.matchingVerses) shorterCoverage.add(verse.id);
       }
-      const fullyCovered = [...candidateVerseIds].every(id => shorterCoverage.has(id));
+      // A single shorter clause may share the same verse without replacing
+      // the larger statement's useful context. Require at least two distinct
+      // shorter constructions before applying union-based redundancy pruning.
+      const fullyCovered = shorterConstructionCount >= 2 &&
+        [...candidateVerseIds].every(id => shorterCoverage.has(id));
       if (fullyCovered) coveragePrunedCandidates.push(candidate);
       return !fullyCovered;
     });
