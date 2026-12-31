@@ -2682,7 +2682,7 @@ function sensitiveUrlExclusionPatternsForMatchPattern(pattern) {
   if (!match) return [];
   const [, scheme, hostname] = match;
   const wildcardHostname = hostname.startsWith('*.');
-  const normalizedHostname = hostname.toLowerCase().replace(/^\\*\\./, '');
+  const normalizedHostname = hostname.toLowerCase().replace(/^\*\./, '');
   // A wildcard match pattern represents proper subdomains as well as the apex.
   // Probe a child hostname so subdomain-only policy suffixes are not lost when
   // the wildcard is removed for hostname normalization.
