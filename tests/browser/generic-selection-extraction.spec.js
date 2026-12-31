@@ -889,7 +889,7 @@ test('grammatical fragments and dependent clauses are accepted without semantic-
     ['Because God is love.', 'clause'],
     ['Although the Lord is faithful.', 'clause'],
     ['That God is love.', 'clause'],
-    ['The blue house sings loudly.', 'clause'],
+    ['Qzxvpl nrfth gblorpt blivet.', 'clause'],
     ['By grace are ye saved.', 'clause']
   ];
   for (const [selection, expectedForm] of cases) {
