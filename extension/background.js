@@ -6690,21 +6690,24 @@ async function removeKjvVerseTextFromSelection(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
-  // Remove explicit reference labels before comparing selected prose with
-  // cited verse wording. Keep the existing longest-contiguous-overlap rules.
+  const regexMetaCharacters = new Set([
+    '.', '*', '+', '?', '^', String.fromCharCode(36), '{', '}', '(', ')', '|', '[', ']',
+    String.fromCharCode(92)
+  ]);
   const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
     .sort((a,b) => b.length - a.length);
   for (const refText of referenceTexts) {
-    const escaped = refText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
+    const escaped = [...refText].map(character =>
+      regexMetaCharacters.has(character) ? String.fromCharCode(92) + character : character
+    ).join('');
+    const referencePattern = new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig');
+    remaining = remaining.replace(referencePattern, ' ');
   }
 
-  // The previous nested start-position/verse-position scan repeatedly
-  // extended the same matching runs. On long numbered articles with hundreds
-  // of citations this multiplied work by selectionWords × verseWords × run
-  // length and could monopolize the MV3 worker long enough to lose the
-  // sendResponse channel. Longest common substring DP preserves the exact
-  // longest-run result and its first-match tie-breaking in O(S × V).
+  // Find the longest contiguous wording shared with each cited verse, but
+  // first use an exact minimum-length n-gram index to skip verses that cannot
+  // possibly contain a removable overlap. This avoids comparing a long article
+  // against every one of its hundreds of unrelated citations.
   const minimumOverlapWords = Math.max(2, Number(KJV_PASSAGE_MIN_WORDS) || 2);
   const buildSelectionNgramIndex = words => {
     const index = new Set();
@@ -6715,17 +6718,14 @@ async function removeKjvVerseTextFromSelection(source, refs) {
   };
   let selectionWords = normalizeKjvPassageWords(remaining);
   let selectionNgrams = buildSelectionNgramIndex(selectionWords);
+  const closingCharacters = new Set(['"', "'", '”', '’', ')', ']']);
+
   for (let refIndex = 0; refIndex < refs.length; refIndex++) {
-    const ref = refs[refIndex];
-    const verseText = getKjvVerseTextForSelectionRef(ref);
+    const verseText = getKjvVerseTextForSelectionRef(refs[refIndex]);
     if (verseText) {
       const verseWords = normalizeKjvPassageWords(verseText);
       if (selectionWords.length >= minimumOverlapWords &&
           verseWords.length >= minimumOverlapWords) {
-        // If the cited verse shares no contiguous minimum-length phrase with
-        // the selection, no removable overlap can exist. This exact filter
-        // avoids running the longest-common-substring DP against hundreds of
-        // unrelated cited verses in long numbered articles.
         let hasPossibleOverlap = false;
         for (let j = 0; j <= verseWords.length - minimumOverlapWords; j++) {
           if (selectionNgrams.has(verseWords.slice(j, j + minimumOverlapWords).join(' '))) {
@@ -6733,6 +6733,7 @@ async function removeKjvVerseTextFromSelection(source, refs) {
             break;
           }
         }
+
         if (hasPossibleOverlap) {
           let best = null;
           let previous = new Uint32Array(verseWords.length + 1);
@@ -6748,7 +6749,6 @@ async function removeKjvVerseTextFromSelection(source, refs) {
             const previousRow = previous;
             previous = current;
             current = previousRow;
-            // Very large selections also yield inside an individual DP scan.
             if (selectionWords.length > 8192 && (i & 2047) === 2047) {
               await new Promise(resolve => setTimeout(resolve, 0));
             }
@@ -6756,68 +6756,23 @@ async function removeKjvVerseTextFromSelection(source, refs) {
 
           if (best) {
             const words = selectionWords.slice(best.start, best.start + best.length);
-            const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\  let selectionWords = normalizeKjvPassageWords(remaining);
-  for (let refIndex = 0; refIndex < refs.length; refIndex++) {
-    const ref = refs[refIndex];
-    const verseText = getKjvVerseTextForSelectionRef(ref);
-    if (verseText) {
-      const verseWords = normalizeKjvPassageWords(verseText);
-      if (selectionWords.length >= KJV_PASSAGE_MIN_WORDS &&
-          verseWords.length >= KJV_PASSAGE_MIN_WORDS) {
-        let best = null;
-        let previous = new Uint32Array(verseWords.length + 1);
-        let current = new Uint32Array(verseWords.length + 1);
-        for (let i = 0; i < selectionWords.length; i++) {
-          current.fill(0);
-          for (let j = 0; j < verseWords.length; j++) {
-            if (selectionWords[i] !== verseWords[j]) continue;
-            const length = previous[j] + 1;
-            current[j + 1] = length;
-            if (!best || length > best.length) best = {start:i - length + 1, length};
-          }
-          const previousRow = previous;
-          previous = current;
-          current = previousRow;
-          // A single exceptionally long selected paragraph must also yield
-          // during the DP scan, not only between cited references.
-          if ((i & 127) === 127) await new Promise(resolve => setTimeout(resolve, 0));
-        }
-
-        if (best) {
-          const words = selectionWords.slice(best.start, best.start + best.length);
-          const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
-          const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
-          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
-          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
-            const match = remaining.match(re);
-            if (match && match.index != null) {
-              const before = remaining.slice(0, match.index).trimEnd();
-              removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
-            }
-          }
-          if (removeMatch) {
-            remaining = remaining.replace(re, ' ');
-            selectionWords = normalizeKjvPassageWords(remaining);
-          }
-        }
-      }
-    }
-
-    // Let the browser service worker process pending extension messages and
-    // lifecycle events while large multi-reference selections are reconciled.
-    if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
-  }')).join('[^A-Za-z0-9]+');
-            const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
+            const tokenPattern = new RegExp(
+              '(?<![A-Za-z0-9])' + words.join('[^A-Za-z0-9]+') + '(?![A-Za-z0-9])',
+              'i'
+            );
             let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
             if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
-              const match = remaining.match(re);
+              const match = remaining.match(tokenPattern);
               if (match && match.index != null) {
                 const before = remaining.slice(0, match.index).trimEnd();
-                removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
+                let boundaryIndex = before.length - 1;
+                while (boundaryIndex >= 0 && closingCharacters.has(before[boundaryIndex])) boundaryIndex--;
+                const precedingCharacter = before.slice(0, boundaryIndex + 1).trimEnd().slice(-1);
+                removeMatch = !precedingCharacter || '.!?;:—–-'.includes(precedingCharacter);
               }
             }
             if (removeMatch) {
-              remaining = remaining.replace(re, ' ');
+              remaining = remaining.replace(tokenPattern, ' ');
               selectionWords = normalizeKjvPassageWords(remaining);
               selectionNgrams = buildSelectionNgramIndex(selectionWords);
             }
@@ -6826,8 +6781,7 @@ async function removeKjvVerseTextFromSelection(source, refs) {
       }
     }
 
-    // Let the browser service worker process pending extension messages and
-    // lifecycle events while large multi-reference selections are reconciled.
+    // Keep the MV3 worker responsive while reconciling long reference lists.
     if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
   }
 
