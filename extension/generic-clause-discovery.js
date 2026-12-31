@@ -410,24 +410,23 @@
         if(!positions) {positions=[];sourcePositionsByWord.set(sourceWords[sourceStart],positions);}
         positions.push(sourceStart);
       }
-      const segments=String(verseText||'').split(/[,;:]|\b(?:and|or)\b/gi).map(words).filter(part=>part.length>=2);
+      const segments=String(verseText||'').split(/[,;:]|\\b(?:and|or)\\b/gi).map(words).filter(part=>part.length>=2);
       for(const segment of segments) {
-        for(let segmentStart=0;segmentStart<segment.length;segmentStart++) {
-          const sourceStarts=sourcePositionsByWord.get(segment[segmentStart])||[];
-          for(const sourceStart of sourceStarts) {
-            // Keep the maximal contiguous overlap for this separator-delimited
-            // KJV segment. Shorter prefixes/suffixes are not separate
-            // separator clauses; complete spans are already retained above.
-            let left=0;
-            while(sourceStart-left-1>=0 && segmentStart-left-1>=0 &&
-              sourceWords[sourceStart-left-1]===segment[segmentStart-left-1]) left++;
-            let right=1;
-            while(sourceStart+right<sourceWords.length && segmentStart+right<segment.length &&
-              sourceWords[sourceStart+right]===segment[segmentStart+right]) right++;
-            if(left+right>=2) {
-              clauses.add(sourceWords.slice(sourceStart-left,sourceStart+right).join(' '));
+        const sourceStarts=sourcePositionsByWord.get(segment[0])||[];
+        for(const sourceStart of sourceStarts) {
+          if(sourceStart+segment.length>sourceWords.length) continue;
+          let matches=true;
+          for(let offset=0;offset<segment.length;offset++) {
+            if(sourceWords[sourceStart+offset]!==segment[offset]) {
+              matches=false;
+              break;
             }
           }
+          // A KJV separator authorizes the complete segment on its side of the
+          // separator, not arbitrary partial overlaps inside that segment.
+          // Partial overlaps admitted incidental fragments such as "that the"
+          // and "is offered" as additional Criteria clauses.
+          if(matches) clauses.add(segment.join(' '));
         }
       }
       return [...clauses];
