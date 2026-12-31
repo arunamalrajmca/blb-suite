@@ -389,4 +389,52 @@ test.describe('remaining omnibox command routing', () => {
   });
 
 
+  test('Bible reference, quoted search, and dictionary routes forward omnibox disposition', async ({ extensionWorker }) => {
+    const result = await extensionWorker.evaluate(async () => {
+      const originals = {
+        isSuiteEnabled,
+        openOmniboxDestination,
+        recordStudyEntry,
+        recordStudySearchTerm,
+        ensureKjvVerseEntriesLoaded,
+        findSingleKjvPhraseMatch
+      };
+      const calls = [];
+      try {
+        isSuiteEnabled = async () => true;
+        openOmniboxDestination = async (url, disposition) => {
+          calls.push({url, disposition});
+          return true;
+        };
+        recordStudyEntry = async () => {};
+        recordStudySearchTerm = async () => {};
+        ensureKjvVerseEntriesLoaded = async () => {};
+        findSingleKjvPhraseMatch = () => null;
+
+        for (const disposition of ['currentTab', 'newForegroundTab', 'newBackgroundTab']) {
+          await handleBCommand('John 3:16', disposition);
+          await handleBCommand('"in the beginning"', disposition);
+          await handleOmniboxCommand('dict Grace', disposition);
+        }
+        return calls;
+      } finally {
+        isSuiteEnabled = originals.isSuiteEnabled;
+        openOmniboxDestination = originals.openOmniboxDestination;
+        recordStudyEntry = originals.recordStudyEntry;
+        recordStudySearchTerm = originals.recordStudySearchTerm;
+        ensureKjvVerseEntriesLoaded = originals.ensureKjvVerseEntriesLoaded;
+        findSingleKjvPhraseMatch = originals.findSingleKjvPhraseMatch;
+      }
+    });
+
+    expect(result).toEqual(
+      ['currentTab', 'newForegroundTab', 'newBackgroundTab'].flatMap(disposition => [
+        {url:'https://www.blueletterbible.org/kjv/jhn/3/16/', disposition},
+        {url:'https://www.blueletterbible.org/search/search.cfm?Criteria=%22in+the+beginning%22&t=KJV#s=s_primary_0_1', disposition},
+        {url:'https://webstersdictionary1828.com/Dictionary/Grace', disposition}
+      ])
+    );
+  });
+
+
 });
