@@ -100,6 +100,47 @@ test('reference parser accepts verse-part suffixes without changing the destinat
   ]]);
 });
 
+test('all .biz, .shop, and .store domains are excluded by the shared sensitive-site classifier', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(() => ({
+    apex: BLBShared.isSensitiveSiteHostname('example.biz'),
+    www: BLBShared.isSensitiveSiteHostname('www.example.biz'),
+    nested: BLBShared.isSensitiveSiteHostname('account.portal.example.biz'),
+    shop: BLBShared.isSensitiveSiteHostname('www.example.shop'),
+    shopNested: BLBShared.isSensitiveSiteHostname('account.example.shop'),
+    store: BLBShared.isSensitiveSiteHostname('www.example.store'),
+    storeNested: BLBShared.isSensitiveSiteHostname('account.example.store'),
+    url: BLBShared.isSensitiveSiteUrl('https://example.biz/account/profile'),
+    bizLabelBeforeCom: BLBShared.isSensitiveSiteHostname('example.biz.com'),
+    bizLabelAfterCom: BLBShared.isSensitiveSiteHostname('example.com.biz'),
+    shopLabel: BLBShared.isSensitiveSiteHostname('shop.example.com'),
+    storeLabel: BLBShared.isSensitiveSiteHostname('example.store.com'),
+    nestedLabel: BLBShared.isSensitiveSiteHostname('portal.shop.example.com'),
+    embeddedWord: BLBShared.isSensitiveSiteHostname('myshop.example.com'),
+    pathOnly: BLBShared.isSensitiveSiteUrl('https://example.com/shop/store/biz'),
+    queryOnly: BLBShared.isSensitiveSiteUrl('https://example.com/?destination=example.biz'),
+    unrelatedTld: BLBShared.isSensitiveSiteHostname('example.com')
+  }));
+  expect(result).toEqual({
+    apex: true,
+    www: true,
+    nested: true,
+    shop: true,
+    shopNested: true,
+    store: true,
+    storeNested: true,
+    url: true,
+    bizLabelBeforeCom: true,
+    bizLabelAfterCom: true,
+    shopLabel: true,
+    storeLabel: true,
+    nestedLabel: true,
+    embeddedWord: false,
+    pathOnly: false,
+    queryOnly: false,
+    unrelatedTld: false
+  });
+});
+
 test('shared sensitive-site classifier covers known providers without keyword false positives', async ({ page, extensionStorage, extensionWorker }) => {
   const result = await extensionWorker.evaluate(() => ({
     chase: BLBShared.isSensitiveSiteHostname('chase.com'),
