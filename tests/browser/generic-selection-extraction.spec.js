@@ -1975,7 +1975,7 @@ test('PDF multiple-reference handoff waits for MultiVerse opening before residua
 });
 
 
-test('content-word anchoring preserves every exact KJV match for a stopword-heavy phrase', async ({ extensionWorker }) => {
+test('stopword-heavy exact phrases preserve every KJV match without content-word filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1997,7 +1997,7 @@ test('content-word anchoring preserves every exact KJV match for a stopword-heav
   expect(result.diagnostics.ready).toBe(true);
   expect(result.diagnostics.multiVerseClauseCount).toBe(1);
   expect(result.candidates).toEqual([{
-    phrase:'The just shall live by faith',
+    phrase:'the just shall live by faith',
     criteriaQuery:'"the just shall live by faith"',
     matchingVerseIds:['45:1:17','48:3:11','58:10:38']
   }]);
