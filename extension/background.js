@@ -6669,13 +6669,23 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   // The final Criteria set contains only exact KJV phrases with multiple
   // matches, none of which are already represented by the extracted
   // MultiVerse references. Prefer specific phrases within the existing cap.
-  const ranked = [...terms.values()].sort((a, b) =>
-    normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
-    a.matchingVerseCount - b.matchingVerseCount ||
-    b.sourceRank - a.sourceRank ||
-    a.term.localeCompare(b.term)
-  );
-  const finalTerms = ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
+  // Preserve the first qualified legacy term as the established search
+  // anchor, then let generic KJV phrases compete for the remaining slots.
+  // Without this reservation, longer generic phrases can fill the entire cap
+  // and silently displace every legacy term even when it remains valid.
+  const preferredLegacyTerm = qualifiedLegacy[0]?.term || '';
+  const preferredLegacy = preferredLegacyTerm ? terms.get(preferredLegacyTerm) : null;
+  const ranked = [...terms.values()]
+    .filter(item => item.term !== preferredLegacyTerm)
+    .sort((a, b) =>
+      normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
+      a.matchingVerseCount - b.matchingVerseCount ||
+      b.sourceRank - a.sourceRank ||
+      a.term.localeCompare(b.term)
+    );
+  const finalTerms = preferredLegacy
+    ? [preferredLegacy, ...ranked.slice(0, Math.max(0, KJV_PASSAGE_MAX_TERMS - 1))]
+    : ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
   logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, finalTerms.length);
   return makeQuotedCriteriaOrQuery(finalTerms.map(item => item.term)) || null;
 }
