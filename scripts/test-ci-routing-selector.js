@@ -125,7 +125,9 @@ function auditRepositoryTestInventory() {
   const browserAuditRunner = fs.readFileSync(path.join(root, 'scripts/run-checkpointed-playwright-audit.mjs'), 'utf8');
   assert.match(browserAuditRunner, /shardCount = 8/, 'full-test audit must use eight resumable shards');
   assert.match(browserAuditRunner, /workers = 4/, 'each full-audit shard must retain four workers');
-  assert.match(browserAuditRunner, /--max-failures=1/, 'each full-audit shard must fail fast after one failure');
+  assert.match(browserAuditRunner, /--max-failures=0/, 'each full-audit shard must complete every selected test after failures');
+  const browserPlaywrightConfig = fs.readFileSync(path.join(root, 'playwright.config.js'), 'utf8');
+  assert.match(browserPlaywrightConfig, /maxFailures:\s*0/, 'Playwright must not stop the full browser inventory after one failure');
   assert.match(workflow, /export BLB_PERF_OUTPUT="\$BLB_CI_CHECKPOINT_DIR\/blb-performance\.jsonl"/);
   assert.match(workflow, /touch "\$BLB_PERF_OUTPUT"/);
   assert.doesNotMatch(workflow, /: > "\$BLB_PERF_OUTPUT"/,

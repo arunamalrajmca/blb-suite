@@ -244,3 +244,36 @@ test('expected skipped tests are checkpointed as completed without being counted
   const noFailureLog = '✓ [1/3] PASSED | completed 1/3';
   assert.deepEqual(prioritizePreviouslyFailingTests(selected, noFailureLog), selected);
 });
+
+test('failed tests are checkpointed and prioritized before unfinished tests on resume', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blb-browser-failed-test-priority-'));
+  const list = path.join(directory, 'test-list.txt');
+  const checkpoint = path.join(directory, 'checkpoints');
+  fs.writeFileSync(list, entries.join('\\n') + '\\n');
+  const calls = [];
+  let first = true;
+  const executeShard = (tests, index) => {
+    calls.push({index, tests:[...tests]});
+    if (first && index === 1) {
+      return {
+        passed:false, exitCode:1, validReport:true,
+        passedEntries:tests.filter(entry => entry !== entries[1]),
+        failedEntries:[entries[1]]
+      };
+    }
+    return {passed:true,exitCode:0,validReport:true,passedEntries:tests,failedEntries:[]};
+  };
+  const args = {testListPath:list,directory:checkpoint,sourceSha,fingerprint,shardCount:4,executeShard};
+  try {
+    await assert.rejects(runCheckpointedBrowserAudit(args), /shards failed/);
+    const saved = JSON.parse(fs.readFileSync(path.join(checkpoint,'browser-shards.json'),'utf8'));
+    assert.deepEqual(saved.shards[0].failedTests,[entries[1]]);
+    first = false;
+    calls.length = 0;
+    const resumed = await runCheckpointedBrowserAudit(args);
+    assert.deepEqual(calls[0],{index:1,tests:[entries[1]]});
+    assert.equal(resumed.shards.every(shard=>shard.status==='passed'),true);
+  } finally {
+    fs.rmSync(directory,{recursive:true,force:true});
+  }
+});

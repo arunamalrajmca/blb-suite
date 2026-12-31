@@ -114,6 +114,7 @@ export function invalidateChangedSpecShards(manifest, changedFiles) {
       shard.status = 'pending';
       shard.passedTests = [];
       shard.skippedTests = [];
+      shard.failedTests = [];
       shard.exitCode = null;
       shard.reportValid = false;
       delete shard.error;
