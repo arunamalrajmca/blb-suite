@@ -1196,7 +1196,13 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
     // Multi-reference routing may append independently unique exact KJV
     // residual clauses to the explicit citations. Calculate that production
     // contract from the classifier's already-qualified Criteria clauses.
-    const residualPhrase = normalizeKjvPassageWords(decision.remainingText || '').join(' ');
+    let routedResidualText = await removeKjvVerseTextFromSelectionAsync(
+      rawSelection,
+      decision.refs || []
+    );
+    routedResidualText = removeQuotedTextFromSelection(routedResidualText);
+    routedResidualText = normalizeMixedReferenceResidualText(routedResidualText);
+    const residualPhrase = normalizeKjvPassageWords(routedResidualText).join(' ');
     const residualCriteriaClauses = decision.kjvPassageQuery
       ? [...decision.kjvPassageQuery.matchAll(/"([^"]+)"/g)]
         .map(match => match[1].trim()).filter(Boolean)
