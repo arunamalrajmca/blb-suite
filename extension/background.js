@@ -1758,33 +1758,49 @@ async function ensureKjvCaseSensitiveWordsLoaded() {
   await kjvCaseSensitiveWordsLoadPromise;
 }
 
-async function ensureKjvOriginalCaseCorpusLoaded() {
-  // The 4.5 MB original-case corpus and its compact verse index are needed
-  // only by explicit `b cs` searches that pass the local-routing gate.
-  // Fetch packaged classic-script resources as data; never evaluate JS.
-  if (typeof KJV_CORPUS_ORIGINAL_CASE !== 'undefined'
-      && typeof KJV_CORPUS_CASE_VERSE_INDEX !== 'undefined') return;
-  if (!kjvOriginalCaseCorpusLoadPromise) {
-    kjvOriginalCaseCorpusLoadPromise = (async () => {
-      const [corpus, index] = await Promise.all([
-        fetchPackagedJsonAssignment(
-          'kjv-corpus-original-case.js',
-          'const KJV_CORPUS_ORIGINAL_CASE = ',
-          ';\nif (typeof self'
-        ),
-        fetchPackagedJsonAssignment(
-          'kjv-corpus-case-verse-index.js',
-          'const KJV_CORPUS_CASE_VERSE_INDEX = ',
-          null
-        )
-      ]);
-      if (!Array.isArray(corpus) || !corpus.length) {
+let kjvOriginalCaseVerseCorpusLoadPromise = null;
+async function ensureKjvOriginalCaseVerseCorpusLoaded() {
+  // Generic separator-clause discovery needs original punctuation, but not
+  // the separate case-sensitive word-to-verse index. Keep that larger asset
+  // exclusive to explicit `b cs` routing.
+  if (Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE)) return;
+  if (!kjvOriginalCaseVerseCorpusLoadPromise) {
+    kjvOriginalCaseVerseCorpusLoadPromise = (async () => {
+      const corpus = await fetchPackagedJsonAssignment(
+        'kjv-corpus-original-case.js',
+        'const KJV_CORPUS_ORIGINAL_CASE = ',
+        ';\nif (typeof self'
+      );
+      if (!Array.isArray(corpus) || corpus.length !== 31102) {
         throw new Error('The packaged original-case KJV corpus is empty or invalid');
       }
+      self.KJV_CORPUS_ORIGINAL_CASE = corpus;
+    })().catch(error => {
+      kjvOriginalCaseVerseCorpusLoadPromise = null;
+      throw error;
+    });
+  }
+  await kjvOriginalCaseVerseCorpusLoadPromise;
+}
+
+async function ensureKjvOriginalCaseCorpusLoaded() {
+  // Explicit `b cs` routing requires both the original-case corpus and its
+  // compact verse index. Generic clause discovery deliberately loads only the
+  // corpus through ensureKjvOriginalCaseVerseCorpusLoaded().
+  if (Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE)
+      && self.KJV_CORPUS_CASE_VERSE_INDEX
+      && typeof self.KJV_CORPUS_CASE_VERSE_INDEX === 'object') return;
+  if (!kjvOriginalCaseCorpusLoadPromise) {
+    kjvOriginalCaseCorpusLoadPromise = (async () => {
+      await ensureKjvOriginalCaseVerseCorpusLoaded();
+      const index = await fetchPackagedJsonAssignment(
+        'kjv-corpus-case-verse-index.js',
+        'const KJV_CORPUS_CASE_VERSE_INDEX = ',
+        null
+      );
       if (!index || typeof index !== 'object' || Array.isArray(index) || !Object.keys(index).length) {
         throw new Error('The packaged case-sensitive KJV verse index is empty or invalid');
       }
-      self.KJV_CORPUS_ORIGINAL_CASE = corpus;
       self.KJV_CORPUS_CASE_VERSE_INDEX = index;
     })().catch(error => {
       kjvOriginalCaseCorpusLoadPromise = null;
