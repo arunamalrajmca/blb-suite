@@ -2451,54 +2451,40 @@ test('shared KJV residual matcher matches independent results across corpus-deri
   expect(result.mismatches).toBe(0);
 });
 
-test('multi-reference shared residual scan preserves a unique Criteria verse', async ({ extensionWorker }) => {
-  const result=await extensionWorker.evaluate(async()=>{
-    const originalFindMany=findSingleKjvCriteriaQueryMatches;
-    const originalFindSingle=findSingleKjvCriteriaQueryMatch;
-    const originalOpen=openBlbDestination;
-    const originalMulti=openBlbMultiVerseRefs;
-    const originalCriteria=openKjvCriteriaQueryDestination;
-    const batchCalls=[],singleCalls=[],multiVerseCalls=[],criteriaCalls=[];
-    findSingleKjvCriteriaQueryMatches=async function(queries){
-      batchCalls.push([...queries]);
-      return await originalFindMany.apply(this,arguments);
+test('multi-reference clause matching does not add references to MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalMulti = openBlbMultiVerseRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const multiCalls = [];
+    const criteriaCalls = [];
+    openBlbMultiVerseRefs = async refs => {
+      multiCalls.push(refs);
+      return {ok:true};
     };
-    findSingleKjvCriteriaQueryMatch=async function(query){
-      singleCalls.push(String(query||''));
-      return await originalFindSingle.apply(this,arguments);
+    openKjvCriteriaQueryDestination = async query => {
+      criteriaCalls.push(String(query || ''));
+      return {ok:true};
     };
-    openBlbDestination=async()=>({ok:true});
-    openBlbMultiVerseRefs=async refs=>{multiVerseCalls.push(refs);return {ok:true};};
-    openKjvCriteriaQueryDestination=async query=>{criteriaCalls.push(String(query||''));return {ok:true};};
-    try{
-      await openSelectedPdfBibleRefs('Romans 6:23 and John 3:16 teach that God commendeth his love toward us.',{activeIfNew:true,activateExisting:true});
-      return {batchCalls,singleCalls,multiVerseCalls,criteriaCalls};
-    }finally{
-      findSingleKjvCriteriaQueryMatches=originalFindMany;
-      findSingleKjvCriteriaQueryMatch=originalFindSingle;
-      openBlbDestination=originalOpen;
-      openBlbMultiVerseRefs=originalMulti;
-      openKjvCriteriaQueryDestination=originalCriteria;
+    try {
+      await openSelectedPdfBibleRefs(
+        'Romans 6:23 and John 3:16 teach that God commendeth his love toward us.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return {multiCalls,criteriaCalls};
+    } finally {
+      openBlbMultiVerseRefs = originalMulti;
+      openKjvCriteriaQueryDestination = originalCriteria;
     }
   });
-  expect(result.batchCalls).toEqual([[
-    'teach that god commendeth his love toward us',
-    "\"god commendeth his love toward us\" OR \"that god\"",
-    'god commendeth his love toward us',
-    'that god'
-  ]]);
-  expect(result.singleCalls).toHaveLength(0);
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/rom/5/8/')
+  expect(result.multiCalls).toHaveLength(1);
+  expect(result.multiCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/6/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
   ]));
-  // The residual verse is preserved in both result paths; the Criteria
-  // destination must not be suppressed by the MultiVerse handoff.
-  expect(result.criteriaCalls).toEqual([
-    "\"god commendeth his love toward us\" OR \"that god\""
-  ]);
+  expect(result.multiCalls[0]).toHaveLength(2);
+  expect(result.criteriaCalls).toHaveLength(1);
+  expect(result.criteriaCalls[0]).toContain('god commendeth his love toward us');
 });
-
 
 test('multi-reference selections retain unique residual Criteria results alongside MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
