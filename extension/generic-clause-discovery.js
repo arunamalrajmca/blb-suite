@@ -306,7 +306,7 @@
           // different maximal phrase matches; keep one representative.
           const contextStart=Math.max(0,sourceStart-maxVerseWordCount);
           const contextEnd=Math.min(sourceWords.length,sourceStart+maxVerseWordCount+2);
-          const contextSignature=sourceWords.slice(contextStart,contextEnd).join(separator);
+          const contextSignature=(sourceStart-contextStart)+separator+sourceWords.slice(contextStart,contextEnd).join(separator);
           let starts=distinctStarts.get(contextSignature);
           if(!starts) {starts=[];distinctStarts.set(contextSignature,starts);}
           starts.push(sourceStart);
@@ -326,15 +326,19 @@
               verseWordsCache.set(verseIndex,verseWords);
             }
             for(const sourceStarts of distinctStarts.values()) {
+              if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
+              // Identical bounded source contexts with the same anchor offset
+              // have identical maximal extents. Compute once, then preserve
+              // every occurrence coordinate without repeating KJV comparisons.
+              const representative=sourceStarts[0];
+              let left=0;
+              while(representative-left-1>=0 && verseStart-left-1>=0 &&
+                sourceWords[representative-left-1]===verseWords[verseStart-left-1]) left++;
+              let right=2;
+              while(representative+right<sourceWords.length && verseStart+right<verseWords.length &&
+                sourceWords[representative+right]===verseWords[verseStart+right]) right++;
+              const text=sourceWords.slice(representative-left,representative+right).join(' ');
               for(const sourceStart of sourceStarts) {
-                if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
-                let left=0;
-                while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
-                  sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
-                let right=2;
-                while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
-                  sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
-                const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
                 addFoundSpan(text,sourceStart-left,sourceStart+right,verse);
               }
             }
