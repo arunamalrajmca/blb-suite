@@ -2521,7 +2521,7 @@ test('multi-reference shared residual scan preserves a unique Criteria verse', a
 });
 
 
-test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
+test('multi-reference selections retain unique residual Criteria results alongside MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -2550,7 +2550,8 @@ test('multi-reference selections route unique residual KJV wording directly whil
   expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
     expect.stringContaining('/kjv/act/20/9/')
   ]));
-  expect(result.destinations).toHaveLength(0);
+  expect(result.destinations).toHaveLength(1);
+  expect(result.destinations[0].url).toContain('/kjv/act/20/9/');
 });
 
 test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {
