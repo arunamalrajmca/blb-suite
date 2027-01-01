@@ -3649,6 +3649,81 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
   )).toBe(true);
 
 
+
+  test('generic KJV clauses preserve occurrence boundaries and independent Criteria results', async ({ extensionWorker }) => {
+    const occurrenceResult = await extensionWorker.evaluate(async () => {
+      const corpus = [
+        [1,1,1,'the sons of God'],
+        [1,1,2,'the sons'],
+        [1,1,3,'of God']
+      ];
+      const originalCaseCorpus = self.KJV_CORPUS_ORIGINAL_CASE;
+      self.KJV_CORPUS_ORIGINAL_CASE = corpus;
+      try {
+        const embedded = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+          'the sons of God', corpus, null
+        );
+        const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+          'the sons of God; the sons', corpus, null
+        );
+        const shortPhrase = independent.candidates.find(item => item.criteriaQuery === '"the sons"');
+        return {
+          embedded:embedded.candidates.map(item=>item.criteriaQuery),
+          independent:independent.candidates.map(item=>item.criteriaQuery),
+          independentMatches:shortPhrase?.matchingVerses.map(item=>item.id).sort() || []
+        };
+      } finally {
+        self.KJV_CORPUS_ORIGINAL_CASE = originalCaseCorpus;
+      }
+    });
+    expect(occurrenceResult.embedded).toContain('"the sons of god"');
+    expect(occurrenceResult.embedded).not.toContain('"the sons"');
+    expect(occurrenceResult.embedded).not.toContain('"of god"');
+    expect(occurrenceResult.independent).toContain('"the sons"');
+    expect(occurrenceResult.independent).not.toContain('"of god"');
+    expect(occurrenceResult.independentMatches).toEqual(['1:1:1','1:1:2']);
+
+    const destinationResult = await extensionWorker.evaluate(async () => {
+      await ensureKjvVerseCorpusLoaded();
+      const events = [];
+      const originalMultiVerse = openBlbMultiVerseRefs;
+      const originalStudy = recordStudyRefs;
+      const originalCriteria = openKjvCriteriaQueryDestination;
+      try {
+        openBlbMultiVerseRefs = async refs => {
+          events.push({type:'multiverse',refs:refs.map(ref=>({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))});
+          return {ok:true,count:refs.length};
+        };
+        recordStudyRefs = async () => {};
+        openKjvCriteriaQueryDestination = async query => events.push({type:'criteria',query});
+        await openSelectedPdfBibleRefs(
+          'The article cites John 3:16 and Romans 1:17. A soft answer turneth away wrath.',
+          {activeIfNew:true,activateExisting:true}
+        );
+        return events;
+      } finally {
+        openBlbMultiVerseRefs = originalMultiVerse;
+        recordStudyRefs = originalStudy;
+        openKjvCriteriaQueryDestination = originalCriteria;
+      }
+    });
+    const multiverse = destinationResult.find(event=>event.type==='multiverse');
+    const criteria = destinationResult.find(event=>event.type==='criteria');
+    expect(multiverse).toBeDefined();
+    expect(criteria).toBeDefined();
+    expect(multiverse.refs).toEqual(expect.arrayContaining([
+      expect.objectContaining({book:'john',chapter:3,from:16,to:16}),
+      expect.objectContaining({book:'romans',chapter:1,from:17,to:17}),
+      expect.objectContaining({book:'proverbs',chapter:15,from:1,to:1})
+    ]));
+    expect(criteria.query).toContain('"a soft answer turneth away wrath"');
+  });
+
 });
 
   test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
