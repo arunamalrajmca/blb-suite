@@ -7462,18 +7462,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
       excludedVerseTexts,
-      {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:combinedRefs.map(ref => {
-          const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
-          return {
-            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
-            chapter:Number(ref.chapter),
-            from:ref.from,
-            to:ref.to
-          };
-        })
-      }
+      {allowResidualProseTerms:true}
     );
     // Check the literal residual, the complete Criteria query, and each
     // independently validated quoted KJV clause. The complete OR query can be
@@ -7596,20 +7585,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const residualCriteriaQuery = residualDecision?.kjvPassageQuery || await extractKjvPassageSearchQuery(
       residualText,
       excludedVerseTexts,
-      {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:combinedRefs.map(item => {
-          const book = bookData.find(entry =>
-            String(entry.name || '').toLowerCase() === String(item.book || '').toLowerCase()
-          );
-          return {
-            bookNumber:Number(item.bookNumber ?? book?.bookNumber),
-            chapter:Number(item.chapter),
-            from:item.from,
-            to:item.to
-          };
-        })
-      }
+      {allowResidualProseTerms:true}
     );
     // The literal residual may identify one verse even when the broader
     // Criteria query intentionally retains several independently valid KJV
