@@ -2462,3 +2462,26 @@ test('generic KJV discovery preserves a complete colon-delimited verse phrase', 
   });
   expect(result).toContain('"for therein is the righteousness of god revealed from faith to faith as it is written the just shall live by faith"');
 });
+
+test('generic discovery indexes only KJV bigrams present in the selected residual text', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'The just shall live by faith.',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return {
+      diagnostics:discovered.diagnostics,
+      phrases:discovered.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+
+  expect(result.diagnostics.sourceBigramCount).toBe(5);
+  expect(result.diagnostics.indexedBigramCount).toBeGreaterThan(0);
+  expect(result.diagnostics.indexedBigramCount).toBeLessThanOrEqual(result.diagnostics.sourceBigramCount);
+  expect(result.diagnostics.indexedBigramPostingCount).toBeGreaterThanOrEqual(result.diagnostics.indexedBigramCount);
+  expect(result.phrases).toContain('"the just shall live by faith"');
+});
