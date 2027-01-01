@@ -2352,6 +2352,9 @@ test('single-reference selections retain independent Criteria clause results', a
     const directQuery = await extractKjvPassageSearchQuery(
       'young man named Eutychus', [], {allowResidualProseTerms:true}
     );
+    const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'young man named Eutychus', KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
+    );
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
     };
@@ -2371,7 +2374,15 @@ test('single-reference selections retain independent Criteria clause results', a
       return {
         destinations,multiVerseCalls,directQuery,
         refs:refs.map(ref=>({text:ref.text,book:ref.book,chapter:ref.chapter})),
-        extractionCalls
+        extractionCalls,
+        genericDiscovery:{
+          diagnostics:genericDiscovery.diagnostics,
+          units:genericDiscovery.units,
+          candidates:genericDiscovery.candidates.map(item=>({
+            criteriaQuery:item.criteriaQuery,
+            verses:item.matchingVerses.map(verse=>verse.id)
+          }))
+        }
       };
     } finally {
       openBlbDestination = originalOpen;
@@ -2383,7 +2394,7 @@ test('single-reference selections retain independent Criteria clause results', a
   expect(result.multiVerseCalls).toHaveLength(0);
   expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
   expect(result.destinations.some(item => item.url.includes('Criteria=')),
-    JSON.stringify({directQuery:result.directQuery,refs:result.refs,extractionCalls:result.extractionCalls})
+    JSON.stringify({directQuery:result.directQuery,refs:result.refs,extractionCalls:result.extractionCalls,genericDiscovery:result.genericDiscovery})
   ).toBe(true);
 });
 
