@@ -4430,6 +4430,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    let selectionResponseSent = false;
+    const respondSelection = response => {
+      if (selectionResponseSent) return;
+      selectionResponseSent = true;
+      sendResponse(response);
+    };
     try {
       const behavior = message.tabBehavior && typeof message.tabBehavior === 'object' ? {
         activeIfNew: !!message.tabBehavior.activeIfNew,
@@ -4475,9 +4481,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         contextualReference:contextualReference || null,
         contextualReferenceResolved: message.contextualReferenceResolved === true || !!contextualReference,
         directUrl:message.directUrl || '',
-        expectedStudySessionId
+        expectedStudySessionId,
+        onReferenceHandoff: response => respondSelection({
+          ...response,
+          actionSource:'show-on-blb',
+          earlyAcknowledgement:true
+        })
       });
-      sendResponse(result);
+      respondSelection(result);
     } catch (error) {
       const errorDetails = {
         name:String(error?.name || 'Error'),
@@ -4491,7 +4502,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         requestId:String(message.requestId || ''),
         error:errorDetails
       });
-      sendResponse({
+      respondSelection({
         ok:false,
         reason:'selection-open-failed',
         error:errorDetails.message,
