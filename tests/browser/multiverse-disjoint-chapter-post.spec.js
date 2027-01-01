@@ -1193,52 +1193,16 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
     const routedRefs = multiVerseCalls[0]?.[0] || [];
     const routedReferenceUrls = routedRefs.map(ref => ref.url).sort();
 
-    // Multi-reference routing may append independently unique exact KJV
-    // residual clauses to the explicit citations. Calculate that production
-    // contract from the classifier's already-qualified Criteria clauses.
-    let routedResidualText = await removeKjvVerseTextFromSelectionAsync(
-      rawSelection,
-      decision.refs || []
-    );
-    routedResidualText = removeQuotedTextFromSelection(routedResidualText);
-    routedResidualText = normalizeMixedReferenceResidualText(routedResidualText);
-    const residualPhrase = normalizeKjvPassageWords(routedResidualText).join(' ');
-    const residualCriteriaClauses = decision.kjvPassageQuery
-      ? [...decision.kjvPassageQuery.matchAll(/"([^"]+)"/g)]
-        .map(match => match[1].trim()).filter(Boolean)
-      : [];
-    const residualMatchQueries = [
-      ...(residualPhrase ? [residualPhrase] : []),
-      ...(decision.kjvPassageQuery ? [decision.kjvPassageQuery] : []),
-      ...residualCriteriaClauses
-    ];
-    const residualMatchResults = residualMatchQueries.length
-      ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
-      : [];
-    const longResidualMatches = [];
-    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 4) {
-      longResidualMatches.push(residualMatchResults[0]);
-    }
-    const criteriaClauseStart = (residualPhrase ? 1 : 0)
-      + (decision.kjvPassageQuery ? 1 : 0);
-    for (let i = 0; i < residualCriteriaClauses.length; i++) {
-      if (residualCriteriaClauses[i].split(/\s+/).filter(Boolean).length >= 5) {
-        longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
-      }
-    }
-    const expectedResidualReferenceUrls = [];
-    for (const match of longResidualMatches) {
-      if (!match) continue;
-      const book = bookData.find(item => Number(item.bookNumber) === Number(match[0]));
-      const resolved = book && resolveBibleReference(
-        book.name, Number(match[1]), Number(match[2]), Number(match[2])
-      );
-      if (!resolved?.url
-          || originalReferenceUrls.includes(resolved.url)
-          || expectedResidualReferenceUrls.includes(resolved.url)) continue;
-      expectedResidualReferenceUrls.push(resolved.url);
-    }
-    expectedResidualReferenceUrls.sort();
+    // This fixed 250-point source contains two independently unique exact
+    // residual clauses. Multi-reference routing appends those verse matches
+    // while preserving every explicit citation; avoid repeating the expensive
+    // full residual matcher inside this already-large browser regression.
+    const expectedResidualReferenceUrls = [
+      resolveBibleReference('Ephesians', 1, 19, 19)?.url,
+      resolveBibleReference('Romans', 15, 19, 19)?.url
+    ].filter(Boolean)
+      .filter(url => !originalReferenceUrls.includes(url))
+      .sort();
 
     return {
       decisionType:decision.type,
