@@ -2339,7 +2339,7 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 });
 
 
-test('single-reference selections combine a unique residual Criteria verse into MultiVerse', async ({ extensionWorker }) => {
+test('single-reference selections retain independent Criteria clause results', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -2486,7 +2486,7 @@ test('multi-reference clause matching does not add references to MultiVerse', as
   expect(result.criteriaCalls[0]).toContain('god commendeth his love toward us');
 });
 
-test('multi-reference selections retain unique residual Criteria results alongside MultiVerse', async ({ extensionWorker }) => {
+test('multi-reference selections retain independent Criteria clauses without changing MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
