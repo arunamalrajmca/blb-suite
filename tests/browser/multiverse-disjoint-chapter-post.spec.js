@@ -107,11 +107,74 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
+test('250-point Markdown selection completes the real Show on BLB message handoff', async ({ page, extensionStorage, extensionWorker }) => {
+  test.setTimeout(150000);
+  await extensionStorage.set({masterEnabled:true});
+  const fs = require('fs');
+  const path = require('path');
+  const markdown = fs.readFileSync(
+    path.join(__dirname, '../../docs/research/holy-spirit-250-point-source.md'),
+    'utf8'
+  );
+  const selection = markdown.slice(markdown.search(/^1\\. /m)).trim();
+  expect(selection).toContain('250.');
+  expect(selection.length).toBeGreaterThan(23000);
+  const submittedPayloads = [];
+  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(1000);
+  await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
+    if (route.request().method() === 'POST') {
+      submittedPayloads.push(new URLSearchParams(route.request().postData() || '').get('mvText') || '');
+    }
+    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>POST captured</body></html>'});
+  });
+  await page.evaluate(text => {
+    const el = document.createElement('p');
+    el.id = 'blb-e2e-250-point-selection';
+    el.textContent = text;
+    document.body.appendChild(el);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, selection);
+  const handoff = await extensionWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+    if (!tab?.id) throw new Error('No active tab for 250-point Show on BLB E2E');
+    const results = await chrome.scripting.executeScript({
+      target:{tabId:tab.id}, world:'ISOLATED',
+      func:() => new Promise(resolve => {
+        const timeout = setTimeout(() => resolve({ok:false, timeout:true}), 90000);
+        chrome.runtime.sendMessage({
+          type:'blbSuiteOpenSelectionText',
+          text:window.getSelection()?.toString() || '',
+          tabBehavior:{activeIfNew:true,activateExisting:true},
+          requestId:'250-point-show-on-blb-e2e'
+        }, result => {
+          clearTimeout(timeout);
+          const error = chrome.runtime.lastError;
+          resolve(error ? {ok:false,error:error.message} : (result || {ok:false,emptyResponse:true}));
+        });
+      })
+    });
+    return results?.[0]?.result || null;
+  });
+  console.log('250-point Show on BLB handoff result', JSON.stringify({
+    selectedTextLength:selection.length,
+    handoff,
+    multiVersePostCount:submittedPayloads.length
+  }));
+  expect(handoff).toBeTruthy();
+  expect(handoff.ok, JSON.stringify(handoff)).toBe(true);
+  expect(submittedPayloads.length).toBeGreaterThan(0);
+});
+
 test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
   const selection = fs.readFileSync(
-    path.join(__dirname, '../../docs/research/archive/residual-phrase-experiment/holy-spirit-250-point-selection.txt'),
+    path.join(__dirname, '../../docs/research/holy-spirit-250-point-source.md'),
     'utf8'
   );
   const trace = await extensionWorker.evaluate(async rawSelection => {
