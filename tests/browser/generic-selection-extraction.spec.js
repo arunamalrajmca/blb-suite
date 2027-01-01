@@ -122,15 +122,21 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     await ensureKjvPhraseIndexLoaded();
-    return classifySelectionForBlb(
-      'The article cites John 3:16. The just shall live by faith.'
+    const selection = 'The article cites John 3:16. The just shall live by faith.';
+    const decision = await classifySelectionForBlb(selection);
+    const directQuery = await extractKjvPassageSearchQuery(
+      'The just shall live by faith',
+      [],
+      {allowResidualProseTerms:true}
     );
+    return {decision,directQuery};
   });
 
-  expect(result.valid).toBe(true);
-  expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
-  expect(result.refs).toHaveLength(1);
-  expect(result.refs[0]).toMatchObject({
+  expect(result.directQuery).toContain('"the just shall live by faith"');
+  expect(result.decision.valid).toBe(true);
+  expect(result.decision.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.decision.refs).toHaveLength(1);
+  expect(result.decision.refs[0]).toMatchObject({
     book: 'john',
     chapter: 3,
     from: 16,
@@ -139,10 +145,9 @@ test('generic classifier preserves an independent KJV clause alongside an explic
   // The residual scanner emits independently searchable contiguous KJV
   // fragments as OR terms; the complete selected clause remains in residual
   // text, and both exact fragments must survive in the Criteria query.
-  expect(result.remainingText).toContain('The just shall live by faith');
-  expect(result.kjvPassageQuery).toContain('live by faith');
-  expect(result.kjvPassageQuery).toContain('the just shall');
-  expect(result.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
+  expect(result.decision.remainingText).toContain('The just shall live by faith');
+  expect(result.decision.kjvPassageQuery).toContain('the just shall live by faith');
+  expect(result.decision.remainingText).not.toMatch(/John\s+3\s*:\s*16/i);
 });
 
 test('single explicit reference uses generic discovery for independent residual KJV wording', async ({ extensionWorker }) => {
