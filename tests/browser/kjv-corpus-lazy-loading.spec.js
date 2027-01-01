@@ -2341,6 +2341,7 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 
 test('single-reference selections retain independent Criteria clause results', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
     const originalExtract = extractKjvPassageSearchQuery;
@@ -2360,8 +2361,9 @@ test('single-reference selections retain independent Criteria clause results', a
       return {ok:true};
     };
     extractKjvPassageSearchQuery = async (text, excluded, options) => {
-      extractionCalls.push({text,excludedCount:excluded?.length || 0,options});
-      return originalExtract(text,excluded,options);
+      const query = await originalExtract(text,excluded,options);
+      extractionCalls.push({text,excludedCount:excluded?.length || 0,options,query});
+      return query;
     };
     try {
       await openSelectedPdfBibleRefs(selection, {
@@ -2392,10 +2394,16 @@ test('single-reference selections retain independent Criteria clause results', a
   });
 
   expect(result.multiVerseCalls).toHaveLength(0);
+  expect(result.directQuery).toContain('"young man named eutychus"');
+  expect(result.refs).toEqual([expect.objectContaining({text:'Romans 3:23'})]);
+  expect(result.extractionCalls).toHaveLength(1);
+  expect(result.extractionCalls[0].text).toBe('young man named Eutychus');
+  expect(result.extractionCalls[0].query).toContain('"young man named eutychus"');
   expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
-  expect(result.destinations.some(item => item.url.includes('Criteria=')),
-    JSON.stringify({directQuery:result.directQuery,refs:result.refs,extractionCalls:result.extractionCalls,genericDiscovery:result.genericDiscovery})
-  ).toBe(true);
+  // The independently extracted clause has one KJV match, so its own
+  // destination is the verse page rather than a Criteria Search page.
+  expect(result.destinations.some(item => item.url.includes('/kjv/act/20/9/'))).toBe(true);
+  expect(result.destinations.some(item => item.url.includes('Criteria='))).toBe(false);
 });
 
 test('multi-reference clause extraction does not alter explicit MultiVerse references', async ({ extensionWorker }) => {
