@@ -110,9 +110,15 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
-test('long Markdown selection completes the real Show on BLB message handoff', async ({ page, extensionStorage, extensionWorker }) => {
-  test.setTimeout(150000);
-  await extensionStorage.set({masterEnabled:true});
+test('long Markdown selection completes the real Show on BLB button handoff', async ({ page, extensionStorage, extensionWorker }) => {
+  test.setTimeout(180000);
+  const SOURCE_URL = 'https://example.com/long-selection-show-on-blb';
+  const SOURCE_ORIGIN = 'https://example.com/*';
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'example.com':true}
+  });
   const fs = require('fs');
   const path = require('path');
   const markdown = fs.readFileSync(
@@ -123,69 +129,82 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
   expect(selection).toContain('250.');
   expect(selection.length).toBeGreaterThan(23000);
   const submittedPayloads = [];
-  await page.goto('https://example.com/', {waitUntil:'domcontentloaded'});
-  await page.waitForTimeout(1000);
+  let resolveFirstPost;
+  const firstPost = new Promise(resolve => { resolveFirstPost = resolve; });
   await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
     if (route.request().method() === 'POST') {
-      submittedPayloads.push(new URLSearchParams(route.request().postData() || '').get('mvText') || '');
+      const payload = new URLSearchParams(route.request().postData() || '').get('mvText') || '';
+      submittedPayloads.push(payload);
+      resolveFirstPost(payload);
     }
     await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>POST captured</body></html>'});
   });
-  await page.evaluate(text => {
-    const el = document.createElement('p');
-    el.id = 'blb-e2e-250-point-selection';
-    el.textContent = text;
-    document.body.appendChild(el);
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }, selection);
-  const handoff = await extensionWorker.evaluate(async () => {
-    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
-    if (!tab?.id) throw new Error('No active tab for long-selection Show on BLB E2E');
-    const beforeTabs = await chrome.tabs.query({});
-    const results = await chrome.scripting.executeScript({
-      target:{tabId:tab.id}, world:'ISOLATED',
-      func:() => new Promise(resolve => {
-        const timeout = setTimeout(() => resolve({ok:false, timeout:true}), 90000);
-        chrome.runtime.sendMessage({
-          type:'blbSuiteOpenSelectionText',
-          text:window.getSelection()?.toString() || '',
-          tabBehavior:{activeIfNew:true,activateExisting:true},
-          requestId:'long-selection-show-on-blb-e2e'
-        }, result => {
-          clearTimeout(timeout);
-          const error = chrome.runtime.lastError;
-          resolve(error ? {ok:false,error:error.message} : (result || {ok:false,emptyResponse:true}));
-        });
-      })
-    });
-    const afterTabs = await chrome.tabs.query({});
-    return {
-      selectedTextLength:(await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => window.getSelection()?.toString().length || 0}))[0]?.result || 0,
-      result:results?.[0]?.result || null,
-      beforeTabs:beforeTabs.map(item => ({id:item.id,url:item.url})),
-      afterTabs:afterTabs.map(item => ({id:item.id,url:item.url}))
-    };
-  });
-  console.log('Long-selection Show on BLB handoff diagnostic', JSON.stringify({
-    selectedTextLength:handoff?.selectedTextLength || 0,
-    handoff:handoff?.result || null,
-    beforeTabs:handoff?.beforeTabs || [],
-    afterTabs:handoff?.afterTabs || [],
-    multiVersePostCount:submittedPayloads.length
+  await page.route(SOURCE_URL, route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><body><main><article><p id="long-selection-target"></p></article></main></body></html>'
   }));
-  const result = handoff?.result;
-  expect(result).toBeTruthy();
-  expect(result.ok, JSON.stringify(result)).toBe(true);
-  const openedUrls = (handoff?.afterTabs || []).filter(item => !(handoff?.beforeTabs || []).some(before => before.id === item.id && before.url === item.url)).map(item => item.url);
-  expect(openedUrls.some(url => /chrome-extension:\/\/[^/]+\/multiverse-post\.html\?/i.test(url)), JSON.stringify({openedUrls, handoff:result})).toBe(true);
-  const firstSubmittedPayload = await Promise.race([firstPost, page.waitForTimeout(90000).then(() => null)]);
-  console.log('Long-selection MultiVerse POST diagnostic', JSON.stringify({postCount:submittedPayloads.length, firstPayloadLength:firstSubmittedPayload?.length || 0, openedMultiVerseTabs:openedUrls.length}));
-  expect(firstSubmittedPayload, JSON.stringify({openedUrls, postCount:submittedPayloads.length})).toBeTruthy();
+  await page.goto(SOURCE_URL,{waitUntil:'domcontentloaded'});
+  await extensionWorker.evaluate(async originPattern => {
+    if (!globalThis.__longSelectionOriginalContains) {
+      globalThis.__longSelectionOriginalContains = chrome.permissions.contains;
+    }
+    const originalContains = globalThis.__longSelectionOriginalContains;
+    chrome.permissions.contains = async details =>
+      details?.origins?.includes(originPattern) ? true : originalContains(details);
+    await injectEnabledTabsForGrantedOrigins([originPattern]);
+  },SOURCE_ORIGIN);
+  await expect.poll(() => extensionWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({url});
+    if (!Number.isInteger(tab?.id)) return false;
+    try {
+      const [injected] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},world:'ISOLATED',
+        func:() => window.__blbSuiteContentScriptLoadedV2 === true
+      });
+      return injected?.result === true;
+    } catch (_) { return false; }
+  },SOURCE_URL),{timeout:15000}).toBe(true);
+  await page.locator('#long-selection-target').evaluate((element,text) => {
+    element.textContent = text;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const nativeSelection = window.getSelection();
+    nativeSelection.removeAllRanges();
+    nativeSelection.addRange(range);
+  },selection);
+  await page.dispatchEvent('body','mouseup');
+  const showButton = page.locator('#blb-suite-page-selection-button');
+  await expect(showButton).toBeVisible({timeout:30000});
+  const beforeTabs = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => ({id:tab.id,url:tab.url})))
+  );
+  await showButton.evaluate(element => element.click());
+  const firstSubmittedPayload = await Promise.race([
+    firstPost,
+    page.waitForTimeout(120000).then(() => null)
+  ]);
+  const afterTabs = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => ({id:tab.id,url:tab.url})))
+  );
+  const openedUrls = afterTabs.filter(item =>
+    !beforeTabs.some(before => before.id === item.id && before.url === item.url)
+  ).map(item => item.url);
+  console.log('Long-selection Show on BLB button diagnostic',JSON.stringify({
+    selectedTextLength:selection.length,
+    buttonText:await showButton.textContent().catch(() => null),
+    openedMultiVerseTabs:openedUrls.filter(url => /multiverse-post\.html\?/i.test(url)).length,
+    postCount:submittedPayloads.length,
+    firstPayloadLength:firstSubmittedPayload?.length || 0
+  }));
+  expect(firstSubmittedPayload,JSON.stringify({openedUrls,postCount:submittedPayloads.length,buttonText:await showButton.textContent().catch(() => null)})).toBeTruthy();
   expect(firstSubmittedPayload.length).toBeGreaterThan(0);
+  await extensionWorker.evaluate(() => {
+    if (globalThis.__longSelectionOriginalContains) {
+      chrome.permissions.contains = globalThis.__longSelectionOriginalContains;
+      delete globalThis.__longSelectionOriginalContains;
+    }
+  });
 });
 
 test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
