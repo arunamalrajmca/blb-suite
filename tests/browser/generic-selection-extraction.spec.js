@@ -2283,6 +2283,55 @@ test('PDF multiple-reference handoff waits for MultiVerse opening before residua
 });
 
 
+
+test('unique residual verse remains in both MultiVerse and Criteria destinations', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const events = [];
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        events.push({
+          type:'multiverse',
+          refs:refs.map(ref => ({
+            book:String(ref.book).toLowerCase(),
+            chapter:Number(ref.chapter),
+            from:Number(ref.from),
+            to:Number(ref.to)
+          }))
+        });
+        return {ok:true,count:refs.length};
+      };
+      recordStudyRefs = async () => {};
+      openKjvCriteriaQueryDestination = async query => {
+        events.push({type:'criteria',query});
+      };
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16 and Romans 1:17. A soft answer turneth away wrath.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return events;
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+    }
+  });
+
+  const multiverse = result.find(event => event.type === 'multiverse');
+  const criteria = result.find(event => event.type === 'criteria');
+  expect(multiverse).toBeDefined();
+  expect(criteria).toBeDefined();
+  expect(multiverse.refs).toEqual(expect.arrayContaining([
+    expect.objectContaining({book:'john',chapter:3,from:16,to:16}),
+    expect.objectContaining({book:'romans',chapter:1,from:17,to:17}),
+    expect.objectContaining({book:'proverbs',chapter:15,from:1,to:1})
+  ]));
+  expect(criteria.query).toContain('"a soft answer turneth away wrath"');
+});
+
 test('stopword-heavy exact phrases preserve every KJV match without content-word filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
