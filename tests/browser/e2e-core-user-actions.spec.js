@@ -27,8 +27,9 @@ async function waitForTab(extensionWorker, predicate, timeout = 10000) {
       return !!match;
     }, { timeout }).toBeTruthy();
   } catch (error) {
-    console.error('[waitForTab] timed out; observed tabs:', JSON.stringify(lastTabs));
-    throw error;
+    const diagnostic = JSON.stringify(lastTabs);
+    console.error('[waitForTab] timed out; observed tabs:', diagnostic);
+    throw new Error(String(error?.message || error) + '; observed tabs: ' + diagnostic);
   }
   return match;
 }
