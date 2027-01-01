@@ -2755,6 +2755,13 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
     firstPost,
     page.waitForTimeout(120000).then(() => null)
   ]);
+  // The first MultiVerse POST is the early reference-handoff milestone.
+  // Residual clause extraction intentionally continues afterward, so wait for
+  // its original-case corpus load before asserting the worker's final state.
+  await expect.poll(
+    () => extensionWorker.evaluate(() => Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE)),
+    {timeout:60000,intervals:[100,250,500,1000]}
+  ).toBe(true);
   const workerState = await extensionWorker.evaluate(async () => {
     await chrome.storage.local.get('masterEnabled');
     return {
