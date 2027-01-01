@@ -2551,7 +2551,8 @@ test('multi-reference selections retain unique residual Criteria results alongsi
     expect.stringContaining('/kjv/act/20/9/')
   ]));
   expect(result.destinations).toHaveLength(1);
-  expect(result.destinations[0].url).toContain('/kjv/act/20/9/');
+  expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+  expect(decodeURIComponent(result.destinations[0].url)).toContain('"young man named eutychus"');
 });
 
 test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {
