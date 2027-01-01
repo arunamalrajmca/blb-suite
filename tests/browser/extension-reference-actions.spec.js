@@ -3937,11 +3937,10 @@ test('large multi-reference selection acknowledges the reference handoff before 
     const originalExtract = extractKjvPassageSearchQuery;
     const originalCriteria = openKjvCriteriaQueryDestination;
     const originalStudy = recordStudyRefs;
-    const calls = [];
+    const events = [];
     ensureKjvVerseCorpusLoaded = async () => {
       events.push({type:'corpus-load'});
     };
-    const events = [];
     openBlbMultiVerseRefs = async refs => {
       events.push({type:'multiverse',refs:refs.map(ref=>ref.url)});
       return {ok:true,count:refs.length,tabIds:[901,902]};
