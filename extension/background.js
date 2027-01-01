@@ -7516,10 +7516,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       : [];
     const uniqueResidualMatches = [];
     // Only a substantive exact KJV phrase may add a residual verse to
-    // MultiVerse. Short OR fragments can be unique by coincidence (for
-    // example, a three-word phrase), while the authored-prose Criteria query
-    // still needs to be shown. Keep the full batch scan, but promote only
-    // exact literal/quoted phrases of at least four words.
+    // MultiVerse. The complete residual selection can qualify at four words;
+    // a phrase embedded within longer authored prose must be at least five
+    // words so a short incidental match cannot suppress Criteria Search.
     const longResidualMatches = [];
     if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 4) {
       longResidualMatches.push(residualMatchResults[0]);
@@ -7527,7 +7526,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
     for (let i = 0; i < residualCriteriaClauses.length; i++) {
       const clause = residualCriteriaClauses[i];
-      if (clause.split(/\s+/).filter(Boolean).length >= 4) {
+      if (clause.split(/\s+/).filter(Boolean).length >= 5) {
         longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
       }
     }
