@@ -7132,12 +7132,30 @@ async function classifySelectionForBlb(selectionText) {
   // retain every other selected word, including quoted or cited verse wording.
   // A clause and its verse matches may legitimately overlap the MultiVerse
   // reference set. Neither destination filters the other.
-  let remainingText = extractedRefs.length
+  // Remove only the exact citation labels recognized by the reference parser.
+  // A broad "up to three words before a chapter:verse" regex can consume
+  // preceding article prose (for example, "The article cites John 3:16") and
+  // then fail book resolution, leaving the citation in the clause input.
+  let remainingText = source;
+  if (extractedRefs.length) {
+    const citationLabels = [...new Set(extractedRefs
+      .map(ref => String(ref?.text || '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => b.length - a.length);
+    for (const citationLabel of citationLabels) {
+      const escapedLabel = citationLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\  let remainingText = extractedRefs.length
     ? source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, (match) => {
         const inner = match.replace(/[()]/g, '').trim();
         return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
       })
     : source;
+');
+      remainingText = remainingText.replace(
+        new RegExp(`(?<![A-Za-z0-9])${escapedLabel}(?![A-Za-z0-9])`, 'gi'),
+        ' '
+      );
+    }
+  }
   remainingText = normalizeMixedReferenceResidualText(remainingText);
   const excludedVerseTexts = [];
 
