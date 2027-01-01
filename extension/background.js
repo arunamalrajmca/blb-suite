@@ -7515,7 +7515,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const initialStudyCapture = recordStudyRefs(
       combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
       expectedStudySessionId
-    );
+    ).catch(error => {
+      console.warn('KJV Scripture Tools could not capture explicit MultiVerse study references:', error);
+      return 0;
+    });
     const initialMultiVerseOpen = await openBlbMultiVerseRefs(
       combinedRefs,
       !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
