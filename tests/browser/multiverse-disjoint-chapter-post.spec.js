@@ -158,15 +158,16 @@ test('250-point Markdown selection completes the real Show on BLB message handof
         });
       })
     });
-    return results?.[0]?.result || null;
+    return {selectedTextLength:tab.id ? (await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => window.getSelection()?.toString().length || 0}))[0]?.result || 0 : 0, result:results?.[0]?.result || null};
   });
   console.log('250-point Show on BLB handoff result', JSON.stringify({
-    selectedTextLength:selection.length,
-    handoff,
+    selectedTextLength:handoff?.selectedTextLength || 0,
+    handoff:handoff?.result || null,
     multiVersePostCount:submittedPayloads.length
   }));
-  expect(handoff).toBeTruthy();
-  expect(handoff.ok, JSON.stringify(handoff)).toBe(true);
+  const result = handoff?.result;
+  expect(result).toBeTruthy();
+  expect(result.ok, JSON.stringify(result)).toBe(true);
   expect(submittedPayloads.length).toBeGreaterThan(0);
 });
 
