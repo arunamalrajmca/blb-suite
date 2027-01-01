@@ -1407,9 +1407,25 @@ test.describe('core user-visible E2E', () => {
           const observedTabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
             id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''
           })));
+          const probe = await extensionWorker.evaluate(async selected => {
+            try {
+              const decision = await classifySelectionForBlb(selected);
+              const match = await findSingleKjvCriteriaQueryMatch(selected);
+              return {
+                decision:{valid:decision?.valid,type:decision?.type,text:decision?.text,
+                  bookOnly:decision?.bookOnly?.book?.name || null},
+                match:match ? match.slice(0,3) : null,
+                wordIndexLoaded:typeof KJV_CORPUS_WORD_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_INDEX,
+                versesLoaded:Array.isArray(KJV_CORPUS_VERSES)
+              };
+            } catch (probeError) {
+              return {error:String(probeError)};
+            }
+          }, selectedText);
           throw new Error(String(error?.message || error) + '; action=' + action +
             '; selector=' + selector + '; selectedText=' + selectedText +
-            '; expectedPath=' + expectedPath + '; observedTabs=' + JSON.stringify(observedTabs));
+            '; expectedPath=' + expectedPath + '; observedTabs=' + JSON.stringify(observedTabs) +
+            '; probe=' + JSON.stringify(probe));
         }
         const openedPaths = await extensionWorker.evaluate(before => chrome.tabs.query({}).then(tabs =>
           tabs.filter(tab => !before.includes(tab.id)).map(tab => {
