@@ -109,10 +109,12 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
-test('long Markdown selection completes the real Show on BLB button handoff', async ({ page, extensionStorage, extensionWorker }) => {
+test('long Substack rich-text selection completes the real Show on BLB button handoff', async ({ page, extensionStorage, extensionWorker }) => {
   test.setTimeout(180000);
-  const SOURCE_URL = 'https://example.com/long-selection-show-on-blb';
-  const SOURCE_ORIGIN = 'https://example.com/*';
+  // Reproduce the reported Substack origin and inbox-post route without
+  // depending on a live account or mutable production post content.
+  const SOURCE_URL = 'https://substack.com/inbox/post/221616042?utm_source=unread-posts-digest-email&inbox=true&utm_medium=email&triedRedirect=true';
+  const SOURCE_ORIGIN = 'https://substack.com/*';
   await extensionStorage.clear();
   await extensionStorage.set({
     masterEnabled:true,
@@ -141,7 +143,7 @@ test('long Markdown selection completes the real Show on BLB button handoff', as
   await page.route(SOURCE_URL, route => route.fulfill({
     status:200,
     contentType:'text/html; charset=utf-8',
-    body:'<!doctype html><html><body><main><article><p id="long-selection-target"></p></article></main></body></html>'
+    body:'<!doctype html><html><body><main class="container"><article class="post" data-testid="post-content"><div class="available-content"><div id="long-selection-target"></div></div></article></main></body></html>'
   }));
   await page.goto(SOURCE_URL,{waitUntil:'domcontentloaded'});
   await extensionWorker.evaluate(async originPattern => {
@@ -165,7 +167,29 @@ test('long Markdown selection completes the real Show on BLB button handoff', as
     } catch (_) { return false; }
   },SOURCE_URL),{timeout:15000}).toBe(true);
   await page.locator('#long-selection-target').evaluate((element,text) => {
-    element.textContent = text;
+    // Substack's post body is rich text: paragraph boundaries plus nested
+    // emphasis, links, and spans split the selected text across many nodes.
+    const lines = text.split(/\\r?\\n/);
+    let wordIndex = 0;
+    for (const line of lines) {
+      const paragraph = document.createElement('p');
+      paragraph.className = 'markup--p';
+      const words = line.split(/(\\s+)/);
+      for (const token of words) {
+        if (!token) continue;
+        if (/^\\s+$/.test(token)) {
+          paragraph.appendChild(document.createTextNode(token));
+          continue;
+        }
+        const wrapper = document.createElement(wordIndex % 31 === 0 ? 'a' : wordIndex % 13 === 0 ? 'em' : wordIndex % 7 === 0 ? 'span' : 'span');
+        if (wrapper.tagName === 'A') wrapper.href = '/@publication/archive';
+        if (wrapper.tagName === 'SPAN') wrapper.className = 'markup--inline';
+        wrapper.textContent = token;
+        paragraph.appendChild(wrapper);
+        wordIndex++;
+      }
+      element.appendChild(paragraph);
+    }
     const range = document.createRange();
     range.selectNodeContents(element);
     const nativeSelection = window.getSelection();
