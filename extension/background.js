@@ -7515,8 +7515,19 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
       : [];
     const uniqueResidualMatches = [];
-    const literalResidualMatch = residualPhrase ? residualMatchResults[0] : null;
-    if (literalResidualMatch) uniqueResidualMatches.push(literalResidualMatch);
+    // Only the literal residual or the complete OR query may establish a
+    // unique destination. A short sub-clause can coincidentally occur in one
+    // verse while the complete authored-prose query remains ambiguous; do not
+    // let that fragment suppress the Criteria Search.
+    for (const match of residualMatchResults.slice(0, 2)) {
+      if (!match) continue;
+      const key = [Number(match[0]), Number(match[1]), Number(match[2])].join(':');
+      if (uniqueResidualMatches.some(existing =>
+        Number(existing[0]) === Number(match[0]) &&
+        Number(existing[1]) === Number(match[1]) &&
+        Number(existing[2]) === Number(match[2]))) continue;
+      uniqueResidualMatches.push(match);
+    }
 
     let multiverseRefs = combinedRefs;
     let residualVerseAdded = false;
