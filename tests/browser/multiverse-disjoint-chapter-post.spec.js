@@ -118,7 +118,7 @@ test('long Substack rich-text selection completes the real Show on BLB button ha
   await extensionStorage.clear();
   await extensionStorage.set({
     masterEnabled:true,
-    pageSelectionButtonSites:{'example.com':true}
+    pageSelectionButtonSites:{'substack.com':true}
   });
   const fs = require('fs');
   const path = require('path');
