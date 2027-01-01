@@ -272,7 +272,7 @@
           end:sourceTokenMatch.index+sourceTokenMatch[0].length
         });
       }
-      const hasClauseSeparator=gap=>/[,;:]|\\b(?:and|or)\\b/i.test(gap);
+      const hasClauseSeparator=gap=>/[,;:]|\b(?:and|or)\b/i.test(gap);
       const hasClauseBoundaryAtStart=index=>{
         if(index<=0 || index>=sourceTokenRanges.length) return false;
         const gap=sourceText.slice(sourceTokenRanges[index-1].end,sourceTokenRanges[index].start);
