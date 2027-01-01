@@ -7563,10 +7563,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // MultiVerse, but must not suppress the authored-prose search: the full OR
     // query can contain additional independently valid phrases.
     if (residualCriteriaQuery) {
+      // In a multi-reference selection the unique residual verse, when
+      // present, has already been folded into MultiVerse. Keep this distinct
+      // Criteria destination on the full authored-prose query instead of
+      // allowing the helper to redirect it to that one verse.
       await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
         activeIfNew:false,
         activateExisting:false
-      }, uniqueResidualMatch);
+      }, null);
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
