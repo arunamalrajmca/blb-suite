@@ -229,7 +229,7 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
         try {
           const url = new URL(tab.url || tab.pendingUrl || '');
           return url.hostname.endsWith('blueletterbible.org') &&
-          return url.pathname.endsWith('/jhn/3/16/');
+            url.pathname.endsWith('/jhn/3/16/');
         } catch (_) {
           return false;
         }
