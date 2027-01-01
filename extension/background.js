@@ -7174,6 +7174,13 @@ async function classifySelectionForBlb(selectionText) {
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
+  // A short residual alongside an explicit reference still needs the verse
+  // corpus for exact KJV wording checks, but not the heavier word-to-verse
+  // postings. Pure reference selections keep the corpus fully lazy.
+  if (extractedRefs.length && remainingWordCount > 0 && remainingWordCount < KJV_PASSAGE_MIN_WORDS) {
+    await ensureKjvVerseEntriesLoaded();
+  }
+
   // The exact short whitelist is already deliberately curated to avoid noisy
   // phrases. Verify its complete normalized wording directly in the verse
   // corpus, so a common first phrase does not also have to load the word index
