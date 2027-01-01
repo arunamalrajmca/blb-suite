@@ -466,7 +466,7 @@
         positions.push(sourceStart);
       }
       const segments=String(verseText||'')
-        .split(/[.,;:]|\\b(?:and|or|but|nor|yet)\\b/gi)
+        .split(/[.,;:]|\b(?:and|or|but|nor|yet)\b/gi)
         .map(words)
         .filter(part=>part.length>=2);
       const occurrences=[];
