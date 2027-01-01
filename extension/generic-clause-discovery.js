@@ -262,6 +262,27 @@
     async function findMatchingSpans(unit) {
       const sourceWords=words(unit);
       if(sourceWords.length<2) return [];
+      const sourceText=String(unit||'').replace(/’/g,"'");
+      const sourceTokenRanges=[];
+      const sourceTokenPattern=/[a-z0-9'-]+/gi;
+      let sourceTokenMatch;
+      while((sourceTokenMatch=sourceTokenPattern.exec(sourceText))) {
+        sourceTokenRanges.push({
+          start:sourceTokenMatch.index,
+          end:sourceTokenMatch.index+sourceTokenMatch[0].length
+        });
+      }
+      const hasClauseSeparator=gap=>/[,;:]|\\b(?:and|or)\\b/i.test(gap);
+      const hasClauseBoundaryAtStart=index=>{
+        if(index<=0 || index>=sourceTokenRanges.length) return false;
+        const gap=sourceText.slice(sourceTokenRanges[index-1].end,sourceTokenRanges[index].start);
+        return hasClauseSeparator(gap) || sourceWords[index-1]==='and' || sourceWords[index-1]==='or';
+      };
+      const hasClauseBoundaryAtEnd=index=>{
+        if(index<=0 || index>=sourceTokenRanges.length) return false;
+        const gap=sourceText.slice(sourceTokenRanges[index-1].end,sourceTokenRanges[index].start);
+        return hasClauseSeparator(gap) || sourceWords[index]==='and' || sourceWords[index]==='or';
+      };
       // Count source bigrams examined, independently of whether any exact KJV
       // phrase is found. This keeps evaluation diagnostics meaningful for a
       // genuine zero-match result.
@@ -398,9 +419,11 @@
       const maximal=[];
       let greatestEnd=-1;
       for(const span of orderedSpans) {
-        if(span.end<=greatestEnd) continue;
+        const hasIndependentClauseBoundary =
+          hasClauseBoundaryAtStart(span.start) || hasClauseBoundaryAtEnd(span.end);
+        if(!hasIndependentClauseBoundary && span.end<=greatestEnd) continue;
         maximal.push(span);
-        greatestEnd=span.end;
+        greatestEnd=Math.max(greatestEnd,span.end);
       }
       return maximal.map(({verseIds,...span})=>span);
     }
@@ -470,6 +493,9 @@
         greatestEndsByStart.push(greatestSpanEnd);
       }
       const isContainedByLongerSpan=(start,end)=>{
+        // A punctuation/conjunction boundary marks an independent clause even
+        // when its token range lies inside a longer normalized phrase.
+        if(hasClauseBoundaryAtStart(start) || hasClauseBoundaryAtEnd(end)) return false;
         let low=0,high=spanStarts.length;
         while(low<high) {
           const middle=(low+high)>>1;
