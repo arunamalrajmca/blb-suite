@@ -1645,7 +1645,7 @@ test('generic clause discovery is skipped for ordinary extraction and used by re
 });
 
 
-test('single-verse Criteria terms are retained unless their verse is already represented by MultiVerse', async ({ extensionWorker }) => {
+test('single-verse Criteria terms remain available when their verse is also represented by MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const phrase = 'A soft answer turneth away wrath.';
@@ -1691,9 +1691,9 @@ test('single-verse Criteria terms are retained unless their verse is already rep
   // Other overlapping exact KJV phrases can have additional uncovered
   // matches. Excluding Proverbs 15:1 must remove the complete phrase only
   // when every match for that exact phrase is covered.
-  expect(result.covered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(false);
+  expect(result.covered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(true);
   expect(result.legacyUncovered).toContain('a soft answer turneth away wrath');
-  expect(result.legacyCovered).not.toContain('a soft answer turneth away wrath');
+  expect(result.legacyCovered).toContain('a soft answer turneth away wrath');
 });
 
 test('residual clauses with uncovered matches remain available when only some matches are in MultiVerse', async ({ extensionWorker }) => {
@@ -1718,7 +1718,7 @@ test('residual clauses with uncovered matches remain available when only some ma
   expect(result.qualified).toContain('the just shall live by faith');
 });
 
-test('residual clauses are rejected when every matching verse is already represented by MultiVerse', async ({ extensionWorker }) => {
+test('residual clauses remain available when every matching verse is also represented by MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const excludedVerseRefs = [
@@ -1740,10 +1740,9 @@ test('residual clauses are rejected when every matching verse is already represe
     );
     return {discovered:discovered.candidates,qualified:qualified.map(item=>item.term)};
   });
-  // Other overlapping exact KJV phrases may still have uncovered matches;
-  // the complete phrase itself must be removed when all of its matches are covered.
-  expect(result.discovered.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(false);
-  expect(result.qualified).not.toContain('the just shall live by faith');
+  // Full MultiVerse coverage must not suppress an independent Criteria result.
+  expect(result.discovered.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(true);
+  expect(result.qualified).toContain('the just shall live by faith');
 });
 
 test('residual criteria retain all multiple verse matches when none are in MultiVerse', async ({ extensionWorker }) => {
@@ -1778,7 +1777,7 @@ test('zero-clause discovery reports each extraction and qualification stage', as
   expect(result.candidates).toEqual([]);
 });
 
-test('fully covered exact phrases are rejected while overlapping KJV matches remain available', async ({ extensionWorker }) => {
+test('fully covered exact phrases remain available alongside MultiVerse references', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     return await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1794,8 +1793,8 @@ test('fully covered exact phrases are rejected while overlapping KJV matches rem
   });
   expect(result.diagnostics.kjvRelevantClauseCount).toBeGreaterThan(0);
   expect(result.diagnostics.multiVerseClauseCount).toBeGreaterThan(0);
-  expect(result.diagnostics.rejectedByMultiVerseCoverageCount).toBeGreaterThan(0);
-  expect(result.candidates.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(false);
+  expect(result.diagnostics.rejectedByMultiVerseCoverageCount).toBe(0);
+  expect(result.candidates.some(item => item.criteriaQuery === '"the just shall live by faith"')).toBe(true);
   expect(result.diagnostics.discoveredClauseCount).toBeGreaterThan(0);
   expect(result.diagnostics.retainedClauseCount).toBe(result.candidates.length);
 });
@@ -1949,9 +1948,9 @@ test('production residual Criteria extraction preserves every matching verse acr
   });
 
   expect(result.partiallyCoveredQuery).toContain('"the just shall live by faith"');
-  // Once all matches for this exact phrase are represented by MultiVerse,
-  // remove that phrase. Other overlapping exact KJV phrases remain eligible.
-  expect(result.fullyCoveredQuery).not.toContain('"the just shall live by faith"');
+  // The Criteria query remains complete even when every matching verse is
+  // also represented by MultiVerse.
+  expect(result.fullyCoveredQuery).toContain('"the just shall live by faith"');
   expect(result.observedMatches).toContainEqual(['45:1:17','48:3:11','58:10:38']);
 });
 
@@ -2398,6 +2397,33 @@ test('generic KJV discovery retains the complete phrase and adds comma and semic
     '"the lord is my shepherd"',
     '"i shall not want"'
   ]));
+});
+
+
+test('shorter KJV phrases are pruned only when their source occurrence is inside a longer phrase', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const corpus = [
+      [1,1,1,'the sons of God'],
+      [1,1,2,'the sons'],
+      [1,1,3,'of God']
+    ];
+    const embedded = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'the sons of God', corpus, null, []
+    );
+    const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'the sons of God; the sons', corpus, null, []
+    );
+    return {
+      embedded:embedded.candidates.map(item=>item.criteriaQuery),
+      independent:independent.candidates.map(item=>item.criteriaQuery)
+    };
+  });
+  expect(result.embedded).toContain('"the sons of god"');
+  expect(result.embedded).not.toContain('"the sons"');
+  expect(result.embedded).not.toContain('"of god"');
+  expect(result.independent).toContain('"the sons of god"');
+  expect(result.independent).toContain('"the sons"');
+  expect(result.independent).not.toContain('"of god"');
 });
 
 test('generic KJV discovery retains complete and overlapping exact KJV phrases', async ({ extensionWorker }) => {
