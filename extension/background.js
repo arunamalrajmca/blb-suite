@@ -7520,18 +7520,18 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // example, a three-word phrase), while the authored-prose Criteria query
     // still needs to be shown. Keep the full batch scan, but promote only
     // literal/quoted phrases of at least five words.
-    const longResidualQueries = [];
+    const longResidualMatches = [];
     if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 5) {
-      longResidualQueries.push(residualMatchResults[0]);
+      longResidualMatches.push(residualMatchResults[0]);
     }
     const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
     for (let i = 0; i < residualCriteriaClauses.length; i++) {
       const clause = residualCriteriaClauses[i];
       if (clause.split(/\s+/).filter(Boolean).length >= 5) {
-        longResidualQueries.push(residualMatchResults[criteriaClauseStart + i]);
+        longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
       }
     }
-    for (const match of longResidualQueries) {
+    for (const match of longResidualMatches) {
       if (!match) continue;
       if (uniqueResidualMatches.some(existing =>
         Number(existing[0]) === Number(match[0]) &&
