@@ -169,15 +169,15 @@ test('long Substack rich-text selection completes the real Show on BLB button ha
   await page.locator('#long-selection-target').evaluate((element,text) => {
     // Substack's post body is rich text: paragraph boundaries plus nested
     // emphasis, links, and spans split the selected text across many nodes.
-    const lines = text.split(/\\r?\\n/);
+    const lines = text.split(/\r?\n/);
     let wordIndex = 0;
     for (const line of lines) {
       const paragraph = document.createElement('p');
       paragraph.className = 'markup--p';
-      const words = line.split(/(\\s+)/);
+      const words = line.split(/(\s+)/);
       for (const token of words) {
         if (!token) continue;
-        if (/^\\s+$/.test(token)) {
+        if (/^\s+$/.test(token)) {
           paragraph.appendChild(document.createTextNode(token));
           continue;
         }
@@ -638,8 +638,8 @@ test.skip('250-point selection experimental union preserves both extraction appr
     // this helper inside the callback rather than relying on the Node test scope.
     function normalizeExperimentalResidualBoundaryConnectors(text) {
       return String(text || '')
-        .replace(/^\\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*(?:and|or)\b\\s*)+/i, '')
-        .replace(/(?:\\s*\b(?:and|or)\b\\s*(?:[,;&:()[\\]{}.!?\\-–—]+\\s*)*)+$/i, '')
+        .replace(/^\s*(?:(?:[,;&:()[\\]{}.!?\\-–—]+\s*)*(?:and|or)\b\s*)+/i, '')
+        .replace(/(?:\s*\b(?:and|or)\b\s*(?:[,;&:()[\\]{}.!?\\-–—]+\s*)*)+$/i, '')
         .trim();
     }
 
@@ -1152,7 +1152,7 @@ test.describe('250 independently tracked Holy Spirit source points — live BLB 
                     try {
                       await resultFrame.waitForFunction(({pageNumber,expectedRange}) => {
                         const body = document.body?.innerText || '';
-                        return new RegExp('Page\\s*' + pageNumber + '\\s*\\/\\s*').test(body) &&
+                        return new RegExp('Page\s*' + pageNumber + '\s*\\/\s*').test(body) &&
                           body.replace(/\s+/g,' ').toLowerCase().includes(
                             expectedRange.replace(/\s+/g,' ').toLowerCase()
                           );
@@ -1403,7 +1403,7 @@ test('Grace Life mixed-reference Criteria destination matches the classifier que
   const criteria = result.destinations.find(item => item.url.includes('Criteria='));
   expect(criteria).toBeTruthy();
   const actualQuery = mixedReferenceCriteriaQueryFromUrl(criteria.url);
-  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\s*\\)/);
   expect(actualQuery).toBe(result.classifierQuery);
 });
 
@@ -1442,7 +1442,7 @@ test('ambiguous mixed-reference residual wording retains the classifier Criteria
   const actualQuery = mixedReferenceCriteriaQueryFromUrl(result.destinations.find(item => item.url.includes('Criteria=')).url);
   expect(actualQuery).not.toBe('');
   expect(actualQuery).toBe(result.classifierQuery);
-  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
+  expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\s*\\)/);
 });
 
 test('unique mixed-reference residual wording is included in the single MultiVerse request', async ({ extensionWorker }) => {
