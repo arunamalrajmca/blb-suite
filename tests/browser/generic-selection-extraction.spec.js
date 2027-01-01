@@ -2544,3 +2544,128 @@ test('complete 250-point selection completes production classification without w
   expect(result.referenceCount).toBeGreaterThan(0);
   expect(result.criteriaQueryLength).toBeGreaterThan(0);
 });
+
+test('250-point Substack rich-text selection completes the real Show on BLB handoff', async ({ page, extensionStorage, extensionWorker }) => {
+  test.setTimeout(180000);
+  const sourceUrl = 'https://substack.com/inbox/post/221616042?utm_source=unread-posts-digest-email&inbox=true&utm_medium=email&triedRedirect=true';
+  const sourceOrigin = 'https://substack.com/*';
+  const sourceTabMatch = 'https://substack.com/inbox/post/221616042*';
+  const selection = fs.readFileSync(
+    path.resolve(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  ).trim();
+  expect(selection.length).toBeGreaterThan(23000);
+
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'substack.com':true}
+  });
+
+  const submittedPayloads = [];
+  let resolveFirstPost;
+  const firstPost = new Promise(resolve => { resolveFirstPost = resolve; });
+  await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
+    if (route.request().method() === 'POST') {
+      const payload = new URLSearchParams(route.request().postData() || '').get('mvText') || '';
+      submittedPayloads.push(payload);
+      resolveFirstPost(payload);
+    }
+    await route.fulfill({
+      status:200,
+      contentType:'text/html',
+      body:'<!doctype html><html><body>POST captured</body></html>'
+    });
+  });
+  await page.route(sourceUrl, route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><body><main class="container"><article class="post" data-testid="post-content"><div class="available-content"><div id="long-selection-target"></div></div></article></main></body></html>'
+  }));
+  await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+
+  const permissionResult = await extensionWorker.evaluate(async originPattern => {
+    if (!globalThis.__longSelectionOriginalContains) {
+      globalThis.__longSelectionOriginalContains = chrome.permissions.contains;
+    }
+    const originalContains = globalThis.__longSelectionOriginalContains;
+    chrome.permissions.contains = async details =>
+      details?.origins?.includes(originPattern) ? true : originalContains(details);
+    await injectEnabledTabsForGrantedOrigins([originPattern]);
+    return true;
+  },sourceOrigin);
+  expect(permissionResult).toBe(true);
+
+  await expect.poll(() => extensionWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({url});
+    if (!Number.isInteger(tab?.id)) return false;
+    try {
+      const [injected] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => window.__blbSuiteContentScriptLoadedV2 === true
+      });
+      return injected?.result === true;
+    } catch (_) {
+      return false;
+    }
+  },sourceTabMatch),{timeout:15000}).toBe(true);
+
+  await page.locator('#long-selection-target').evaluate((element,text) => {
+    const lines = text.split(/\\r?\\n/);
+    let wordIndex = 0;
+    for (const line of lines) {
+      const paragraph = document.createElement('p');
+      paragraph.className = 'markup--p';
+      for (const token of line.split(/(\\s+)/)) {
+        if (!token) continue;
+        if (/^\\s+$/.test(token)) {
+          paragraph.appendChild(document.createTextNode(token));
+          continue;
+        }
+        const tag = wordIndex % 31 === 0 ? 'a' : wordIndex % 13 === 0 ? 'em' : 'span';
+        const wrapper = document.createElement(tag);
+        if (tag === 'a') wrapper.href = '/@publication/archive';
+        if (tag === 'span') wrapper.className = 'markup--inline';
+        wrapper.textContent = token;
+        paragraph.appendChild(wrapper);
+        wordIndex++;
+      }
+      element.appendChild(paragraph);
+    }
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const nativeSelection = window.getSelection();
+    nativeSelection.removeAllRanges();
+    nativeSelection.addRange(range);
+  },selection);
+
+  await page.dispatchEvent('body','mouseup');
+  const showButton = page.locator('#blb-suite-page-selection-button');
+  await expect(showButton).toBeVisible({timeout:30000});
+  await showButton.evaluate(element => element.click());
+
+  const firstSubmittedPayload = await Promise.race([
+    firstPost,
+    page.waitForTimeout(120000).then(() => null)
+  ]);
+  const workerResponded = await extensionWorker.evaluate(async () => {
+    await chrome.storage.local.get('masterEnabled');
+    return true;
+  });
+  expect(firstSubmittedPayload,JSON.stringify({
+    selectedTextLength:selection.length,
+    postCount:submittedPayloads.length,
+    buttonText:await showButton.textContent().catch(() => null)
+  })).toBeTruthy();
+  expect(firstSubmittedPayload.length).toBeGreaterThan(0);
+  expect(workerResponded).toBe(true);
+  expect(submittedPayloads.length).toBeGreaterThan(0);
+
+  await extensionWorker.evaluate(() => {
+    if (globalThis.__longSelectionOriginalContains) {
+      chrome.permissions.contains = globalThis.__longSelectionOriginalContains;
+      delete globalThis.__longSelectionOriginalContains;
+    }
+  });
+});
