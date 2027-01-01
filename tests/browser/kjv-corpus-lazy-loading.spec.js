@@ -3959,6 +3959,16 @@ test('profiles the complete mixed-reference selection action through first BLB t
       actionError = String(error);
     }
     const actionDurationMs = round(performance.now() - startedAt);
+    // Mixed-reference actions acknowledge the MultiVerse handoff before the
+    // residual Criteria scan completes. Keep the instrumentation installed
+    // until that independent background phase reaches its destination call.
+    const residualDeadline = performance.now() + 60000;
+    while (
+      (!criteriaQuery || !(timings.openKjvCriteriaQueryDestination?.calls > 0)) &&
+      performance.now() < residualDeadline
+    ) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
     const afterTabs = await chrome.tabs.query({});
     const newTabs = afterTabs.filter(tab => !beforeIds.has(tab.id)).map(tab => ({
       url: String(tab.url || tab.pendingUrl || ''),
