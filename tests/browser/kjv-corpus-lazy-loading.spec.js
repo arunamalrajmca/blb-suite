@@ -2504,11 +2504,8 @@ test('multi-reference shared residual scan preserves a unique Criteria verse', a
   });
   expect(result.batchCalls).toEqual([[
     'teach that god commendeth his love toward us',
-    "\"god commendeth his love toward us\" OR \"love toward\" OR \"toward us\" OR \"his love\" OR \"that god\"",
+    "\"god commendeth his love toward us\" OR \"that god\"",
     'god commendeth his love toward us',
-    'love toward',
-    'toward us',
-    'his love',
     'that god'
   ]]);
   expect(result.singleCalls).toHaveLength(0);
@@ -2516,7 +2513,11 @@ test('multi-reference shared residual scan preserves a unique Criteria verse', a
   expect(result.multiVerseCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
     expect.stringContaining('/kjv/rom/5/8/')
   ]));
-  expect(result.criteriaCalls).toHaveLength(0);
+  // The uniquely matched verse is included in MultiVerse, but the valid
+  // Criteria destination remains independent and must still be opened.
+  expect(result.criteriaCalls).toEqual([
+    "\"god commendeth his love toward us\" OR \"that god\""
+  ]);
 });
 
 
