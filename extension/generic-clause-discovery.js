@@ -388,15 +388,20 @@
           }
         }
       }
-      const spans=[...found.values()];
+      const orderedSpans=[...found.values()].sort((a,b)=>
+        a.start-b.start || b.end-a.end || a.text.localeCompare(b.text)
+      );
       // A shorter exact KJV phrase must not be manufactured from a source
-      // occurrence already covered by a longer exact phrase. Keep occurrence
-      // coordinates until this pruning is complete so an independent
-      // occurrence of the shorter phrase remains eligible.
-      const maximal=spans.filter(span=>!spans.some(other=>
-        other!==span && other.start<=span.start && other.end>=span.end &&
-        (other.start<span.start || other.end>span.end)
-      ));
+      // occurrence already covered by a longer exact phrase. Sweep by source
+      // start and retain the greatest end seen; this is O(n log n), not an
+      // all-pairs containment scan on long selections.
+      const maximal=[];
+      let greatestEnd=-1;
+      for(const span of orderedSpans) {
+        if(span.end<=greatestEnd) continue;
+        maximal.push(span);
+        greatestEnd=span.end;
+      }
       return maximal.map(({verseIds,...span})=>span);
     }
 
@@ -457,6 +462,22 @@
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
       const separatorClauses=new Set();
+      const spanStarts=[],greatestEndsByStart=[];
+      let greatestSpanEnd=-1;
+      for(const span of spans) {
+        greatestSpanEnd=Math.max(greatestSpanEnd,span.end);
+        spanStarts.push(span.start);
+        greatestEndsByStart.push(greatestSpanEnd);
+      }
+      const isContainedByLongerSpan=(start,end)=>{
+        let low=0,high=spanStarts.length;
+        while(low<high) {
+          const middle=(low+high)>>1;
+          if(spanStarts[middle]<=start) low=middle+1;
+          else high=middle;
+        }
+        return low>0 && greatestEndsByStart[low-1]>end;
+      };
       if(matchedVerses.size) {
         // The relevance corpus is punctuation-normalized for compact indexing.
         // Separator expansion must use the authoritative KJV verse wording,
@@ -471,11 +492,9 @@
         // source positions are not exclusive: the same occurrence can support
         // multiple distinct exact KJV clauses.
         for(const occurrence of separatorOccurrences) {
-          const containedByLongerSpan=spans.some(span=>
-            span.start<=occurrence.start && span.end>=occurrence.end &&
-            (span.start<occurrence.start || span.end>occurrence.end)
-          );
-          if(!containedByLongerSpan) separatorClauses.add(occurrence.text);
+          if(!isContainedByLongerSpan(occurrence.start,occurrence.end)) {
+            separatorClauses.add(occurrence.text);
+          }
         }
       }
       separatorExpansionCount+=separatorClauses.size;
