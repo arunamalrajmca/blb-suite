@@ -473,10 +473,15 @@
         let low=0,high=spanStarts.length;
         while(low<high) {
           const middle=(low+high)>>1;
-          if(spanStarts[middle]<=start) low=middle+1;
+          if(spanStarts[middle]<start) low=middle+1;
           else high=middle;
         }
-        return low>0 && greatestEndsByStart[low-1]>end;
+        // Any earlier-starting span that reaches this end contains the
+        // occurrence, including a suffix with the same end coordinate.
+        if(low>0 && greatestEndsByStart[low-1]>=end) return true;
+        // Spans are sorted by descending end for equal starts, so the first
+        // span at this start is the longest same-start containment candidate.
+        return low<spanStarts.length && spanStarts[low]===start && spans[low].end>end;
       };
       if(matchedVerses.size) {
         // The relevance corpus is punctuation-normalized for compact indexing.
