@@ -7515,14 +7515,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
       : [];
     const uniqueResidualMatches = [];
-    const uniqueResidualKeys = new Set();
-    for (const match of residualMatchResults) {
-      if (!match) continue;
-      const key = [Number(match[0]), Number(match[1]), Number(match[2])].join(':');
-      if (uniqueResidualKeys.has(key)) continue;
-      uniqueResidualKeys.add(key);
-      uniqueResidualMatches.push(match);
-    }
+    const literalResidualMatch = residualPhrase ? residualMatchResults[0] : null;
+    if (literalResidualMatch) uniqueResidualMatches.push(literalResidualMatch);
 
     let multiverseRefs = combinedRefs;
     let residualVerseAdded = false;
