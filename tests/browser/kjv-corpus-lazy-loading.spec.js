@@ -2400,6 +2400,7 @@ test('single-reference selections retain independent Criteria clause results', a
   expect(result.extractionCalls).toHaveLength(1);
   expect(result.extractionCalls[0].text).toBe('young man named Eutychus');
   expect(result.extractionCalls[0].query).toContain('"young man named eutychus"');
+  // The clause is independently extracted; its unique match opens a verse page, not a MultiVerse entry.
   expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
   // The independently extracted clause has one KJV match, so its own
   // destination is the verse page rather than a Criteria Search page.
