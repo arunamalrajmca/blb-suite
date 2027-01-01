@@ -19,6 +19,7 @@ async function submitSelection(page, extensionWorker, selectionId, requestedText
   await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
     if (route.request().method() === 'POST') {
       submittedPayloads.push(new URLSearchParams(route.request().postData() || '').get('mvText') || '');
+      resolveFirstPost(submittedPayloads[0]);
     }
     await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>POST captured</body></html>'});
   });
@@ -80,6 +81,8 @@ function expectedGenesisVerses() {
 test('MultiVerse batches disjoint chapter ranges without gaps and stays under 200 verses', async ({ page, extensionStorage, extensionWorker }) => {
   await extensionStorage.set({masterEnabled:true});
   const submittedPayloads = [];
+  let resolveFirstPost;
+  const firstPost = new Promise(resolve => { resolveFirstPost = resolve; });
   await submitSelection(page,extensionWorker,'blb-e2e-disjoint-chapter-ranges','Genesis 42-46; Genesis 48-49',submittedPayloads);
   const batches = await readBatches(extensionWorker,submittedPayloads);
   expect(batches).toHaveLength(2);
@@ -178,7 +181,11 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
   expect(result).toBeTruthy();
   expect(result.ok, JSON.stringify(result)).toBe(true);
   const openedUrls = (handoff?.afterTabs || []).filter(item => !(handoff?.beforeTabs || []).some(before => before.id === item.id && before.url === item.url)).map(item => item.url);
-  expect(openedUrls.some(url => /blueletterbible\.org\/(?:tools\/|kjv\/)/i.test(url)), JSON.stringify({openedUrls, handoff:result})).toBe(true);
+  expect(openedUrls.some(url => /chrome-extension:\/\/[^/]+\/multiverse-post\.html\?/i.test(url)), JSON.stringify({openedUrls, handoff:result})).toBe(true);
+  const firstSubmittedPayload = await Promise.race([firstPost, page.waitForTimeout(90000).then(() => null)]);
+  console.log('Long-selection MultiVerse POST diagnostic', JSON.stringify({postCount:submittedPayloads.length, firstPayloadLength:firstSubmittedPayload?.length || 0, openedMultiVerseTabs:openedUrls.length}));
+  expect(firstSubmittedPayload, JSON.stringify({openedUrls, postCount:submittedPayloads.length})).toBeTruthy();
+  expect(firstSubmittedPayload.length).toBeGreaterThan(0);
 });
 
 test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
