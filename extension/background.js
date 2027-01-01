@@ -2479,8 +2479,8 @@ async function activateBlbDestinationTab(tab) {
 async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew, options = {}) {
   const target = String(url || '');
   const key = canonicalBlbTabKey(target);
-  const preferredTabId = Number(options?.preferredTabId);
-  if (Number.isInteger(preferredTabId) && preferredTabId >= 0) {
+  const preferredTabId = Number.isInteger(options?.preferredTabId) ? Number(options.preferredTabId) : null;
+  if (preferredTabId != null && preferredTabId >= 0) {
     const preferredTab = await getLiveTabById(preferredTabId);
     if (preferredTab?.id != null) {
       try {
