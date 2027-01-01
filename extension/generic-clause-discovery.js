@@ -2,8 +2,12 @@
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
   // The caller supplies residual prose after its existing reference and cited-verse
   // handling. This module never parses, removes, or loads Bible references.
-  // Each remaining period advances to the next sentence; processing never stops at the first one.
-  const sentenceUnits = value => String(value || '').trim().split(/(?:\r?\n)+|\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
+  // Selected-text punctuation and line breaks are context, not clause boundaries.
+  // Keep the residual selection intact; the matched KJV wording supplies separators.
+  const sentenceUnits = value => {
+    const unit=String(value || '').trim().replace(/\s+/g,' ');
+    return unit ? [unit] : [];
+  };
   let normalizedKjvVerses=null;
   const yieldToBackgroundEvents = () => new Promise(resolve => setTimeout(resolve, 0));
 
