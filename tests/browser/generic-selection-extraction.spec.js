@@ -2485,7 +2485,7 @@ test('shorter KJV phrases are pruned only when their source occurrence is inside
   expect(result.independentShortMatches).toEqual(['1:1:1','1:1:2']);
 });
 
-test('generic KJV discovery retains complete and overlapping exact KJV phrases', async ({ extensionWorker }) => {
+test('generic KJV discovery does not split one source occurrence into shorter phrases', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await globalThis.BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -2494,16 +2494,7 @@ test('generic KJV discovery retains complete and overlapping exact KJV phrases',
     );
     return discovery.candidates.map(item=>item.criteriaQuery);
   });
-  expect(result).toEqual(expect.arrayContaining([
-    '"the just shall live by faith"',
-    '"the just shall live by"',
-    '"the just shall"',
-    '"the just"',
-    '"shall live by"',
-    '"shall live"',
-    '"live by"',
-    '"by faith"'
-  ]));
+  expect(result).toEqual(['"the just shall live by faith"']);
 });
 
 test('generic KJV discovery recognizes and/or as separators without dropping the complete phrase', async ({ extensionWorker }) => {
