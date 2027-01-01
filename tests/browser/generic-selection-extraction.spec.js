@@ -2188,7 +2188,7 @@ So Christ Is vain.`,
   expect(criteriaEvents[0].query).toContain(' OR ');
 });
 
-test('Show on BLB combines a unique Criteria result with one explicit reference in MultiVerse', async ({ extensionWorker }) => {
+test('Show on BLB keeps a unique Criteria result separate from one explicit reference', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const selection = `James 1:5
@@ -2243,14 +2243,14 @@ Do therefore according to thy wisdom.`;
 
   expect(result.decision.type).toBe('REFERENCE_AND_KJV_PASSAGE');
   expect(result.criteriaMatch).toEqual([11,2,6]);
-  const multiVerseEvents = result.events.filter(event => event.type === 'multiverse');
-  expect(multiVerseEvents).toHaveLength(1);
-  expect(multiVerseEvents[0].refs).toEqual(expect.arrayContaining([
-    expect.objectContaining({book:'james',chapter:1,from:5,to:5}),
-    expect.objectContaining({book:'1 kings',chapter:2,from:6,to:6})
-  ]));
-  expect(result.events.filter(event => event.type === 'individual')).toHaveLength(0);
-  expect(result.events.filter(event => event.type === 'criteria')).toHaveLength(0);
+  expect(result.events.filter(event => event.type === 'multiverse')).toHaveLength(0);
+  const individualEvents = result.events.filter(event => event.type === 'individual');
+  expect(individualEvents).toHaveLength(1);
+  expect(individualEvents[0].url).toContain('/kjv/jas/1/5/');
+  const criteriaEvents = result.events.filter(event => event.type === 'criteria');
+  expect(criteriaEvents).toHaveLength(1);
+  expect(criteriaEvents[0].query).toContain('"do therefore according to thy wisdom"');
+  expect(criteriaEvents[0].query).toBe(result.decision.kjvPassageQuery);
 });
 
 test('PDF multiple-reference handoff waits for MultiVerse opening before residual Criteria Search', async ({ extensionWorker }) => {
