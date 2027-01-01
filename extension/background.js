@@ -7502,9 +7502,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // different exact clause uniquely identifies a verse. Preserve those
     // independently unique verses in MultiVerse without claiming the OR query
     // itself is unique.
+    const residualCriteriaClauses = residualCriteriaQuery
+      ? [...residualCriteriaQuery.matchAll(/\"([^\"]+)\"/g)]
+        .map(match => match[1].trim()).filter(Boolean)
+      : [];
     const residualMatchQueries = [
       ...(residualPhrase ? [residualPhrase] : []),
-      ...(residualCriteriaQuery ? [residualCriteriaQuery] : [])
+      ...(residualCriteriaQuery ? [residualCriteriaQuery] : []),
+      ...residualCriteriaClauses
     ];
     const residualMatchResults = residualMatchQueries.length
       ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
