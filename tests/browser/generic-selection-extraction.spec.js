@@ -1688,9 +1688,8 @@ test('single-verse Criteria terms remain available when their verse is also repr
   const completePhrase = result.uncovered.find(item => item.criteriaQuery === '"a soft answer turneth away wrath"');
   expect(completePhrase).toBeDefined();
   expect(completePhrase.matchingVerses).toHaveLength(1);
-  // Other overlapping exact KJV phrases can have additional uncovered
-  // matches. Excluding Proverbs 15:1 must remove the complete phrase only
-  // when every match for that exact phrase is covered.
+  // Other overlapping exact KJV phrases can have additional matches.
+  // Criteria retains the complete phrase even when Proverbs 15:1 is in MultiVerse.
   expect(result.covered.some(item => item.criteriaQuery === '"a soft answer turneth away wrath"')).toBe(true);
   expect(result.legacyUncovered).toContain('a soft answer turneth away wrath');
   expect(result.legacyCovered).toContain('a soft answer turneth away wrath');
