@@ -498,7 +498,7 @@
           end:boundaryTokenMatch.index+boundaryTokenMatch[0].length
         });
       }
-      const hasClauseSeparator=gap=>/[,;:]|\\b(?:and|or)\\b/i.test(gap);
+      const hasClauseSeparator=gap=>/[,;:]|\b(?:and|or)\b/i.test(gap);
       const hasClauseBoundaryAtStart=index=>{
         if(index<=0 || index>=boundarySourceTokenRanges.length) return false;
         const gap=boundarySourceText.slice(boundarySourceTokenRanges[index-1].end,boundarySourceTokenRanges[index].start);
