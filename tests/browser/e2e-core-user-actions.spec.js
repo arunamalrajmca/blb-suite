@@ -768,9 +768,9 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
       return {
         decision:{valid:decision?.valid,type:decision?.type,text:decision?.text},
         match:match ? match.slice(0,3) : null,
-        wordIndexLoaded:!!KJV_CORPUS_WORD_INDEX,
+        wordIndexLoaded:typeof KJV_CORPUS_WORD_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_INDEX,
         verseEntriesLoaded:Array.isArray(KJV_CORPUS_VERSES),
-        wordVerseIndexLoaded:!!KJV_CORPUS_WORD_VERSE_INDEX
+        wordVerseIndexLoaded:typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
       };
     });
     throw new Error(String(error?.message || error) + '; injurious tabs=' + JSON.stringify(tabs) +
