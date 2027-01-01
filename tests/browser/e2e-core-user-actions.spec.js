@@ -583,6 +583,10 @@ test.describe('core user-action E2E coverage', () => {
 
 
 test('Double-Click resolves contextual chapter numbers and unique KJV words directly', async ({ page, extensionStorage, extensionWorker }) => {
+  const runtimeDiagnostics = [];
+  page.on('console', message => runtimeDiagnostics.push('page: ' + message.text()));
+  extensionWorker.on('console', message => runtimeDiagnostics.push('worker: ' + message.text()));
+  extensionWorker.on('pageerror', error => runtimeDiagnostics.push('worker-error: ' + String(error)));
   await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
@@ -742,12 +746,37 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
   });
 
   await page.locator('#injurious').dblclick();
-  const verse = await waitForTab(extensionWorker, tab => {
-    try {
-      const url = new URL(tab.url);
-      return url.hostname === 'www.blueletterbible.org' && url.pathname === '/kjv/1ti/1/13/';
-    } catch (_) { return false; }
-  });
+  let verse;
+  try {
+    verse = await waitForTab(extensionWorker, tab => {
+      try {
+        const url = new URL(tab.url);
+        return url.hostname === 'www.blueletterbible.org' && url.pathname === '/kjv/1ti/1/13/';
+      } catch (_) { return false; }
+    });
+  } catch (error) {
+    const tabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
+      id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''
+    })));
+    const pageState = await page.evaluate(() => ({
+      selection:window.getSelection()?.toString() || '',
+      event:document.documentElement.getAttribute('data-blb-test-last-dblclick')
+    }));
+    const probe = await extensionWorker.evaluate(async () => {
+      const decision = await classifySelectionForBlb('injurious');
+      const match = await findSingleKjvCriteriaQueryMatch('injurious');
+      return {
+        decision:{valid:decision?.valid,type:decision?.type,text:decision?.text},
+        match:match ? match.slice(0,3) : null,
+        wordIndexLoaded:!!KJV_CORPUS_WORD_INDEX,
+        verseEntriesLoaded:Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded:!!KJV_CORPUS_WORD_VERSE_INDEX
+      };
+    });
+    throw new Error(String(error?.message || error) + '; injurious tabs=' + JSON.stringify(tabs) +
+      '; pageState=' + JSON.stringify(pageState) + '; probe=' + JSON.stringify(probe) +
+      '; runtimeDiagnostics=' + JSON.stringify(runtimeDiagnostics.slice(-30)));
+  }
   expect(new URL(verse.url).pathname).toBe('/kjv/1ti/1/13/');
   await removeTabById(extensionWorker, verse.id);
 });
