@@ -2352,9 +2352,6 @@ test('single-reference selections retain independent Criteria clause results', a
     const directQuery = await extractKjvPassageSearchQuery(
       'young man named Eutychus', [], {allowResidualProseTerms:true}
     );
-    const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'young man named Eutychus', KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
-    );
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
     };
@@ -2371,6 +2368,9 @@ test('single-reference selections retain independent Criteria clause results', a
         activeIfNew:true,
         activateExisting:true
       });
+      const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'young man named Eutychus', KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
+      );
       return {
         destinations,multiVerseCalls,directQuery,
         refs:refs.map(ref=>({text:ref.text,book:ref.book,chapter:ref.chapter})),
