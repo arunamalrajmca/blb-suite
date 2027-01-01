@@ -21,11 +21,29 @@
     // Retain only wording for verses matched in this selection. A full 31,102-
     // entry Map duplicates the original-case corpus's lookup structure and
     // needlessly raises peak memory on large selections in MV3 workers.
-    for (const entry of source) {
-      const id=String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]);
-      if (requested.has(id)) {
-        wordingById.set(id,entry);
-        if (wordingById.size===requested.size) break;
+    // The packaged KJV corpus is in canonical book/chapter/verse order.
+    // Binary-search each requested verse so a long article with many source
+    // units does not rescan all 31,102 entries for every unit.
+    for (const id of requested) {
+      const [book,chapter,verse]=id.split(':').map(Number);
+      let low=0,high=source.length-1;
+      while(low<=high) {
+        const middle=(low+high)>>1;
+        const entry=source[middle];
+        const entryBook=Number(entry?.[0]);
+        const entryChapter=Number(entry?.[1]);
+        const entryVerse=Number(entry?.[2]);
+        if(entryBook===book && entryChapter===chapter && entryVerse===verse) {
+          wordingById.set(id,entry);
+          break;
+        }
+        if(entryBook<book ||
+            (entryBook===book && entryChapter<chapter) ||
+            (entryBook===book && entryChapter===chapter && entryVerse<verse)) {
+          low=middle+1;
+        } else {
+          high=middle-1;
+        }
       }
     }
     return wordingById;
