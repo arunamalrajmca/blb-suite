@@ -651,6 +651,32 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
     selection.addRange(range);
   });
 
+  await page.evaluate(() => {
+    document.addEventListener('dblclick', event => {
+      document.documentElement.setAttribute('data-blb-test-last-dblclick', JSON.stringify({
+        targetId:event.target?.id || '',
+        targetTag:event.target?.tagName || '',
+        targetText:String(event.target?.textContent || '').slice(0,80),
+        clientX:event.clientX,
+        clientY:event.clientY,
+        selection:window.getSelection()?.toString() || ''
+      }));
+    }, true);
+  });
+  const contextualTestTabId = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({active:true,currentWindow:true}).then(([tab]) => tab?.id || null)
+  );
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'ISOLATED',
+      func:() => {
+        window.__blbSuiteEnableDoubleClickEquivalentDiagnostics = true;
+        window.__blbSuiteDoubleClickEquivalentCalls = [];
+      }
+    });
+  }, contextualTestTabId);
+
   const genericCases = [
     ['#gen50', '/kjv/gen/50/'],
     ['#rom16', '/kjv/rom/16/'],
@@ -677,8 +703,30 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
       const tabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
         id: tab.id, url: tab.url || '', pendingUrl: tab.pendingUrl || ''
       })));
-      console.error('[numbered-list E2E] expected tab not found', { selector, expectedPath, tabs });
-      throw error;
+      const pageState = await page.evaluate(() => ({
+        selection:window.getSelection()?.toString() || '',
+        event:document.documentElement.getAttribute('data-blb-test-last-dblclick')
+      }));
+      const extensionState = await extensionWorker.evaluate(async tabId => {
+        const [entry] = await chrome.scripting.executeScript({
+          target:{tabId}, world:'ISOLATED',
+          func:() => ({
+            selection:window.getSelection()?.toString() || '',
+            calls:window.__blbSuiteDoubleClickEquivalentCalls || [],
+            contextualReference:typeof getContextualBibleReference === 'function'
+              ? getContextualBibleReference(window.getSelection()?.toString() || '')
+              : null
+          })
+        });
+        return entry?.result || null;
+      }, contextualTestTabId);
+      console.error('[numbered-list E2E] expected tab not found', {
+        selector, expectedPath, tabs, pageState, extensionState
+      });
+      throw new Error(String(error?.message || error) + '; selector=' + selector +
+        '; expectedPath=' + expectedPath + '; tabs=' + JSON.stringify(tabs) +
+        '; pageState=' + JSON.stringify(pageState) +
+        '; extensionState=' + JSON.stringify(extensionState));
     }
     console.log('[numbered-list E2E] resolved', { selector, url: resolved.url });
     expect(normalizeBlbKjvPath(new URL(resolved.url).pathname)).toBe(expectedPath);
