@@ -75,7 +75,7 @@
   }
 
   const KJV_BIGRAM_POSITION_STRIDE = 1024;
-  async function getKjvBigramVersePositionIndex(kjvVerses, indexedContext, sourceBigramKeys) {
+  async function getKjvBigramVersePositionIndex(kjvVerses, sourceBigramKeys) {
     // Index only bigrams that actually occur in this selection. A corpus-wide
     // bigram map retains hundreds of thousands of keys and postings even when
     // the selected article uses only a small fraction of them. On memory-
@@ -86,7 +86,10 @@
     let maxVerseWordCount = 0;
     let postingCount = 0;
     for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
-      const verseWords = indexedContext.getVerseWords(verseIndex);
+      // Tokenize one verse at a time here. Do not populate the indexed
+      // relevance context's verse-word cache with the entire KJV corpus;
+      // only candidate verses need to remain cached during exact comparison.
+      const verseWords = words(kjvVerses[verseIndex]?.[3]);
       if (verseWords.length > maxVerseWordCount) maxVerseWordCount = verseWords.length;
       for (let position = 0; position < verseWords.length - 1; position++) {
         const key = verseWords[position] + separator + verseWords[position + 1];
@@ -241,7 +244,7 @@
     }
     const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
     const indexedBigramPositionIndex=indexedContext
-      ? await getKjvBigramVersePositionIndex(kjvVerses,indexedContext,sourceBigramKeys)
+      ? await getKjvBigramVersePositionIndex(kjvVerses,sourceBigramKeys)
       : null;
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
     const separatorValidationCache=new Map();
