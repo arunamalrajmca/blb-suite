@@ -129,12 +129,36 @@ test('generic classifier preserves an independent KJV clause alongside an explic
       [],
       {allowResidualProseTerms:true}
     );
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    let residual = selection;
+    for (const label of [...new Set(refs.map(ref => String(ref?.text || '').trim()).filter(Boolean))]) {
+      const escaped = label.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    const decision = await classifySelectionForBlb(selection);
+    const directQuery = await extractKjvPassageSearchQuery(
+      'The just shall live by faith',
+      [],
+      {allowResidualProseTerms:true}
+    );
     return {decision,directQuery};
+');
+      residual = residual.replace(new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'gi'), ' ');
+    }
+    residual = normalizeMixedReferenceResidualText(residual);
+    const residualQuery = await extractKjvPassageSearchQuery(
+      residual, [], {allowResidualProseTerms:true}
+    );
+    const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      residual, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
+    );
+    return {
+      decision,directQuery,refs:refs.map(ref=>({text:ref.text,book:ref.book,chapter:ref.chapter})),
+      residual,residualQuery,
+      discovery:{diagnostics:discovery.diagnostics,candidates:discovery.candidates.map(item=>item.criteriaQuery)}
+    };
   });
 
   expect(result.directQuery).toContain('"the just shall live by faith"');
   expect(result.decision.valid).toBe(true);
-  expect(result.decision.type).toBe('REFERENCE_AND_KJV_PASSAGE');
+  expect(result.decision.type, JSON.stringify({refs:result.refs,residual:result.residual,residualQuery:result.residualQuery,discovery:result.discovery})).toBe('REFERENCE_AND_KJV_PASSAGE');
   expect(result.decision.refs).toHaveLength(1);
   expect(result.decision.refs[0]).toMatchObject({
     book: 'john',
