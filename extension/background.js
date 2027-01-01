@@ -4403,7 +4403,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:true, bookOnly:true, actionSource:'double-click'});
           return true;
         }
-        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onReferenceHandoff);
         sendResponse({ok:true, actionSource:'double-click'});
       } catch (error) {
         console.error('KJV Scripture Tools Double-Click selection:', error);
@@ -4412,6 +4412,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    let selectionResponseSent = false;
+    const respondSelection = response => {
+      if (selectionResponseSent) return;
+      selectionResponseSent = true;
+      try { sendResponse(response); }
+      catch (error) {
+        console.warn('KJV Scripture Tools could not send the early selection acknowledgement:', error);
+      }
+    };
     try {
       const behavior = message.tabBehavior && typeof message.tabBehavior === 'object' ? {
         activeIfNew: !!message.tabBehavior.activeIfNew,
@@ -4457,9 +4466,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         contextualReference:contextualReference || null,
         contextualReferenceResolved: message.contextualReferenceResolved === true || !!contextualReference,
         directUrl:message.directUrl || '',
-        expectedStudySessionId
+        expectedStudySessionId,
+        onReferenceHandoff: response => respondSelection({
+          ...response,
+          actionSource:'show-on-blb',
+          earlyAcknowledgement:true
+        })
       });
-      sendResponse(result);
+      respondSelection(result);
     } catch (error) {
       const errorDetails = {
         name:String(error?.name || 'Error'),
@@ -4473,7 +4487,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         requestId:String(message.requestId || ''),
         error:errorDetails
       });
-      sendResponse({
+      respondSelection({
         ok:false,
         reason:'selection-open-failed',
         error:errorDetails.message,
@@ -7356,7 +7370,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
   }
 }
 
-async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined) {
+async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onReferenceHandoff = null) {
   const text = normalizeSelectedScriptureText(selectionText);
 
   // FAST MULTI-REFERENCE PATH:
@@ -7443,6 +7457,36 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
 
     // MultiVerse is reference-only. Open the parsed references independently
     // of the Criteria clause scan; the latter must not alter this reference set.
+    // Open explicit references before expensive clause extraction so long
+    // selections can receive a prompt acknowledgement.
+    const referenceOpen = await openBlbMultiVerseRefs(
+      combinedRefs,
+      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
+    );
+    if (!referenceOpen?.ok) {
+      throw new Error(referenceOpen?.reason || 'The explicit MultiVerse references could not be opened.');
+    }
+    const referenceTabIds = Array.isArray(referenceOpen.tabIds)
+      ? referenceOpen.tabIds.filter(id => id != null)
+      : [referenceOpen.tabId].filter(id => id != null);
+    const studyCapture = recordStudyRefs(
+      combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+      expectedStudySessionId
+    ).catch(error => {
+      console.warn('KJV Scripture Tools could not capture explicit MultiVerse study references:', error);
+      return 0;
+    });
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({
+        ok:true,
+        multiVerse:!referenceOpen.chapterRange && !referenceOpen.singleVerse,
+        referenceHandoff:true,
+        count:Number(referenceOpen.count || combinedRefs.length),
+        tabIds:referenceTabIds,
+        residualProcessingPending:true
+      });
+    }
+    await studyCapture;
     await ensureKjvVerseCorpusLoaded();
     // Clause extraction is independent: remove reference labels only, never
     // the verse wording represented by those references.
@@ -7456,19 +7500,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       [],
       {allowResidualProseTerms:true}
     );
-    // MultiVerse contains only references extracted in step 1. Clause
-    // matching belongs exclusively to Criteria Search and must not add,
-    // suppress, or otherwise change the explicit reference set.
-    const referenceOpen = openBlbMultiVerseRefs(
-      combinedRefs,
-      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
-    );
-    const studyCapture = recordStudyRefs(
-      combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
-      expectedStudySessionId
-    );
-    await referenceOpen;
-    await studyCapture;
+    // MultiVerse contains only the references extracted in step 1; clause
+    // matching cannot add, suppress, or alter this reference set.
 
     // Criteria Search independently receives every qualified clause from
     // the selected wording, including clauses that match explicit references.
@@ -7776,7 +7809,8 @@ async function openSharedSelectionAction({
   contextualReferenceResolved = false,
   directUrl = '',
   documentId = null,
-  expectedStudySessionId = undefined
+  expectedStudySessionId = undefined,
+  onReferenceHandoff = null
 }) {
   if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
     const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
@@ -7857,7 +7891,7 @@ async function openSharedSelectionAction({
     return {...result, contextual:true, multiVerse:true};
   }
   if (contextualReference?.url && selectedRefs.length < 2) {
-    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId);
+    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId, onReferenceHandoff);
     return {ok:true, contextual:true};
   }
 
@@ -7875,7 +7909,7 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
-  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onReferenceHandoff);
   return {ok:true};
 }
 
