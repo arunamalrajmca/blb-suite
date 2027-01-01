@@ -2500,7 +2500,12 @@ test('multi-reference shared residual scan preserves a unique Criteria verse', a
   });
   expect(result.batchCalls).toEqual([[
     'teach that god commendeth his love toward us',
-    "\"god commendeth his love toward us\" OR \"love toward\" OR \"toward us\" OR \"his love\" OR \"that god\""
+    "\"god commendeth his love toward us\" OR \"love toward\" OR \"toward us\" OR \"his love\" OR \"that god\"",
+    'god commendeth his love toward us',
+    'love toward',
+    'toward us',
+    'his love',
+    'that god'
   ]]);
   expect(result.singleCalls).toHaveLength(0);
   expect(result.multiVerseCalls).toHaveLength(1);
