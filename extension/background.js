@@ -4403,7 +4403,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:true, bookOnly:true, actionSource:'double-click'});
           return true;
         }
-        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onReferenceHandoff);
+        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, null);
         sendResponse({ok:true, actionSource:'double-click'});
       } catch (error) {
         console.error('KJV Scripture Tools Double-Click selection:', error);
