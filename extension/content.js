@@ -75,6 +75,18 @@ function sendRuntimeMessageWithRetry(message, sendMessage, onError = null) {
       // content-script instance. Do not retry through the dead context or emit
       // another runtime message; let the caller show a page-refresh recovery.
       if (/\bextension context invalidated\b/i.test(errorText)) {
+        // Keep the user-facing recovery state, but leave a privacy-safe trace
+        // in the page console so repeated failures after a full reload can be
+        // distinguished from ordinary background-worker messaging failures.
+        // Do not include selected text or the full page URL.
+        try {
+          console.error('KJV Scripture Tools content-script runtime context invalidated: ' + JSON.stringify({
+            messageType:String(message?.type || ''),
+            requestId:String(message?.requestId || ''),
+            pageOrigin:String(location.origin || ''),
+            ...describeRuntimeMessageError(error)
+          }));
+        } catch (_) {}
         return {ok:false, reason:'extension-context-invalidated'};
       }
       if (retryableSelectionRequest && attempt < 4 && /\bNo SW\b/i.test(errorText)) {
