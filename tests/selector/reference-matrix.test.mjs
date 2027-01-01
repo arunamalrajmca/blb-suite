@@ -60,6 +60,13 @@ test("dedicated reference specs remain covered by individual or batched matrix e
   }
 });
 
+test("active sender focus-race regression is selected by the browser matrix", () => {
+  const entry = matrix.find(item => item.group === "arbitrary-webpage-selection");
+  assert.ok(entry, "arbitrary webpage selection matrix entry exists");
+  const title = "Show on BLB does not reject an active sender when last-focused-window lookup races";
+  assert.ok(new RegExp(entry.grep).test(title), "active sender race regression is included in the selected test titles");
+});
+
 test("reference matrix group names remain unique", () => {
   const groups = matrix.map(entry => entry.group);
   assert.equal(new Set(groups).size, groups.length);
