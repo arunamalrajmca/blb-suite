@@ -107,7 +107,7 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
-test('250-point Markdown selection completes the real Show on BLB message handoff', async ({ page, extensionStorage, extensionWorker }) => {
+test('long Markdown selection completes the real Show on BLB message handoff', async ({ page, extensionStorage, extensionWorker }) => {
   test.setTimeout(150000);
   await extensionStorage.set({masterEnabled:true});
   const fs = require('fs');
