@@ -3736,6 +3736,77 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     expect(criteria.query).toContain('"a soft answer turneth away wrath"');
   });
 
+
+  test('multi-reference handoff responds before residual analysis and reuses its tab for unique verses', async ({ extensionWorker }) => {
+    const events = await extensionWorker.evaluate(async () => {
+      const originalEnsure = ensureKjvVerseCorpusLoaded;
+      const originalFindMany = findSingleKjvCriteriaQueryMatches;
+      const originalOpenMultiVerse = openBlbMultiVerseRefs;
+      const originalRecordStudy = recordStudyRefs;
+      const originalCriteria = openKjvCriteriaQueryDestination;
+      const events = [];
+      ensureKjvVerseCorpusLoaded = async () => {
+        events.push({type:'corpus-start'});
+        return await originalEnsure();
+      };
+      openBlbMultiVerseRefs = async (refs, active, options) => {
+        events.push({
+          type:'multiverse',
+          urls:refs.map(ref=>ref.url),
+          options:options || null
+        });
+        return {ok:true,count:refs.length,tabIds:[777]};
+      };
+      recordStudyRefs = async () => 0;
+      findSingleKjvCriteriaQueryMatches = async queries => {
+        events.push({type:'criteria-match-start'});
+        await new Promise(resolve=>setTimeout(resolve,80));
+        events.push({type:'criteria-match-finish'});
+        return queries.map(()=>[20,15,1]);
+      };
+      openKjvCriteriaQueryDestination = async query => {
+        events.push({type:'criteria-destination',query});
+        return {ok:true};
+      };
+      try {
+        await openSharedSelectionAction({
+          tabId:123,
+          tabUrl:'https://substack.com/inbox/post/221616042',
+          text:'Romans 6:23 and John 3:16. A soft answer turneth away wrath.',
+          behavior:{activeIfNew:true,activateExisting:true},
+          onReferenceHandoff:response=>events.push({type:'early-ack',response})
+        });
+        return events;
+      } finally {
+        ensureKjvVerseCorpusLoaded = originalEnsure;
+        findSingleKjvCriteriaQueryMatches = originalFindMany;
+        openBlbMultiVerseRefs = originalOpenMultiVerse;
+        recordStudyRefs = originalRecordStudy;
+        openKjvCriteriaQueryDestination = originalCriteria;
+      }
+    });
+
+    const initialOpenIndex = events.findIndex(event=>event.type==='multiverse');
+    const acknowledgementIndex = events.findIndex(event=>event.type==='early-ack');
+    const corpusIndex = events.findIndex(event=>event.type==='corpus-start');
+    const matcherIndex = events.findIndex(event=>event.type==='criteria-match-start');
+    const updateOpen = events.filter(event=>event.type==='multiverse')[1];
+    const criteria = events.find(event=>event.type==='criteria-destination');
+    expect(initialOpenIndex).toBeGreaterThanOrEqual(0);
+    expect(acknowledgementIndex).toBeGreaterThan(initialOpenIndex);
+    expect(corpusIndex).toBeGreaterThan(acknowledgementIndex);
+    expect(matcherIndex).toBeGreaterThan(acknowledgementIndex);
+    expect(events[acknowledgementIndex].response.residualProcessingPending).toBe(true);
+    expect(updateOpen).toBeDefined();
+    expect(updateOpen.options.preferredTabIds).toEqual([777]);
+    expect(updateOpen.urls).toEqual(expect.arrayContaining([
+      expect.stringContaining('/kjv/rom/6/23/'),
+      expect.stringContaining('/kjv/jhn/3/16/'),
+      expect.stringContaining('/kjv/pro/15/1/')
+    ]));
+    expect(criteria).toBeDefined();
+  });
+
 });
 
   test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
