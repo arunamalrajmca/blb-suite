@@ -8033,7 +8033,8 @@ async function openSharedSelectionAction({
   contextualReferenceResolved = false,
   directUrl = '',
   documentId = null,
-  expectedStudySessionId = undefined
+  expectedStudySessionId = undefined,
+  onReferenceHandoff = null
 }) {
   if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
     const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
@@ -8110,11 +8111,14 @@ async function openSharedSelectionAction({
       expectedStudySessionId
     );
     const result = await openBlbMultiVerseRefs(contextualReference.refs, !!behavior.activeIfNew || !!behavior.activateExisting);
+    if (typeof onReferenceHandoff === 'function' && result?.ok) {
+      onReferenceHandoff({...result, contextual:true, multiVerse:true, residualProcessingPending:false});
+    }
     await studyCapture;
     return {...result, contextual:true, multiVerse:true};
   }
   if (contextualReference?.url && selectedRefs.length < 2) {
-    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId);
+    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId, onReferenceHandoff);
     return {ok:true, contextual:true};
   }
 
@@ -8132,7 +8136,7 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
-  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onReferenceHandoff);
   return {ok:true};
 }
 
