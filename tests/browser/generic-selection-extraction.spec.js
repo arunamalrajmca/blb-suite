@@ -2485,3 +2485,22 @@ test('generic discovery indexes only KJV bigrams present in the selected residua
   expect(result.diagnostics.indexedBigramPostingCount).toBeGreaterThanOrEqual(result.diagnostics.indexedBigramCount);
   expect(result.phrases).toContain('"the just shall live by faith"');
 });
+
+test('single-word residual selection skips KJV bigram index construction', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvPhraseIndexLoaded();
+    const discovered = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+      'grace',
+      KJV_CORPUS_VERSES,
+      self.KJV_CORPUS_WORD_VERSE_INDEX,
+      []
+    );
+    return discovered.diagnostics;
+  });
+
+  expect(result.sourceBigramCount).toBe(0);
+  expect(result.indexedBigramCount).toBe(0);
+  expect(result.indexedBigramPostingCount).toBe(0);
+  expect(result.candidateCount).toBe(0);
+});
