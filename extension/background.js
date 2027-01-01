@@ -6675,7 +6675,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     try {
       return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
     } catch (error) {
-      console.warn('Residual Criteria verse-coverage qualification failed.', error);
+      console.warn('Residual Criteria exact-KJV qualification failed.', error);
       return [];
     }
   };
