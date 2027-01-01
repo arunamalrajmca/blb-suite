@@ -132,14 +132,7 @@ test('generic classifier preserves an independent KJV clause alongside an explic
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
     let residual = selection;
     for (const label of [...new Set(refs.map(ref => String(ref?.text || '').trim()).filter(Boolean))]) {
-      const escaped = label.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    const decision = await classifySelectionForBlb(selection);
-    const directQuery = await extractKjvPassageSearchQuery(
-      'The just shall live by faith',
-      [],
-      {allowResidualProseTerms:true}
-    );
-    return {decision,directQuery};
-');
+      const escaped = label.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
       residual = residual.replace(new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'gi'), ' ');
     }
     residual = normalizeMixedReferenceResidualText(residual);
