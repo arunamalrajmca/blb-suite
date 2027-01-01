@@ -7532,7 +7532,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     if (typeof onReferenceHandoff === 'function') {
       onReferenceHandoff({
         ok:true,
-        multiVerse:true,
+        multiVerse:!initialMultiVerseOpen.chapterRange && !initialMultiVerseOpen.singleVerse,
+        referenceHandoff:true,
         count:Number(initialMultiVerseOpen.count || combinedRefs.length),
         tabIds:initialMultiVerseTabIds,
         residualProcessingPending:true
