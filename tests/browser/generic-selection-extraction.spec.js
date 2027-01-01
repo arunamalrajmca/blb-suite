@@ -188,7 +188,7 @@ test('single explicit reference uses generic discovery for independent residual 
   expect(result.kjvPassageQuery).toContain('for thy pleasure they are and were created');
 });
 
-test('single-reference handoff resolves residual wording before choosing its destination', async ({ extensionWorker }) => {
+test('single-reference handoff opens the explicit reference before independent residual extraction', async ({ extensionWorker }) => {
   const events = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const events = [];
@@ -217,9 +217,9 @@ test('single-reference handoff resolves residual wording before choosing its des
     }
   });
 
-  expect(events.indexOf('generic-discovery')).toBeGreaterThanOrEqual(0);
-  expect(events.indexOf('reference-open')).toBeGreaterThan(events.indexOf('generic-discovery'));
-  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('reference-open'));
+  expect(events.indexOf('reference-open')).toBeGreaterThanOrEqual(0);
+  expect(events.indexOf('generic-discovery')).toBeGreaterThan(events.indexOf('reference-open'));
+  expect(events.indexOf('criteria-open')).toBeGreaterThan(events.indexOf('generic-discovery'));
 });
 
 test('250-point Substack selection cited-verse exclusion completes without blocking the worker', async ({ extensionWorker }) => {
