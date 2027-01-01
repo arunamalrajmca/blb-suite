@@ -6673,7 +6673,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   if (typeof qualifyTerms !== 'function') return null;
   const qualify = async terms => {
     try {
-      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
     } catch (error) {
       console.warn('Residual Criteria verse-coverage qualification failed.', error);
       return [];
@@ -6701,7 +6701,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   let result;
   try {
-    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining only qualified Criteria terms.', error);
     logExtractionSummary();
@@ -6733,9 +6733,9 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     return null;
   }
 
-  // The final Criteria set contains only exact KJV phrases with multiple
-  // matches, none of which are already represented by the extracted
-  // MultiVerse references. Prefer specific phrases within the existing cap.
+  // The final Criteria set contains exact KJV phrases independently of
+  // MultiVerse coverage. A verse may legitimately appear in both destinations.
+  // Prefer specific phrases within the existing cap.
   // Preserve the first qualified legacy term as the established search
   // anchor, then let generic KJV phrases compete for the remaining slots.
   // Without this reservation, longer generic phrases can fill the entire cap
@@ -7556,7 +7556,6 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     }
 
     let multiverseRefs = combinedRefs;
-    let residualVerseAdded = false;
     for (const uniqueResidualMatch of uniqueResidualMatches) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
       const chapter = Number(uniqueResidualMatch[1]);
@@ -7575,7 +7574,6 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         url,
         text:residualText
       }];
-      residualVerseAdded = true;
     }
 
     // Submit exactly one MultiVerse request containing the explicit citations
@@ -7589,11 +7587,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await referenceOpen;
     await studyCapture;
 
-    // When an independently validated residual phrase uniquely identifies a
-    // verse, it is already included in MultiVerse and must not also create a
-    // redundant Criteria destination. Otherwise retain the full authored-prose
-    // Criteria query, even when individual short clauses are ambiguous.
-    if (!residualVerseAdded && residualCriteriaQuery) {
+    // Criteria Search is independent of MultiVerse. Even when a unique residual
+    // verse is also folded into the MultiVerse request, retain the Criteria
+    // destination rather than suppressing one result path because of the other.
+    if (residualCriteriaQuery) {
       // In a multi-reference selection the unique residual verse, when
       // present, has already been folded into MultiVerse. Keep this distinct
       // Criteria destination on the full authored-prose query instead of
