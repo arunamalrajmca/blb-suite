@@ -19,7 +19,6 @@ async function submitSelection(page, extensionWorker, selectionId, requestedText
   await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
     if (route.request().method() === 'POST') {
       submittedPayloads.push(new URLSearchParams(route.request().postData() || '').get('mvText') || '');
-      resolveFirstPost(submittedPayloads[0]);
     }
     await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>POST captured</body></html>'});
   });
