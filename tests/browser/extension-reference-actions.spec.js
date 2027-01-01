@@ -3655,7 +3655,8 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
       const corpus = [
         [1,1,1,'the sons of God'],
         [1,1,2,'the sons'],
-        [1,1,3,'of God']
+        [1,1,3,'of God'],
+        [1,1,4,'for God so loved the world, that he gave his only begotten Son']
       ];
       const originalCaseCorpus = self.KJV_CORPUS_ORIGINAL_CASE;
       self.KJV_CORPUS_ORIGINAL_CASE = corpus;
@@ -3666,11 +3667,17 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
         const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
           'the sons of God; the sons', corpus, null
         );
+        const commaSeparated = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+          'For God so loved the world, that he gave his only begotten Son.',
+          corpus,
+          null
+        );
         const shortPhrase = independent.candidates.find(item => item.criteriaQuery === '"the sons"');
         return {
           embedded:embedded.candidates.map(item=>item.criteriaQuery),
           independent:independent.candidates.map(item=>item.criteriaQuery),
-          independentMatches:shortPhrase?.matchingVerses.map(item=>item.id).sort() || []
+          independentMatches:shortPhrase?.matchingVerses.map(item=>item.id).sort() || [],
+          commaSeparated:commaSeparated.candidates.map(item=>item.criteriaQuery)
         };
       } finally {
         self.KJV_CORPUS_ORIGINAL_CASE = originalCaseCorpus;
@@ -3682,6 +3689,11 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     expect(occurrenceResult.independent).toContain('"the sons"');
     expect(occurrenceResult.independent).not.toContain('"of god"');
     expect(occurrenceResult.independentMatches).toEqual(['1:1:1','1:1:2']);
+    expect(occurrenceResult.commaSeparated).toEqual(expect.arrayContaining([
+      '"for god so loved the world that he gave his only begotten son"',
+      '"for god so loved the world"',
+      '"that he gave his only begotten son"'
+    ]));
 
     const destinationResult = await extensionWorker.evaluate(async () => {
       await ensureKjvVerseCorpusLoaded();
