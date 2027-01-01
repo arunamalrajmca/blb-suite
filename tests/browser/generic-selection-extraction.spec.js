@@ -132,7 +132,7 @@ test('generic classifier preserves an independent KJV clause alongside an explic
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
     let residual = selection;
     for (const label of [...new Set(refs.map(ref => String(ref?.text || '').trim()).filter(Boolean))]) {
-      const escaped = label.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+      const escaped = label.replace(/ /g, '\\s+');
       residual = residual.replace(new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'gi'), ' ');
     }
     residual = normalizeMixedReferenceResidualText(residual);
