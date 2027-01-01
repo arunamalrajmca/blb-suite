@@ -7887,6 +7887,9 @@ async function openSharedSelectionAction({
       openBlbDestination(contextualReference.url, !!behavior.activeIfNew, !!behavior.activateExisting),
       studyRef ? recordStudyRefs([studyRef], expectedStudySessionId) : Promise.resolve()
     ]);
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:false});
+    }
     return {ok:true, contextual:true, compactChapter:true};
   }
 
@@ -7897,6 +7900,9 @@ async function openSharedSelectionAction({
     );
     const result = await openBlbMultiVerseRefs(contextualReference.refs, !!behavior.activeIfNew || !!behavior.activateExisting);
     await studyCapture;
+    if (typeof onReferenceHandoff === 'function' && result?.ok) {
+      onReferenceHandoff({...result,contextual:true,multiVerse:true,referenceHandoff:true,residualProcessingPending:false});
+    }
     return {...result, contextual:true, multiVerse:true};
   }
   if (contextualReference?.url && selectedRefs.length < 2) {
@@ -7907,7 +7913,7 @@ async function openSharedSelectionAction({
   if (!direct && !strong && selectedRefs.length < 2 && contextualReferenceResolved !== true) {
     const contextualRef = await getContextualSelectionReference(tabId, text, documentId);
     if (contextualRef?.url) {
-      await openSelectedPdfBibleRefs(text, behavior, contextualRef, expectedStudySessionId);
+      await openSelectedPdfBibleRefs(text, behavior, contextualRef, expectedStudySessionId, onReferenceHandoff);
       return {ok:true, contextual:true};
     }
   }
