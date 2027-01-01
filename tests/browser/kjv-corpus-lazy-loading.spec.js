@@ -646,7 +646,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('"For God so loved the world"', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
