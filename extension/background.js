@@ -4446,9 +4446,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           // selection (for example, "2 Timothy is Paul's letter"). Preserve
           // that word as a quoted Criteria search instead of rejecting it as
           // an incomplete book name or resolving it to the numbered book.
-          await ensureKjvCorpusWordIndexLoaded();
           const word = normalizeOmniboxSearchPhrase(criteriaSearchText);
-          if (!/^[a-z]+$/.test(word) || !KJV_CORPUS_WORD_INDEX.has(word)) {
+          if (!/^[a-z]+$/.test(word) || !(await isKjvVocabularySelection(word))) {
             sendResponse({ok:false, reason:'invalid-numbered-book-search'});
             return true;
           }
