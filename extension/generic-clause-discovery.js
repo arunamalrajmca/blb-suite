@@ -262,27 +262,7 @@
     async function findMatchingSpans(unit) {
       const sourceWords=words(unit);
       if(sourceWords.length<2) return [];
-      const sourceText=String(unit||'').replace(/’/g,"'");
-      const sourceTokenRanges=[];
-      const sourceTokenPattern=/[a-z0-9'-]+/gi;
-      let sourceTokenMatch;
-      while((sourceTokenMatch=sourceTokenPattern.exec(sourceText))) {
-        sourceTokenRanges.push({
-          start:sourceTokenMatch.index,
-          end:sourceTokenMatch.index+sourceTokenMatch[0].length
-        });
-      }
-      const hasClauseSeparator=gap=>/[,;:]|\b(?:and|or)\b/i.test(gap);
-      const hasClauseBoundaryAtStart=index=>{
-        if(index<=0 || index>=sourceTokenRanges.length) return false;
-        const gap=sourceText.slice(sourceTokenRanges[index-1].end,sourceTokenRanges[index].start);
-        return hasClauseSeparator(gap) || sourceWords[index-1]==='and' || sourceWords[index-1]==='or';
-      };
-      const hasClauseBoundaryAtEnd=index=>{
-        if(index<=0 || index>=sourceTokenRanges.length) return false;
-        const gap=sourceText.slice(sourceTokenRanges[index-1].end,sourceTokenRanges[index].start);
-        return hasClauseSeparator(gap) || sourceWords[index]==='and' || sourceWords[index]==='or';
-      };
+      // Selected-text punctuation is not a clause-boundary authority.
       // Count source bigrams examined, independently of whether any exact KJV
       // phrase is found. This keeps evaluation diagnostics meaningful for a
       // genuine zero-match result.
@@ -466,8 +446,9 @@
         // independent occurrence. A separator after the phrase is not enough:
         // it must not preserve an embedded tail such as "of God" from
         // "the sons of God;".
-        const hasIndependentClauseBoundary = hasClauseBoundaryAtStart(span.start);
-        if(!hasIndependentClauseBoundary && span.end<=greatestEnd) continue;
+        // Keep maximal exact spans without consulting selected-text punctuation.
+        // Shorter clauses are added only when the matched KJV verse marks them.
+        if(span.end<=greatestEnd) continue;
         maximal.push(span);
         greatestEnd=Math.max(greatestEnd,span.end);
       }
@@ -530,56 +511,7 @@
       // Discover all separator clauses before validating. This deduplicates
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
-      // Recreate source-unit boundary checks in this scope. The matching-span
-      // helper has its own local closures; separator filtering must not rely
-      // on those inaccessible bindings.
-      const boundarySourceText=String(unit||'').replace(/’/g,"'");
-      const boundarySourceWords=words(unit);
-      const boundarySourceTokenRanges=[];
-      const boundarySourceTokenPattern=/[a-z0-9'-]+/gi;
-      let boundaryTokenMatch;
-      while((boundaryTokenMatch=boundarySourceTokenPattern.exec(boundarySourceText))) {
-        boundarySourceTokenRanges.push({
-          start:boundaryTokenMatch.index,
-          end:boundaryTokenMatch.index+boundaryTokenMatch[0].length
-        });
-      }
-      const hasClauseSeparator=gap=>/[,;:]|\b(?:and|or)\b/i.test(gap);
-      const hasClauseBoundaryAtStart=index=>{
-        if(index<=0 || index>=boundarySourceTokenRanges.length) return false;
-        const gap=boundarySourceText.slice(boundarySourceTokenRanges[index-1].end,boundarySourceTokenRanges[index].start);
-        return hasClauseSeparator(gap) || boundarySourceWords[index-1]==='and' || boundarySourceWords[index-1]==='or';
-      };
-      const hasClauseBoundaryAtEnd=index=>{
-        if(index<=0 || index>=boundarySourceTokenRanges.length) return false;
-        const gap=boundarySourceText.slice(boundarySourceTokenRanges[index-1].end,boundarySourceTokenRanges[index].start);
-        return hasClauseSeparator(gap) || boundarySourceWords[index]==='and' || boundarySourceWords[index]==='or';
-      };
       const separatorClauses=new Set();
-      const spanStarts=[],greatestEndsByStart=[];
-      let greatestSpanEnd=-1;
-      for(const span of spans) {
-        greatestSpanEnd=Math.max(greatestSpanEnd,span.end);
-        spanStarts.push(span.start);
-        greatestEndsByStart.push(greatestSpanEnd);
-      }
-      const isContainedByLongerSpan=(start,end)=>{
-        // A punctuation/conjunction boundary marks an independent clause even
-        // when its token range lies inside a longer normalized phrase.
-        if(hasClauseBoundaryAtStart(start) || hasClauseBoundaryAtEnd(end)) return false;
-        let low=0,high=spanStarts.length;
-        while(low<high) {
-          const middle=(low+high)>>1;
-          if(spanStarts[middle]<start) low=middle+1;
-          else high=middle;
-        }
-        // Any earlier-starting span that reaches this end contains the
-        // occurrence, including a suffix with the same end coordinate.
-        if(low>0 && greatestEndsByStart[low-1]>=end) return true;
-        // Spans are sorted by descending end for equal starts, so the first
-        // span at this start is the longest same-start containment candidate.
-        return low<spanStarts.length && spanStarts[low]===start && spans[low].end>end;
-      };
       if(matchedVerses.size) {
         // The relevance corpus is punctuation-normalized for compact indexing.
         // Separator expansion must use the authoritative KJV verse wording,
@@ -594,9 +526,9 @@
         // source positions are not exclusive: the same occurrence can support
         // multiple distinct exact KJV clauses.
         for(const occurrence of separatorOccurrences) {
-          if(!isContainedByLongerSpan(occurrence.start,occurrence.end)) {
-            separatorClauses.add(occurrence.text);
-          }
+          // KJV-delimited clauses are eligible regardless of selected-text
+          // punctuation. Exact source occurrence matching remains required.
+          separatorClauses.add(occurrence.text);
         }
       }
       separatorExpansionCount+=separatorClauses.size;
