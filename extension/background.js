@@ -7558,11 +7558,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await referenceOpen;
     await studyCapture;
 
-    // Preserve residual Criteria Search whenever exact KJV prose phrases
-    // were discovered. A uniquely resolved clause may also be included in
-    // MultiVerse, but must not suppress the authored-prose search: the full OR
-    // query can contain additional independently valid phrases.
-    if (residualCriteriaQuery) {
+    // When an independently validated residual phrase uniquely identifies a
+    // verse, it is already included in MultiVerse and must not also create a
+    // redundant Criteria destination. Otherwise retain the full authored-prose
+    // Criteria query, even when individual short clauses are ambiguous.
+    if (!residualVerseAdded && residualCriteriaQuery) {
       // In a multi-reference selection the unique residual verse, when
       // present, has already been folded into MultiVerse. Keep this distinct
       // Criteria destination on the full authored-prose query instead of
