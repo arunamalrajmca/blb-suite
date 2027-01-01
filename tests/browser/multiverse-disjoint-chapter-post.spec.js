@@ -1463,14 +1463,21 @@ test('ambiguous mixed-reference residual wording retains the classifier Criteria
   expect(actualQuery).not.toMatch(/\\+\\+\\+|\\(\\s*\\)/);
 });
 
-test('unique mixed-reference residual wording is included in the single MultiVerse request', async ({ extensionWorker }) => {
+test('unique mixed-reference residual wording stays in Criteria and out of MultiVerse', async ({ extensionWorker }) => {
   const selection = 'Romans 3:23 and John 3:16 — young man named Eutychus';
   const result = await captureMixedReferenceDestinations(extensionWorker, selection);
   expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.destinations.filter(item => item.url.includes('Criteria='))).toHaveLength(0);
-  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/act/20/9/')
+  const explicitUrls = result.multiVerseCalls[0][0].map(ref => ref.url);
+  expect(explicitUrls).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/3/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
   ]));
+  expect(explicitUrls).toHaveLength(2);
+  const criteria = result.destinations.find(item => item.url.includes('Criteria='));
+  expect(criteria).toBeTruthy();
+  const actualQuery = mixedReferenceCriteriaQueryFromUrl(criteria.url);
+  expect(actualQuery).toContain('young man named eutychus');
+  expect(actualQuery).toBe(result.classifierQuery);
   expect(result.destinations.filter(item => /\/kjv\/act\/20\/9\/$/.test(item.url))).toHaveLength(0);
 });
 
