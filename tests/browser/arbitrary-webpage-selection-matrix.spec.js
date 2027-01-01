@@ -212,16 +212,28 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
       });
     }, SOURCE_URL);
 
-    // The fixture's initial helper injects the current document directly.
-    // Register the same persistent document-start script that the real
-    // per-site preference/host-permission lifecycle installs before reload.
-    const registered = await extensionWorker.evaluate(async url => {
+    // Do not repair registration inside this test. The normal fixture setup
+    // must already have installed the persistent document-start registration;
+    // otherwise this reload would pass only because the test repaired the
+    // production lifecycle immediately beforehand.
+    const registration = await extensionWorker.evaluate(async url => {
       const [tab] = await chrome.tabs.query({url});
-      return Number.isInteger(tab?.id)
-        ? registerRuntimeContentScriptForPattern(tab)
-        : false;
+      if (!Number.isInteger(tab?.id)) return null;
+      const pattern = originPatternForUrl(tab.url);
+      const id = runtimeContentScriptIdForPattern(pattern);
+      const [script] = await chrome.scripting.getRegisteredContentScripts({ids:[id]});
+      return script ? {
+        matches:script.matches,
+        js:script.js,
+        runAt:script.runAt,
+        persistAcrossSessions:script.persistAcrossSessions
+      } : null;
     }, SOURCE_URL);
-    expect(registered).toBe(true);
+    expect(registration).not.toBeNull();
+    expect(registration.matches).toContain(SOURCE_ORIGIN);
+    expect(registration.js).toContain('content.js');
+    expect(registration.runAt).toBe('document_start');
+    expect(registration.persistAcrossSessions).toBe(true);
 
     // A real document reload must discard the stale isolated-world context
     // and install a fresh Show on BLB listener. Verify the recovery, not only
