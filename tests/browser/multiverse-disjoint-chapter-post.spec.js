@@ -116,7 +116,7 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
     path.join(__dirname, '../../docs/research/holy-spirit-250-point-source.md'),
     'utf8'
   );
-  const selection = markdown.slice(markdown.search(/^1\\. /m)).trim();
+  const selection = markdown.slice(markdown.search(/^1\. /m)).trim();
   expect(selection).toContain('250.');
   expect(selection.length).toBeGreaterThan(23000);
   const submittedPayloads = [];
