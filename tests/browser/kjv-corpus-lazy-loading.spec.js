@@ -673,7 +673,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('For God so loved the world', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
@@ -699,7 +699,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('the Lord said', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
@@ -747,7 +747,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         type: decision.type,
         referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
         kjvPassageQuery: String(decision.kjvPassageQuery || ''),
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
       };
     });
@@ -765,7 +765,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       return {
         valid: !!decision.valid,
         referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
           && !!KJV_CORPUS_WORD_VERSE_INDEX,
         hasKjvPassageQuery: !!decision.kjvPassageQuery
@@ -833,7 +833,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       const differentVerseOr = await findSingleKjvCriteriaQueryMatch('"Eutychus" OR "all scripture is given by inspiration of God"');
       const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
       const resolverCorpusState = {
-        verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        verseEntriesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX,
         phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
       };
