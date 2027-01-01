@@ -1021,6 +1021,7 @@ async function findSingleKjvCriteriaQueryMatches(values) {
   if (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' &&
       KJV_CORPUS_WORD_VERSE_INDEX && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object') {
     const resolved = new Map();
+    const fallbackStates = [];
     for (const state of states) {
       let soleMatch = null;
       for (const term of state.terms) {
@@ -1073,6 +1074,56 @@ async function findSingleKjvCriteriaQueryMatches(values) {
         soleMatch = termMatch;
       }
       resolved.set(state, state.ambiguous ? null : soleMatch);
+      if (!state.ambiguous && !soleMatch) fallbackStates.push(state);
+    }
+
+    // The word index is an accelerator, not the authority. If it yields no
+    // candidate for a query (for example, a stale/incomplete posting entry),
+    // verify only those unresolved states against the canonical verse corpus.
+    // Share one corpus pass across all unresolved queries and preserve the
+    // same exact-phrase and uniqueness rules as the indexed path.
+    if (fallbackStates.length) {
+      const fallback = new Map(fallbackStates.map(state => [
+        state,
+        {matches:state.terms.map(() => null),counts:state.terms.map(() => 0),ambiguous:false}
+      ]));
+      for (const entry of KJV_CORPUS_VERSES) {
+        if (!entry) continue;
+        const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+        for (const state of fallbackStates) {
+          const result = fallback.get(state);
+          if (result.ambiguous) continue;
+          for (let i = 0; i < state.terms.length; i++) {
+            if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+            result.counts[i]++;
+            if (result.counts[i] > 1) {
+              result.ambiguous = true;
+              break;
+            }
+            result.matches[i] = entry;
+          }
+        }
+        if (fallbackStates.every(state => fallback.get(state).ambiguous)) break;
+      }
+      for (const state of fallbackStates) {
+        const result = fallback.get(state);
+        if (result.ambiguous) {
+          resolved.set(state, null);
+          continue;
+        }
+        let soleMatch = null;
+        for (const match of result.matches) {
+          if (!match) continue;
+          if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+              Number(soleMatch[1]) !== Number(match[1]) ||
+              Number(soleMatch[2]) !== Number(match[2]))) {
+            soleMatch = null;
+            break;
+          }
+          soleMatch = match;
+        }
+        resolved.set(state, soleMatch);
+      }
     }
     return resultStates.map(state => state ? (resolved.get(state) || null) : null);
   }
