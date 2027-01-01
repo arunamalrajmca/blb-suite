@@ -191,63 +191,24 @@
     return verses.length ? {start:0,end:phraseWords.length,length:phraseWords.length,text:phraseWords.join(' '),verses} : null;
   }
 
-  function getExcludedVerseIds(kjvVerses, excludedVerseRefs = []) {
-    const ids = new Set();
-    const rangesByChapter = new Map();
-    for (const ref of Array.isArray(excludedVerseRefs) ? excludedVerseRefs : []) {
-      const book = Number(ref?.bookNumber);
-      const chapter = Number(ref?.chapter);
-      const from = ref?.from == null ? 1 : Number(ref.from);
-      const to = ref?.to == null ? (ref?.from == null ? Number.MAX_SAFE_INTEGER : from) : Number(ref.to);
-      if (!Number.isInteger(book) || !Number.isInteger(chapter) ||
-          !Number.isInteger(from) || !(Number.isInteger(to) || to === Number.MAX_SAFE_INTEGER)) continue;
-      // KJV chapter numbers are all below 1000, so this numeric composite key
-      // is collision-free for the canonical book/chapter pair.
-      const key = book * 1000 + chapter;
-      let ranges = rangesByChapter.get(key);
-      if (!ranges) {
-        ranges = [];
-        rangesByChapter.set(key, ranges);
-      }
-      ranges.push([from, to]);
-    }
-    if (!rangesByChapter.size) return ids;
-    // Scan the corpus once rather than rescanning all 31,102 verses for every
-    // MultiVerse reference. The numeric key avoids per-verse string allocation.
-    for (const verse of kjvVerses) {
-      const ranges = rangesByChapter.get(Number(verse?.[0]) * 1000 + Number(verse?.[1]));
-      if (!ranges) continue;
-      const verseNumber = Number(verse?.[2]);
-      for (const [from, to] of ranges) {
-        if (verseNumber >= from && verseNumber <= to) {
-          ids.add(String(verse[0])+':'+String(verse[1])+':'+String(verse[2]));
-          break;
-        }
-      }
-    }
-    return ids;
-  }
-
-  async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {
+  async function qualifyCriteriaTerms(terms, kjvVerses, wordVerseIndex = null) {
     const indexedContext = createIndexedRelevanceContext(kjvVerses, wordVerseIndex);
-    const excludedIds = getExcludedVerseIds(kjvVerses, excludedVerseRefs);
     const qualified = [];
     for (const rawTerm of Array.isArray(terms) ? terms : []) {
       const term = words(rawTerm).join(' ');
       if (!term || qualified.some(item => item.term === term)) continue;
       const relevance = await validateKjvRelevance(term, kjvVerses, indexedContext);
       if (!relevance || words(relevance.text).join(' ') !== term) continue;
-      const matchingVerseIds = relevance.verses.map(verse => verse.id);
-      // Reject only when every exact KJV match is already represented in
-      // MultiVerse. A single uncovered match is still useful Criteria material;
-      // partially overlapping multi-hit results also remain eligible.
-      if (!matchingVerseIds.length || matchingVerseIds.every(id => excludedIds.has(id))) continue;
+      if (!relevance.verses.length) continue;
+      // Criteria qualification is independent of MultiVerse coverage. A verse
+      // may legitimately appear in both result paths; neither path suppresses
+      // matches discovered by the other.
       qualified.push({term, matchingVerses:relevance.verses});
     }
     return qualified;
   }
 
-  async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null, excludedVerseRefs = []) {
+  async function discoverGenericClauseCandidates(residualText, kjvVerses, wordVerseIndex = null) {
     const source=String(residualText||'').trim();
     if(!source || !Array.isArray(kjvVerses)) return {source,units:[],unitEvaluations:[],candidates:[],diagnostics:{ready:false}};
     normalizedKjvVerses=null;
@@ -264,7 +225,6 @@
     const indexedBigramPositionIndex=indexedContext
       ? await getKjvBigramVersePositionIndex(kjvVerses,sourceBigramKeys)
       : null;
-    const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
     const separatorValidationCache=new Map();
     const byQuery=new Map();
     const diagnosticMatchesByQuery=new Map();
@@ -274,16 +234,9 @@
     const addCandidate=(phrase,unit,index,kind,relevance)=>{
       if(!relevance?.verses?.length) return;
       const criteriaQuery='"'+relevance.text+'"';
-      // Record exact KJV relevance before MultiVerse coverage filtering so
-      // diagnostics distinguish "no KJV match" from "all matches covered".
       if(!diagnosticMatchesByQuery.has(criteriaQuery)) {
-        const fullyCovered=relevance.verses.every(verse=>excludedVerseIds.has(verse.id));
-        diagnosticMatchesByQuery.set(criteriaQuery,{
-          multiVerse:relevance.verses.length>1,
-          rejectedByMultiVerseCoverage:relevance.verses.length>1 && fullyCovered
-        });
+        diagnosticMatchesByQuery.set(criteriaQuery,{multiVerse:relevance.verses.length>1});
       }
-      if(relevance.verses.every(verse=>excludedVerseIds.has(verse.id))) return;
       const existing=byQuery.get(criteriaQuery);
       if(existing) {
         for(const verse of relevance.verses) if(!existing.matchingVerses.some(item=>item.id===verse.id)) existing.matchingVerses.push(verse);
@@ -314,6 +267,19 @@
       // genuine zero-match result.
       evaluatedPhraseCount+=sourceWords.length-1;
       const found=new Map();
+      const addFoundSpan=(text,start,end,verse)=>{
+        const key=start+':'+end+':'+text;
+        let item=found.get(key);
+        if(!item) {
+          item={text,start,end,verses:[],verseIds:new Set()};
+          found.set(key,item);
+        }
+        const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+        if(!item.verseIds.has(id)) {
+          item.verseIds.add(id);
+          item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+        }
+      };
       if(indexedContext) {
         // Index source bigrams once. Their posting intersections identify the
         // verses worth inspecting; each such verse is then scanned only once,
@@ -341,7 +307,9 @@
           const contextStart=Math.max(0,sourceStart-maxVerseWordCount);
           const contextEnd=Math.min(sourceWords.length,sourceStart+maxVerseWordCount+2);
           const contextSignature=sourceWords.slice(contextStart,contextEnd).join(separator);
-          if(!distinctStarts.has(contextSignature)) distinctStarts.set(contextSignature,sourceStart);
+          let starts=distinctStarts.get(contextSignature);
+          if(!starts) {starts=[];distinctStarts.set(contextSignature,starts);}
+          starts.push(sourceStart);
         }
         const verseWordsCache=new Map();
         for(const [key,distinctStarts] of distinctSourceStartsByBigram) {
@@ -357,19 +325,18 @@
               verseWords=indexedContext.getVerseWords(verseIndex);
               verseWordsCache.set(verseIndex,verseWords);
             }
-            for(const sourceStart of distinctStarts.values()) {
-              if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
-              let left=0;
-              while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
-                sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
-              let right=2;
-              while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
-                sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
-              const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
-              let item=found.get(text);
-              if(!item) {item={text,start:sourceStart-left,end:sourceStart+right,verses:[],verseIds:new Set()};found.set(text,item);}
-              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-              if(!item.verseIds.has(id)) {item.verseIds.add(id);item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});}
+            for(const sourceStarts of distinctStarts.values()) {
+              for(const sourceStart of sourceStarts) {
+                if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
+                let left=0;
+                while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
+                  sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
+                let right=2;
+                while(sourceStart+right<sourceWords.length && verseStart+right<verseWords.length &&
+                  sourceWords[sourceStart+right]===verseWords[verseStart+right]) right++;
+                const text=sourceWords.slice(sourceStart-left,sourceStart+right).join(' ');
+                addFoundSpan(text,sourceStart-left,sourceStart+right,verse);
+              }
             }
           }
         }
@@ -388,10 +355,7 @@
                 sourceWords[sourceStart+length]===verseWords[verseStart+length]) length++;
               if(length<2) continue;
               const text=sourceWords.slice(sourceStart,sourceStart+length).join(' ');
-              let item=found.get(text);
-              if(!item) {item={text,start:sourceStart,end:sourceStart+length,verses:[]};found.set(text,item);}
-              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+              addFoundSpan(text,sourceStart,sourceStart+length,verse);
             }
           }
         }
@@ -415,15 +379,21 @@
                 sourceWords[sourceStart+length]===verseWords[verseStart+length]) length++;
               if(length<2) continue;
               const text=sourceWords.slice(sourceStart,sourceStart+length).join(' ');
-              let item=found.get(text);
-              if(!item) {item={text,start:sourceStart,end:sourceStart+length,verses:[]};found.set(text,item);}
-              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
-              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+              addFoundSpan(text,sourceStart,sourceStart+length,verse);
             }
           }
         }
       }
-      return [...found.values()];
+      const spans=[...found.values()];
+      // A shorter exact KJV phrase must not be manufactured from a source
+      // occurrence already covered by a longer exact phrase. Keep occurrence
+      // coordinates until this pruning is complete so an independent
+      // occurrence of the shorter phrase remains eligible.
+      const maximal=spans.filter(span=>!spans.some(other=>
+        other!==span && other.start<=span.start && other.end>=span.end &&
+        (other.start<span.start || other.end>span.end)
+      ));
+      return maximal.map(({verseIds,...span})=>span);
     }
 
     // A separator creates additional clause candidates only when it occurs
@@ -522,7 +492,9 @@
       grammaticalClauseCount:0,kjvRelevantClauseCount:exactKjvMatchCount,
       singleVerseMatchCount:candidates.filter(item=>item.matchingVerses.length===1).length,
       multiVerseClauseCount:[...diagnosticMatchesByQuery.values()].filter(item=>item.multiVerse).length,
-      rejectedByMultiVerseCoverageCount:[...diagnosticMatchesByQuery.values()].filter(item=>item.rejectedByMultiVerseCoverage).length,
+      // Criteria candidates are never rejected because their verses also occur
+      // in MultiVerse. Keep this zero-valued field for diagnostics consumers.
+      rejectedByMultiVerseCoverageCount:0,
       // "Discovered" counts usable candidate phrases after exact-match and
       // MultiVerse-coverage filtering. evaluatedClauseCount/rawCandidateCount
       // preserve the number of maximal spans inspected during extraction.
