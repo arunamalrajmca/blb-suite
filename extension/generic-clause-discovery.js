@@ -462,8 +462,11 @@
       const maximal=[];
       let greatestEnd=-1;
       for(const span of orderedSpans) {
-        const hasIndependentClauseBoundary =
-          hasClauseBoundaryAtStart(span.start) || hasClauseBoundaryAtEnd(span.end);
+        // A phrase that begins after a source clause separator is an
+        // independent occurrence. A separator after the phrase is not enough:
+        // it must not preserve an embedded tail such as "of God" from
+        // "the sons of God;".
+        const hasIndependentClauseBoundary = hasClauseBoundaryAtStart(span.start);
         if(!hasIndependentClauseBoundary && span.end<=greatestEnd) continue;
         maximal.push(span);
         greatestEnd=Math.max(greatestEnd,span.end);

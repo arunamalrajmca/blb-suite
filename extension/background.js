@@ -6189,12 +6189,12 @@ function removeQuotedTextFromSelection(source) {
 }
 
 function normalizeMixedReferenceResidualText(text) {
-  // Reference labels can leave their surrounding conjunction behind:
-  // "Philippians 2:12 and John 3:16 — free gift" becomes
-  // "and — free gift" after the references and cited verse wording are removed.
-  // Strip only boundary connectors and punctuation/symbols; preserve all
-  // conjunctions and special characters inside authored prose.
+  // Removing a citation label from inside parentheses can leave an empty
+  // group such as "( )". Remove only empty grouping pairs; preserve authored
+  // parentheses and all other punctuation around remaining prose.
+  // Boundary connectors can also remain after reference labels are removed.
   return String(text || '')
+    .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, ' ')
     .replace(/^[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+/iu, '')
     .replace(/[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+$/iu, '')
     .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
