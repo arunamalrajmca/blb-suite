@@ -7519,15 +7519,15 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // MultiVerse. Short OR fragments can be unique by coincidence (for
     // example, a three-word phrase), while the authored-prose Criteria query
     // still needs to be shown. Keep the full batch scan, but promote only
-    // literal/quoted phrases of at least five words.
+    // exact literal/quoted phrases of at least four words.
     const longResidualMatches = [];
-    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 5) {
+    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 4) {
       longResidualMatches.push(residualMatchResults[0]);
     }
     const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
     for (let i = 0; i < residualCriteriaClauses.length; i++) {
       const clause = residualCriteriaClauses[i];
-      if (clause.split(/\s+/).filter(Boolean).length >= 5) {
+      if (clause.split(/\s+/).filter(Boolean).length >= 4) {
         longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
       }
     }
