@@ -75,40 +75,38 @@
   }
 
   const KJV_BIGRAM_POSITION_STRIDE = 1024;
-  const kjvBigramPositionIndexCache = new WeakMap();
-  async function getKjvBigramVersePositionIndex(kjvVerses, indexedContext) {
-    const cached = kjvBigramPositionIndexCache.get(kjvVerses);
-    if (cached) return await cached;
-    const pending = (async () => {
-      const index = new Map();
-      const separator = String.fromCharCode(0);
-      let maxVerseWordCount = 0;
-      for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
-        const verseWords = indexedContext.getVerseWords(verseIndex);
-        if (verseWords.length > maxVerseWordCount) maxVerseWordCount = verseWords.length;
-        for (let position = 0; position < verseWords.length - 1; position++) {
-          const key = verseWords[position] + separator + verseWords[position + 1];
-          let postings = index.get(key);
-          if (!postings) {
-            postings = [];
-            index.set(key, postings);
-          }
-          postings.push(verseIndex * KJV_BIGRAM_POSITION_STRIDE + position);
+  async function getKjvBigramVersePositionIndex(kjvVerses, indexedContext, sourceBigramKeys) {
+    // Index only bigrams that actually occur in this selection. A corpus-wide
+    // bigram map retains hundreds of thousands of keys and postings even when
+    // the selected article uses only a small fraction of them. On memory-
+    // constrained MV3 workers that persistent allocation can close the
+    // message channel before Show on BLB responds.
+    const index = new Map();
+    const separator = String.fromCharCode(0);
+    let maxVerseWordCount = 0;
+    let postingCount = 0;
+    for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
+      const verseWords = indexedContext.getVerseWords(verseIndex);
+      if (verseWords.length > maxVerseWordCount) maxVerseWordCount = verseWords.length;
+      for (let position = 0; position < verseWords.length - 1; position++) {
+        const key = verseWords[position] + separator + verseWords[position + 1];
+        if (!sourceBigramKeys.has(key)) continue;
+        let postings = index.get(key);
+        if (!postings) {
+          postings = [];
+          index.set(key, postings);
         }
-        if ((verseIndex & 255) === 255) await yieldToBackgroundEvents();
+        postings.push(verseIndex * KJV_BIGRAM_POSITION_STRIDE + position);
+        postingCount++;
       }
-      // A source match cannot extend farther than the longest KJV verse.
-      // Expose that bound so repeated source contexts can be collapsed safely.
-      index.maxVerseWordCount = maxVerseWordCount;
-      return index;
-    })();
-    kjvBigramPositionIndexCache.set(kjvVerses, pending);
-    try {
-      return await pending;
-    } catch (error) {
-      kjvBigramPositionIndexCache.delete(kjvVerses);
-      throw error;
+      if ((verseIndex & 255) === 255) await yieldToBackgroundEvents();
     }
+    // A source match cannot extend farther than the longest KJV verse.
+    // Keep lightweight counts for regression diagnostics without retaining
+    // any selection wording.
+    index.maxVerseWordCount = maxVerseWordCount;
+    index.postingCount = postingCount;
+    return index;
   }
 
   async function validateKjvRelevance(statement, kjvVerses, indexedContext = null) {
@@ -232,13 +230,21 @@
     const source=String(residualText||'').trim();
     if(!source || !Array.isArray(kjvVerses)) return {source,units:[],unitEvaluations:[],candidates:[],diagnostics:{ready:false}};
     normalizedKjvVerses=null;
+    const units=sentenceUnits(source);
+    const sourceBigramKeys=new Set();
+    const separator=String.fromCharCode(0);
+    for(const unit of units) {
+      const sourceWords=words(unit);
+      for(let position=0;position<sourceWords.length-1;position++) {
+        sourceBigramKeys.add(sourceWords[position]+separator+sourceWords[position+1]);
+      }
+    }
     const indexedContext=createIndexedRelevanceContext(kjvVerses,wordVerseIndex);
     const indexedBigramPositionIndex=indexedContext
-      ? await getKjvBigramVersePositionIndex(kjvVerses,indexedContext)
+      ? await getKjvBigramVersePositionIndex(kjvVerses,indexedContext,sourceBigramKeys)
       : null;
     const excludedVerseIds=getExcludedVerseIds(kjvVerses,excludedVerseRefs);
     const separatorValidationCache=new Map();
-    const units=sentenceUnits(source);
     const byQuery=new Map();
     const diagnosticMatchesByQuery=new Map();
     const unitEvaluations=[];
@@ -501,7 +507,10 @@
       // preserve the number of maximal spans inspected during extraction.
       discoveredClauseCount:candidates.length,
       rawCandidateCount,retainedClauseCount:candidates.length,
-      candidateCount:candidates.length,separatorExpansionCount
+      candidateCount:candidates.length,separatorExpansionCount,
+      sourceBigramCount:sourceBigramKeys.size,
+      indexedBigramCount:indexedBigramPositionIndex?.size || 0,
+      indexedBigramPostingCount:indexedBigramPositionIndex?.postingCount || 0
     };
     if(!candidates.length) console.info('[KJV-ST] Generic clause discovery found no retained clauses.',diagnostics);
     return {source,units,unitEvaluations,candidates,diagnostics};
