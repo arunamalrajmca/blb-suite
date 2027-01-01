@@ -2368,7 +2368,7 @@ test('single-reference selections retain independent Criteria clause results', a
         activeIfNew:true,
         activateExisting:true
       });
-      directQuery = await extractKjvPassageSearchQuery(
+      directQuery = await originalExtract(
         'young man named Eutychus', [], {allowResidualProseTerms:true}
       );
       const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
