@@ -1397,11 +1397,20 @@ test.describe('core user-visible E2E', () => {
           await page.evaluate(() => window.getSelection()?.removeAllRanges());
           continue;
         }
-        await activateBlbTabForPath(extensionWorker, expectedPath, {
-          fragment: action + ' ' + selector,
-          selector: '[role="article"]',
-          selectedText
-        });
+        try {
+          await activateBlbTabForPath(extensionWorker, expectedPath, {
+            fragment: action + ' ' + selector,
+            selector: '[role="article"]',
+            selectedText
+          });
+        } catch (error) {
+          const observedTabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
+            id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''
+          })));
+          throw new Error(String(error?.message || error) + '; action=' + action +
+            '; selector=' + selector + '; selectedText=' + selectedText +
+            '; expectedPath=' + expectedPath + '; observedTabs=' + JSON.stringify(observedTabs));
+        }
         const openedPaths = await extensionWorker.evaluate(before => chrome.tabs.query({}).then(tabs =>
           tabs.filter(tab => !before.includes(tab.id)).map(tab => {
             try {
