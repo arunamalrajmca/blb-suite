@@ -211,6 +211,33 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
         }
       });
     }, SOURCE_URL);
+
+    // A real document reload must discard the stale isolated-world context
+    // and install a fresh Show on BLB listener. Verify the recovery, not only
+    // the warning shown by the invalidated old context.
+    await page.reload({waitUntil:'domcontentloaded'});
+    expect(await selectText(page, '#selection-target')).toBe('John 3:16');
+    const reloadedButton = page.locator('#blb-suite-page-selection-button');
+    await expect(reloadedButton).toHaveText('Show on BLB');
+    await expect(reloadedButton).toBeEnabled();
+    await clickShowOnBlb(page);
+
+    await expect.poll(() => extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.some(tab => {
+        if (!tab.active) return false;
+        try {
+          const url = new URL(tab.url || tab.pendingUrl || '');
+          return url.hostname.endsWith('blueletterbible.org') &&
+            /\\/jhn\\/3\\/16\\/?$/i.test(url.pathname);
+        } catch (_) {
+          return false;
+        }
+      });
+    }), {
+      timeout:15000,
+      message:'A full page reload must restore Show on BLB messaging and open John 3:16'
+    }).toBe(true);
   } finally {
     await restoreFixturePermission(extensionWorker);
   }
