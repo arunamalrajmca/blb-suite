@@ -7441,14 +7441,8 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       }
     }
 
-    // Start the MultiVerse tab-opening path before doing any Criteria-query
-    // extraction. The latter performs corpus lookups and scans the selected
-    // text synchronously; on PDF selections it must not sit in front of the
-    // first visible reference tab.
-    // Resolve the optional residual single-verse match before submitting the
-    // MultiVerse handoff. If it uniquely identifies a verse, include it in the
-    // same reference set instead of opening a second individual-verse tab.
-    // The corpus load is required for both the match and cited-verse removal.
+    // MultiVerse is reference-only. Open the parsed references independently
+    // of the Criteria clause scan; the latter must not alter this reference set.
     await ensureKjvVerseCorpusLoaded();
     // Clause extraction is independent: remove reference labels only, never
     // the verse wording represented by those references.
@@ -7457,11 +7451,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
     });
     residualText = normalizeMixedReferenceResidualText(residualText);
-    const excludedVerseTexts = [];
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      excludedVerseTexts,
+      [],
       {allowResidualProseTerms:true}
     );
     // MultiVerse contains only references extracted in step 1. Clause
