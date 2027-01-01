@@ -228,6 +228,8 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
     // the warning shown by the invalidated old context.
     await page.reload({waitUntil:'domcontentloaded'});
     expect(await selectText(page, '#selection-target')).toBe('John 3:16');
+    // The control is created lazily on the post-selection mouseup event.
+    await page.dispatchEvent('body', 'mouseup');
     const reloadedButton = page.locator('#blb-suite-page-selection-button');
     await expect(reloadedButton).toHaveText('Show on BLB');
     await expect(reloadedButton).toBeEnabled();
