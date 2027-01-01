@@ -2504,3 +2504,43 @@ test('single-word residual selection skips KJV bigram index construction', async
   expect(result.indexedBigramPostingCount).toBe(0);
   expect(result.candidateCount).toBe(0);
 });
+
+
+test('complete 250-point selection completes production classification without worker failure', async ({ extensionWorker }) => {
+  test.setTimeout(120000);
+  const selection = fs.readFileSync(
+    path.resolve(__dirname, '../fixtures/holy-spirit-250-point-selection.txt'),
+    'utf8'
+  );
+  expect(selection.length).toBeGreaterThan(23000);
+
+  const result = await extensionWorker.evaluate(async source => {
+    const startedAt = Date.now();
+    try {
+      await ensureKjvVerseCorpusLoaded();
+      const decision = await classifySelectionForBlb(source);
+      return {
+        ok:true,
+        elapsedMs:Date.now() - startedAt,
+        valid:decision?.valid === true,
+        type:decision?.type || '',
+        referenceCount:Array.isArray(decision?.refs) ? decision.refs.length :
+          Array.isArray(decision?.extractedRefs) ? decision.extractedRefs.length : 0,
+        remainingWordCount:(String(decision?.remainingText || '').match(/\\S+/g) || []).length,
+        criteriaQueryLength:String(decision?.kjvPassageQuery || '').length,
+        criteriaTermCount:(String(decision?.kjvPassageQuery || '').match(/"[^"]+"/g) || []).length
+      };
+    } catch (error) {
+      return {
+        ok:false,
+        errorName:String(error?.name || 'Error'),
+        errorMessage:String(error?.message || error),
+        errorStack:String(error?.stack || '')
+      };
+    }
+  }, selection);
+
+  expect(result, JSON.stringify(result)).toMatchObject({ok:true,valid:true});
+  expect(result.referenceCount).toBeGreaterThan(0);
+  expect(result.criteriaQueryLength).toBeGreaterThan(0);
+});
