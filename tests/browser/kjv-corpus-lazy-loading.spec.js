@@ -739,24 +739,24 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(state.after).toEqual({ verses: false, wordVerseIndex: false });
   });
 
-  test('quoted-only mixed-reference residual does not load corpus data', async ({ extensionWorker }) => {
+  test('quoted KJV wording in a mixed-reference residual is independently extracted', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('John 3:16 "For God so loved the world"');
       return {
         valid: !!decision.valid,
         type: decision.type,
         referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
-        hasKjvPassageQuery: !!decision.kjvPassageQuery,
-        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined',
-        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+        kjvPassageQuery: String(decision.kjvPassageQuery || ''),
+        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
       };
     });
     expect(result.valid).toBe(true);
-    expect(result.type).toBe('REFERENCE');
+    expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
     expect(result.referenceCount).toBe(1);
-    expect(result.hasKjvPassageQuery).toBe(false);
-    expect(result.versesLoaded).toBe(false);
-    expect(result.wordVerseIndexLoaded).toBe(false);
+    expect(result.kjvPassageQuery.toLowerCase()).toContain('for god so loved the world');
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordVerseIndexLoaded).toBe(true);
   });
 
   test('short mixed-reference residual loads verse entries without word postings', async ({ extensionWorker }) => {
