@@ -1193,10 +1193,52 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
     const routedRefs = multiVerseCalls[0]?.[0] || [];
     const routedReferenceUrls = routedRefs.map(ref => ref.url).sort();
 
+    // Multi-reference routing may append independently unique exact KJV
+    // residual clauses to the explicit citations. Calculate that production
+    // contract from the classifier's already-qualified Criteria clauses.
+    const residualPhrase = normalizeKjvPassageWords(decision.remainingText || '').join(' ');
+    const residualCriteriaClauses = decision.kjvPassageQuery
+      ? [...decision.kjvPassageQuery.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean)
+      : [];
+    const residualMatchQueries = [
+      ...(residualPhrase ? [residualPhrase] : []),
+      ...(decision.kjvPassageQuery ? [decision.kjvPassageQuery] : []),
+      ...residualCriteriaClauses
+    ];
+    const residualMatchResults = residualMatchQueries.length
+      ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
+      : [];
+    const longResidualMatches = [];
+    if (residualPhrase && residualPhrase.split(/\\s+/).filter(Boolean).length >= 4) {
+      longResidualMatches.push(residualMatchResults[0]);
+    }
+    const criteriaClauseStart = (residualPhrase ? 1 : 0)
+      + (decision.kjvPassageQuery ? 1 : 0);
+    for (let i = 0; i < residualCriteriaClauses.length; i++) {
+      if (residualCriteriaClauses[i].split(/\\s+/).filter(Boolean).length >= 5) {
+        longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
+      }
+    }
+    const expectedResidualReferenceUrls = [];
+    for (const match of longResidualMatches) {
+      if (!match) continue;
+      const book = bookData.find(item => Number(item.bookNumber) === Number(match[0]));
+      const resolved = book && resolveBibleReference(
+        book.name, Number(match[1]), Number(match[2]), Number(match[2])
+      );
+      if (!resolved?.url
+          || originalReferenceUrls.includes(resolved.url)
+          || expectedResidualReferenceUrls.includes(resolved.url)) continue;
+      expectedResidualReferenceUrls.push(resolved.url);
+    }
+    expectedResidualReferenceUrls.sort();
+
     return {
       decisionType:decision.type,
       referenceCount:originalReferenceUrls.length,
       originalReferenceUrls,
+      expectedResidualReferenceUrls,
       routedReferenceUrls,
       routedCallCount:multiVerseCalls.length,
       contextCandidateCount:contextPreserving.terms.length,
@@ -1213,7 +1255,13 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
   expect(['REFERENCE','REFERENCE_AND_KJV_PASSAGE']).toContain(result.decisionType);
   expect(result.referenceCount).toBeGreaterThan(20);
   expect(result.routedCallCount).toBe(1);
-  expect(result.routedReferenceUrls).toEqual(result.originalReferenceUrls);
+  expect(result.routedReferenceUrls).toEqual([
+    ...result.originalReferenceUrls,
+    ...result.expectedResidualReferenceUrls
+  ].sort());
+  expect(result.routedReferenceUrls.filter(url =>
+    !result.originalReferenceUrls.includes(url)
+  )).toEqual(result.expectedResidualReferenceUrls);
   expect(result.duplicateOriginalUrls).toEqual([]);
   expect(result.duplicateRoutedUrls).toEqual([]);
   // These experimental counts are not part of the destination-preservation
