@@ -7464,89 +7464,23 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       excludedVerseTexts,
       {allowResidualProseTerms:true}
     );
-    // Check the literal residual, the complete Criteria query, and each
-    // independently validated quoted KJV clause. The complete OR query can be
-    // ambiguous because one short clause matches multiple verses even when a
-    // different exact clause uniquely identifies a verse. Preserve those
-    // independently unique verses in MultiVerse without claiming the OR query
-    // itself is unique.
-    const residualCriteriaClauses = residualCriteriaQuery
-      ? [...residualCriteriaQuery.matchAll(/\"([^\"]+)\"/g)]
-        .map(match => match[1].trim()).filter(Boolean)
-      : [];
-    const residualMatchQueries = [
-      ...(residualPhrase ? [residualPhrase] : []),
-      ...(residualCriteriaQuery ? [residualCriteriaQuery] : []),
-      ...residualCriteriaClauses
-    ];
-    const residualMatchResults = residualMatchQueries.length
-      ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
-      : [];
-    const uniqueResidualMatches = [];
-    // Only a substantive exact KJV phrase may add a residual verse to
-    // MultiVerse. The complete residual selection can qualify at four words;
-    // a phrase embedded within longer authored prose must be at least five
-    // words so a short incidental match cannot suppress Criteria Search.
-    const longResidualMatches = [];
-    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 4) {
-      longResidualMatches.push(residualMatchResults[0]);
-    }
-    const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
-    for (let i = 0; i < residualCriteriaClauses.length; i++) {
-      const clause = residualCriteriaClauses[i];
-      if (clause.split(/\s+/).filter(Boolean).length >= 5) {
-        longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
-      }
-    }
-    for (const match of longResidualMatches) {
-      if (!match) continue;
-      if (uniqueResidualMatches.some(existing =>
-        Number(existing[0]) === Number(match[0]) &&
-        Number(existing[1]) === Number(match[1]) &&
-        Number(existing[2]) === Number(match[2]))) continue;
-      uniqueResidualMatches.push(match);
-    }
-
-    let multiverseRefs = combinedRefs;
-    for (const uniqueResidualMatch of uniqueResidualMatches) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      const chapter = Number(uniqueResidualMatch[1]);
-      const verse = Number(uniqueResidualMatch[2]);
-      const resolved = book && resolveBibleReference(book.name, chapter, verse, verse);
-      if (!resolved?.url) continue;
-      const url = resolved.url;
-      if (multiverseRefs.some(ref => String(ref.url || '').toLowerCase() === url.toLowerCase())) continue;
-      multiverseRefs = [...multiverseRefs, {
-        book:book.name,
-        bookNumber:Number(book.bookNumber),
-        chapter,
-        from:verse,
-        to:verse,
-        version:'kjv',
-        url,
-        text:residualText
-      }];
-    }
-
-    // Submit exactly one MultiVerse request containing the explicit citations
-    // and any uniquely resolved residual verse. Study capture follows the same
-    // combined set so the saved session matches the opened MultiVerse.
+    // MultiVerse contains only references extracted in step 1. Clause
+    // matching belongs exclusively to Criteria Search and must not add,
+    // suppress, or otherwise change the explicit reference set.
     const referenceOpen = openBlbMultiVerseRefs(
-      multiverseRefs,
+      combinedRefs,
       !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
     );
-    const studyCapture = recordStudyRefs(multiverseRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
+    const studyCapture = recordStudyRefs(
+      combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+      expectedStudySessionId
+    );
     await referenceOpen;
     await studyCapture;
 
-    // Criteria Search is independent of MultiVerse. Even when a unique residual
-    // verse is also folded into the MultiVerse request, retain the Criteria
-    // destination rather than suppressing one result path because of the other.
+    // Criteria Search independently receives every qualified clause from
+    // the selected wording, including clauses that match explicit references.
     if (residualCriteriaQuery) {
-      // In a multi-reference selection the unique residual verse, when
-      // present, has already been folded into MultiVerse. Keep this distinct
-      // Criteria destination on the full authored-prose query instead of
-      // allowing the helper to redirect it to that one verse.
       await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
         activeIfNew:false,
         activateExisting:false
@@ -7563,96 +7497,40 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   }
 
   if (combinedRefs.length === 1) {
-    // Resolve the residual destination before opening the explicit reference.
-    // When the residual prose uniquely identifies another KJV verse, both
-    // references belong in one MultiVerse handoff rather than two verse tabs.
+    // Step 1: open only the explicit reference in its reference destination.
+    // Step 2: independently extract clauses from all remaining selected words.
+    // The reference must not suppress a matching Criteria clause, and a
+    // Criteria match must not add or remove entries from MultiVerse.
     const ref = combinedRefs[0];
-    await ensureKjvVerseCorpusLoaded();
+    const referenceOpen = openBlbDestination(
+      ref.url,
+      !!tabBehavior.activeIfNew,
+      !!tabBehavior.activateExisting
+    );
+    const studyCapture = recordStudyRefs(
+      [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
+      expectedStudySessionId
+    );
+    await referenceOpen;
+    await studyCapture;
 
-    // Keep Criteria clause discovery independent from the selected reference.
-    let residualText = text.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
-      const inner = match.replace(/[()]/g, '').trim();
-      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
-    });
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    const excludedVerseTexts = [];
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    // Use the same authoritative residual query as the normal selection
-    // classifier. The Criteria destination resolves this exact query to a
-    // direct verse when it has one result; consolidate that same result here
-    // instead of independently guessing from the raw residual wording.
-    const residualDecision = await classifySelectionForBlb(text);
-    const residualCriteriaQuery = residualDecision?.kjvPassageQuery || await extractKjvPassageSearchQuery(
+    const residualText = normalizeMixedReferenceResidualText(text.replace(
+      /(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi,
+      match => {
+        const inner = match.replace(/[()]/g, '').trim();
+        return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
+      }
+    ));
+    const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      excludedVerseTexts,
+      [],
       {allowResidualProseTerms:true}
     );
-    // The literal residual may identify one verse even when the broader
-    // Criteria query intentionally retains several independently valid KJV
-    // phrases. Prefer that exact residual match before testing the OR query.
-    let uniqueResidualMatch = null;
-    if (residualPhrase && residualCriteriaQuery) {
-      const [literalResidualMatch, criteriaResidualMatch] =
-        await findSingleKjvCriteriaQueryMatches([residualPhrase, residualCriteriaQuery]);
-      uniqueResidualMatch = literalResidualMatch || criteriaResidualMatch;
-    } else if (residualPhrase) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualPhrase);
-    } else if (residualCriteriaQuery) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery);
-    }
-
-    const residualBook = uniqueResidualMatch
-      ? bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]))
-      : null;
-    const residualResolved = residualBook && resolveBibleReference(
-      residualBook.name,
-      Number(uniqueResidualMatch[1]),
-      Number(uniqueResidualMatch[2]),
-      Number(uniqueResidualMatch[2])
-    );
-
-    if (residualResolved?.url) {
-      const combinedMultiVerseRefs = [ref, {
-        book:residualBook.name,
-        bookNumber:Number(residualBook.bookNumber),
-        chapter:Number(uniqueResidualMatch[1]),
-        from:Number(uniqueResidualMatch[2]),
-        to:Number(uniqueResidualMatch[2]),
-        version:'kjv',
-        url:residualResolved.url,
-        text:residualText
-      }];
-      const referenceOpen = openBlbMultiVerseRefs(
-        combinedMultiVerseRefs,
-        !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
-      );
-      const studyCapture = recordStudyRefs(
-        combinedMultiVerseRefs.map(item => parseBlbKjvUrlToStudyRef(item.url)).filter(Boolean),
-        expectedStudySessionId
-      );
-      await referenceOpen;
-      await studyCapture;
-    } else {
-      // Preserve the established fast individual-reference path when residual
-      // wording does not resolve to exactly one additional KJV verse.
-      const referenceOpen = openBlbDestination(
-        ref.url,
-        !!tabBehavior.activeIfNew,
-        !!tabBehavior.activateExisting
-      );
-      const studyCapture = recordStudyRefs(
-        [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
-        expectedStudySessionId
-      );
-      await referenceOpen;
-      await studyCapture;
-
-      if (residualCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
+    if (residualCriteriaQuery) {
+      await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
+        activeIfNew:false,
+        activateExisting:false
+      });
     }
     return;
   }
