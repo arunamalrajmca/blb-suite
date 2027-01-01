@@ -2584,6 +2584,7 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
   }));
   await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
 
+  try {
   const permissionResult = await extensionWorker.evaluate(async originPattern => {
     if (!globalThis.__longSelectionOriginalContains) {
       globalThis.__longSelectionOriginalContains = chrome.permissions.contains;
@@ -2662,10 +2663,12 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
   expect(workerResponded).toBe(true);
   expect(submittedPayloads.length).toBeGreaterThan(0);
 
-  await extensionWorker.evaluate(() => {
-    if (globalThis.__longSelectionOriginalContains) {
-      chrome.permissions.contains = globalThis.__longSelectionOriginalContains;
-      delete globalThis.__longSelectionOriginalContains;
-    }
-  });
+  } finally {
+    await extensionWorker.evaluate(() => {
+      if (globalThis.__longSelectionOriginalContains) {
+        chrome.permissions.contains = globalThis.__longSelectionOriginalContains;
+        delete globalThis.__longSelectionOriginalContains;
+      }
+    });
+  }
 });
