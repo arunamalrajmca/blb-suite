@@ -3672,10 +3672,9 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
   expect(audit.wordCollisions.every(row =>
     row.decisionType === 'BOOK' || row.decisionType === 'KJV_WORD'
   )).toBe(true);
+});
 
-
-
-  test('generic KJV clauses preserve occurrence boundaries, separators, and independent Criteria results', async ({ extensionWorker }) => {
+test('generic KJV clauses preserve occurrence boundaries, separators, and independent Criteria results', async ({ extensionWorker }) => {
     const occurrenceResult = await extensionWorker.evaluate(async () => {
       const corpus = [
         [1,1,1,'the sons of God'],
@@ -3759,11 +3758,9 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     ]));
     expect(multiverse.refs).toHaveLength(2);
     expect(criteria.query).toContain('"a soft answer turneth away wrath"');
-  });
-
 });
 
-  test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
+test('Selecting a numbered-book ordinal uses its own citation, not an earlier reference, through all four actions', async ({ page, extensionStorage, extensionWorker }) => {
     const expectedPath = '/kjv/1ti/4/7/';
     await extensionStorage.set({
       masterEnabled: true,
