@@ -484,6 +484,31 @@
       // Discover all separator clauses before validating. This deduplicates
       // clauses across verses and overlapping spans, avoiding repeated index
       // lookups and full KJV relevance scans for identical wording.
+      // Recreate source-unit boundary checks in this scope. The matching-span
+      // helper has its own local closures; separator filtering must not rely
+      // on those inaccessible bindings.
+      const boundarySourceText=String(unit||'').replace(/’/g,"'");
+      const boundarySourceWords=words(unit);
+      const boundarySourceTokenRanges=[];
+      const boundarySourceTokenPattern=/[a-z0-9'-]+/gi;
+      let boundaryTokenMatch;
+      while((boundaryTokenMatch=boundarySourceTokenPattern.exec(boundarySourceText))) {
+        boundarySourceTokenRanges.push({
+          start:boundaryTokenMatch.index,
+          end:boundaryTokenMatch.index+boundaryTokenMatch[0].length
+        });
+      }
+      const hasClauseSeparator=gap=>/[,;:]|\\b(?:and|or)\\b/i.test(gap);
+      const hasClauseBoundaryAtStart=index=>{
+        if(index<=0 || index>=boundarySourceTokenRanges.length) return false;
+        const gap=boundarySourceText.slice(boundarySourceTokenRanges[index-1].end,boundarySourceTokenRanges[index].start);
+        return hasClauseSeparator(gap) || boundarySourceWords[index-1]==='and' || boundarySourceWords[index-1]==='or';
+      };
+      const hasClauseBoundaryAtEnd=index=>{
+        if(index<=0 || index>=boundarySourceTokenRanges.length) return false;
+        const gap=boundarySourceText.slice(boundarySourceTokenRanges[index-1].end,boundarySourceTokenRanges[index].start);
+        return hasClauseSeparator(gap) || boundarySourceWords[index]==='and' || boundarySourceWords[index]==='or';
+      };
       const separatorClauses=new Set();
       const spanStarts=[],greatestEndsByStart=[];
       let greatestSpanEnd=-1;
