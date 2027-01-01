@@ -293,17 +293,22 @@ if (!importMatch) {
   } else {
     pass('case-sensitive routing words have a guarded, promise-deduplicated loader');
   }
-  const lazyCorpusLoader = background.match(/async function ensureKjvOriginalCaseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
-  if (!lazyCorpusLoader
-      || !lazyCorpusLoader[1].includes("typeof KJV_CORPUS_ORIGINAL_CASE !== 'undefined'")
-      || !lazyCorpusLoader[1].includes("kjv-corpus-original-case.js")
-      || !lazyCorpusLoader[1].includes("kjv-corpus-case-verse-index.js")
-      || !lazyCorpusLoader[1].includes('fetchPackagedJsonAssignment(')
-      || !lazyCorpusLoader[1].includes('Promise.all(')
-      || !lazyCorpusLoader[1].includes('kjvOriginalCaseCorpusLoadPromise')) {
-    fail('original-case corpus and case verse index are fetched as data and shared across concurrent lazy loads');
+  const lazyOriginalCaseVerseCorpusLoader = background.match(/async function ensureKjvOriginalCaseVerseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
+  const lazyOriginalCaseIndexLoader = background.match(/async function ensureKjvOriginalCaseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
+  if (!lazyOriginalCaseVerseCorpusLoader
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes("kjv-corpus-original-case.js")
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('fetchPackagedJsonAssignment(')
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('kjvOriginalCaseVerseCorpusLoadPromise')
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('kjvOriginalCaseVerseCorpusLoadPromise = null')
+      || !lazyOriginalCaseIndexLoader
+      || !lazyOriginalCaseIndexLoader[1].includes('ensureKjvOriginalCaseVerseCorpusLoaded()')
+      || !lazyOriginalCaseIndexLoader[1].includes("kjv-corpus-case-verse-index.js")
+      || !lazyOriginalCaseIndexLoader[1].includes('fetchPackagedJsonAssignment(')
+      || !lazyOriginalCaseIndexLoader[1].includes('kjvOriginalCaseCorpusLoadPromise')
+      || !lazyOriginalCaseIndexLoader[1].includes('kjvOriginalCaseCorpusLoadPromise = null')) {
+    fail('original-case verse corpus and case-sensitive verse index have separate guarded, promise-deduplicated lazy loaders');
   } else {
-    pass('original-case corpus and case verse index have a guarded, promise-deduplicated resource loader');
+    pass('original-case verse corpus and case-sensitive verse index retain separate guarded lazy loaders');
   }
   for (const file of ['kjv-case-sensitive-words.js', 'kjv-corpus-case-verse-index.js', 'kjv-corpus-original-case.js', 'kjv-corpus-phrase-index.js']) {
     if (background.includes("importScripts('" + file + "')")) {
