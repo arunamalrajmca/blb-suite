@@ -2415,9 +2415,13 @@ test('shorter KJV phrases are pruned only when their source occurrence is inside
       const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
         'the sons of God; the sons', corpus, null, []
       );
+      const independentShort = independent.candidates.find(item =>
+        item.criteriaQuery === '"the sons"'
+      );
       return {
         embedded:embedded.candidates.map(item=>item.criteriaQuery),
-        independent:independent.candidates.map(item=>item.criteriaQuery)
+        independent:independent.candidates.map(item=>item.criteriaQuery),
+        independentShortMatches:independentShort?.matchingVerses.map(verse=>verse.id).sort() || []
       };
     } finally {
       self.KJV_CORPUS_ORIGINAL_CASE = originalCaseCorpus;
@@ -2429,6 +2433,7 @@ test('shorter KJV phrases are pruned only when their source occurrence is inside
   expect(result.independent).toContain('"the sons of god"');
   expect(result.independent).toContain('"the sons"');
   expect(result.independent).not.toContain('"of god"');
+  expect(result.independentShortMatches).toEqual(['1:1:1','1:1:2']);
 });
 
 test('generic KJV discovery retains complete and overlapping exact KJV phrases', async ({ extensionWorker }) => {
