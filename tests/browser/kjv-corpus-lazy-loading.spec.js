@@ -2513,8 +2513,8 @@ test('multi-reference shared residual scan preserves a unique Criteria verse', a
   expect(result.multiVerseCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
     expect.stringContaining('/kjv/rom/5/8/')
   ]));
-  // The uniquely matched residual verse is included in MultiVerse, while
-  // the independent Criteria destination must still be opened as well.
+  // The residual verse is preserved in both result paths; the Criteria
+  // destination must not be suppressed by the MultiVerse handoff.
   expect(result.criteriaCalls).toEqual([
     "\"god commendeth his love toward us\" OR \"that god\""
   ]);
