@@ -2407,16 +2407,22 @@ test('shorter KJV phrases are pruned only when their source occurrence is inside
       [1,1,2,'the sons'],
       [1,1,3,'of God']
     ];
-    const embedded = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'the sons of God', corpus, null, []
-    );
-    const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
-      'the sons of God; the sons', corpus, null, []
-    );
-    return {
-      embedded:embedded.candidates.map(item=>item.criteriaQuery),
-      independent:independent.candidates.map(item=>item.criteriaQuery)
-    };
+    const originalCaseCorpus = self.KJV_CORPUS_ORIGINAL_CASE;
+    self.KJV_CORPUS_ORIGINAL_CASE = corpus;
+    try {
+      const embedded = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'the sons of God', corpus, null, []
+      );
+      const independent = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'the sons of God; the sons', corpus, null, []
+      );
+      return {
+        embedded:embedded.candidates.map(item=>item.criteriaQuery),
+        independent:independent.candidates.map(item=>item.criteriaQuery)
+      };
+    } finally {
+      self.KJV_CORPUS_ORIGINAL_CASE = originalCaseCorpus;
+    }
   });
   expect(result.embedded).toContain('"the sons of god"');
   expect(result.embedded).not.toContain('"the sons"');
