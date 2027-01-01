@@ -7445,40 +7445,55 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         })
       }
     );
-    // Try the literal residual first, then the corpus-validated Criteria query
-    // that would otherwise be opened. This includes unique matches discovered
-    // from reconstructed prose clauses in the same MultiVerse request.
-    let uniqueResidualMatch = null;
-    if (residualPhrase && residualCriteriaQuery) {
-      const [literalResidualMatch, criteriaResidualMatch] =
-        await findSingleKjvCriteriaQueryMatches([residualPhrase, residualCriteriaQuery]);
-      uniqueResidualMatch = literalResidualMatch || criteriaResidualMatch;
-    } else if (residualPhrase) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualPhrase);
-    } else if (residualCriteriaQuery) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery);
+    // Check the literal residual, the complete Criteria query, and each
+    // independently validated quoted KJV clause. The complete OR query can be
+    // ambiguous because one short clause matches multiple verses even when a
+    // different exact clause uniquely identifies a verse. Preserve those
+    // independently unique verses in MultiVerse without claiming the OR query
+    // itself is unique.
+    const residualCriteriaClauses = residualCriteriaQuery
+      ? [...residualCriteriaQuery.matchAll(/"([^"]+)"/g)]
+        .map(match => match[1].trim()).filter(Boolean)
+      : [];
+    const residualMatchQueries = [
+      ...(residualPhrase ? [residualPhrase] : []),
+      ...(residualCriteriaQuery ? [residualCriteriaQuery] : []),
+      ...residualCriteriaClauses
+    ];
+    const residualMatchResults = residualMatchQueries.length
+      ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
+      : [];
+    const uniqueResidualMatches = [];
+    const uniqueResidualKeys = new Set();
+    for (const match of residualMatchResults) {
+      if (!match) continue;
+      const key = [Number(match[0]), Number(match[1]), Number(match[2])].join(':');
+      if (uniqueResidualKeys.has(key)) continue;
+      uniqueResidualKeys.add(key);
+      uniqueResidualMatches.push(match);
     }
 
     let multiverseRefs = combinedRefs;
     let residualVerseAdded = false;
-    if (uniqueResidualMatch) {
+    for (const uniqueResidualMatch of uniqueResidualMatches) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
       const chapter = Number(uniqueResidualMatch[1]);
       const verse = Number(uniqueResidualMatch[2]);
       const resolved = book && resolveBibleReference(book.name, chapter, verse, verse);
-      if (resolved?.url) {
-        multiverseRefs = [...combinedRefs, {
-          book:book.name,
-          bookNumber:Number(book.bookNumber),
-          chapter,
-          from:verse,
-          to:verse,
-          version:'kjv',
-          url:resolved.url,
-          text:residualText
-        }];
-        residualVerseAdded = true;
-      }
+      if (!resolved?.url) continue;
+      const url = resolved.url;
+      if (multiverseRefs.some(ref => String(ref.url || '').toLowerCase() === url.toLowerCase())) continue;
+      multiverseRefs = [...multiverseRefs, {
+        book:book.name,
+        bookNumber:Number(book.bookNumber),
+        chapter,
+        from:verse,
+        to:verse,
+        version:'kjv',
+        url,
+        text:residualText
+      }];
+      residualVerseAdded = true;
     }
 
     // Submit exactly one MultiVerse request containing the explicit citations
