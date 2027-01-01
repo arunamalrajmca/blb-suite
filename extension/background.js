@@ -7522,7 +7522,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // literal/quoted phrases of at least five words.
     const longResidualQueries = [];
     if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 5) {
-      longResidualQueries.push(residualPhrase);
+      longResidualQueries.push(residualMatchResults[0]);
     }
     const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
     for (let i = 0; i < residualCriteriaClauses.length; i++) {
