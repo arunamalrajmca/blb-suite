@@ -115,6 +115,7 @@ test('long Substack rich-text selection completes the real Show on BLB button ha
   // depending on a live account or mutable production post content.
   const SOURCE_URL = 'https://substack.com/inbox/post/221616042?utm_source=unread-posts-digest-email&inbox=true&utm_medium=email&triedRedirect=true';
   const SOURCE_ORIGIN = 'https://substack.com/*';
+  const SOURCE_TAB_MATCH = 'https://substack.com/inbox/post/221616042*';
   await extensionStorage.clear();
   await extensionStorage.set({
     masterEnabled:true,
@@ -165,7 +166,7 @@ test('long Substack rich-text selection completes the real Show on BLB button ha
       });
       return injected?.result === true;
     } catch (_) { return false; }
-  },SOURCE_URL),{timeout:15000}).toBe(true);
+  },SOURCE_TAB_MATCH),{timeout:15000}).toBe(true);
   await page.locator('#long-selection-target').evaluate((element,text) => {
     // Substack's post body is rich text: paragraph boundaries plus nested
     // emphasis, links, and spans split the selected text across many nodes.
