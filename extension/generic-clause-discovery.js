@@ -85,6 +85,11 @@
     const separator = String.fromCharCode(0);
     let maxVerseWordCount = 0;
     let postingCount = 0;
+    if (!sourceBigramKeys.size) {
+      index.maxVerseWordCount = 1;
+      index.postingCount = 0;
+      return index;
+    }
     for (let verseIndex = 0; verseIndex < kjvVerses.length; verseIndex++) {
       // Tokenize one verse at a time here. Do not populate the indexed
       // relevance context's verse-word cache with the entire KJV corpus;
