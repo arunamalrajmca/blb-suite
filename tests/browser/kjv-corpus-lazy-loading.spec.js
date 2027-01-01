@@ -2415,16 +2415,13 @@ test('multi-reference residual Criteria routing shares the literal and Criteria 
   expect(result.singleQueries).toHaveLength(0);
   expect(result.batchQueries).toEqual([[
     'teach that the free gift is offered through christ',
-    "\"the free gift is\" OR \"the free gift\" OR \"the free\" OR \"gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\"",
+    "\"the free gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\"",
     'the free gift is',
-    'the free gift',
-    'the free',
-    'gift is',
     'is offered',
     'through christ',
     'that the'
   ]]);
-  expect(result.criteriaQueries).toEqual(["\"the free gift is\" OR \"the free gift\" OR \"the free\" OR \"gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\""]);
+  expect(result.criteriaQueries).toEqual(["\"the free gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\""]);
 });
 
 test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
