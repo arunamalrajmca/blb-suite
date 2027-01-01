@@ -4443,7 +4443,7 @@ function handleDoubleClickBlb(event) {
               recentDoubleClickDestinations.set(gestureTarget,now);
             }
             const numberedBookSuffixSearchText = isNumberedBookSuffixCandidate && hasValidNearbyBookPrefix
-              ? getSelectedNumberedBookSuffixSearchText(selection)
+              ? (getSelectedNumberedBookSuffixSearchText(selection) || (isKjvWord ? selection : ''))
               : '';
             safeRuntimeSendMessage({
               type:'blbSuiteOpenDoubleClickSelectionText',
