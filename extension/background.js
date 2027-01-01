@@ -7515,13 +7515,24 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
       : [];
     const uniqueResidualMatches = [];
-    // Only the literal residual or the complete OR query may establish a
-    // unique destination. A short sub-clause can coincidentally occur in one
-    // verse while the complete authored-prose query remains ambiguous; do not
-    // let that fragment suppress the Criteria Search.
-    for (const match of residualMatchResults.slice(0, 2)) {
+    // Only a substantive exact KJV phrase may add a residual verse to
+    // MultiVerse. Short OR fragments can be unique by coincidence (for
+    // example, a three-word phrase), while the authored-prose Criteria query
+    // still needs to be shown. Keep the full batch scan, but promote only
+    // literal/quoted phrases of at least five words.
+    const longResidualQueries = [];
+    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 5) {
+      longResidualQueries.push(residualPhrase);
+    }
+    const criteriaClauseStart = (residualPhrase ? 1 : 0) + (residualCriteriaQuery ? 1 : 0);
+    for (let i = 0; i < residualCriteriaClauses.length; i++) {
+      const clause = residualCriteriaClauses[i];
+      if (clause.split(/\s+/).filter(Boolean).length >= 5) {
+        longResidualQueries.push(residualMatchResults[criteriaClauseStart + i]);
+      }
+    }
+    for (const match of longResidualQueries) {
       if (!match) continue;
-      const key = [Number(match[0]), Number(match[1]), Number(match[2])].join(':');
       if (uniqueResidualMatches.some(existing =>
         Number(existing[0]) === Number(match[0]) &&
         Number(existing[1]) === Number(match[1]) &&
