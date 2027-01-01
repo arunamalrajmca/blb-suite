@@ -2663,7 +2663,9 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
     await chrome.storage.local.get('masterEnabled');
     return {
       alive:true,
-      token:globalThis.__longSelectionWorkerToken
+      token:globalThis.__longSelectionWorkerToken,
+      originalCaseCorpusLoaded:Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE),
+      caseSensitiveVerseIndexLoaded:!!self.KJV_CORPUS_CASE_VERSE_INDEX
     };
   });
   await expect.poll(() => page.evaluate(() =>
@@ -2677,6 +2679,8 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
   expect(firstSubmittedPayload.length).toBeGreaterThan(0);
   expect(workerState.alive).toBe(true);
   expect(workerState.token).toBe(workerToken);
+  expect(workerState.originalCaseCorpusLoaded).toBe(true);
+  expect(workerState.caseSensitiveVerseIndexLoaded).toBe(false);
   expect(submittedPayloads.length).toBeGreaterThan(0);
   expect(pageErrors.filter(message =>
     /listener indicated an asynchronous response|message channel closed|Show on BLB message failed/i.test(message)
