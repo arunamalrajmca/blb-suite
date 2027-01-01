@@ -7080,10 +7080,20 @@ async function classifySelectionForBlb(selectionText) {
 
   const bookOnly = getSelectedBookOnlyReference(source);
   if (bookOnly) {
-    // A complete Bible book name is always a book destination. Earlier
-    // Double-Click work sent vocabulary-overlapping book names such as
-    // "Psalms" to BLB search to avoid duplicate tabs. The duplicate-safe
-    // destination opener now makes that workaround unnecessary.
+    const canonicalBookName = String(bookOnly.book?.name || '').trim().toLowerCase();
+    const canonicalUrlKey = String(bookOnly.book?.urlKey || '').trim().toLowerCase();
+    const selectedBookToken = source.toLowerCase();
+    // A short alias that is also an exact KJV word must retain its word-search
+    // meaning (for example, "Cor" in Ezekiel 45:14). Canonical book names and
+    // non-vocabulary aliases remain book destinations.
+    const isNonCanonicalKjvWordAlias =
+      selectedBookToken !== canonicalBookName &&
+      selectedBookToken !== canonicalUrlKey &&
+      /^[A-Za-z]+$/.test(source) &&
+      await isKjvVocabularySelection(source);
+    if (isNonCanonicalKjvWordAlias) {
+      return {valid:true, type:'KJV_WORD', text:source};
+    }
     return {
       valid:true,
       type:'BOOK',
