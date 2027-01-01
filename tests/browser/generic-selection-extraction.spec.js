@@ -2583,6 +2583,11 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
     body:'<!doctype html><html><body><main class="container"><article class="post" data-testid="post-content"><div class="available-content"><div id="long-selection-target"></div></div></article></main></body></html>'
   }));
   await page.goto(sourceUrl,{waitUntil:'domcontentloaded'});
+  const pageErrors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') pageErrors.push(message.text());
+  });
+  page.on('pageerror', error => pageErrors.push(String(error)));
 
   try {
   const permissionResult = await extensionWorker.evaluate(async originPattern => {
@@ -2644,24 +2649,39 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
   await page.dispatchEvent('body','mouseup');
   const showButton = page.locator('#blb-suite-page-selection-button');
   await expect(showButton).toBeVisible({timeout:30000});
+  const workerToken = await extensionWorker.evaluate(() => {
+    globalThis.__longSelectionWorkerToken = String(Date.now()) + '-' + String(Math.random());
+    return globalThis.__longSelectionWorkerToken;
+  });
   await showButton.evaluate(element => element.click());
 
   const firstSubmittedPayload = await Promise.race([
     firstPost,
     page.waitForTimeout(120000).then(() => null)
   ]);
-  const workerResponded = await extensionWorker.evaluate(async () => {
+  const workerState = await extensionWorker.evaluate(async () => {
     await chrome.storage.local.get('masterEnabled');
-    return true;
+    return {
+      alive:true,
+      token:globalThis.__longSelectionWorkerToken,
+      selectionText:window.getSelection?.()?.toString?.() || ''
+    };
   });
+  await expect.poll(() => page.evaluate(() =>
+    window.getSelection?.()?.toString?.() || ''
+  ),{timeout:15000}).toBe('');
   expect(firstSubmittedPayload,JSON.stringify({
     selectedTextLength:selection.length,
     postCount:submittedPayloads.length,
     buttonText:await showButton.textContent().catch(() => null)
   })).toBeTruthy();
   expect(firstSubmittedPayload.length).toBeGreaterThan(0);
-  expect(workerResponded).toBe(true);
+  expect(workerState.alive).toBe(true);
+  expect(workerState.token).toBe(workerToken);
   expect(submittedPayloads.length).toBeGreaterThan(0);
+  expect(pageErrors.filter(message =>
+    /listener indicated an asynchronous response|message channel closed|Show on BLB message failed/i.test(message)
+  )).toEqual([]);
 
   } finally {
     await extensionWorker.evaluate(() => {
