@@ -302,8 +302,8 @@
             distinctStarts=new Map();
             distinctSourceStartsByBigram.set(key,distinctStarts);
           }
-          // Positions with the same surrounding window cannot produce
-          // different maximal phrase matches; keep one representative.
+          // Group identical bounded contexts, but retain every source offset.
+          // The representative accelerates matching; all offsets preserve occurrence identity.
           const contextStart=Math.max(0,sourceStart-maxVerseWordCount);
           const contextEnd=Math.min(sourceWords.length,sourceStart+maxVerseWordCount+2);
           const contextSignature=(sourceStart-contextStart)+separator+sourceWords.slice(contextStart,contextEnd).join(separator);
@@ -503,9 +503,9 @@
       // Criteria candidates are never rejected because their verses also occur
       // in MultiVerse. Keep this zero-valued field for diagnostics consumers.
       rejectedByMultiVerseCoverageCount:0,
-      // "Discovered" counts usable candidate phrases after exact-match and
-      // MultiVerse-coverage filtering. evaluatedClauseCount/rawCandidateCount
-      // preserve the number of maximal spans inspected during extraction.
+      // "Discovered" counts usable candidate phrases after exact KJV matching.
+      // evaluatedClauseCount/rawCandidateCount preserve the number of maximal
+      // occurrence spans inspected during extraction.
       discoveredClauseCount:candidates.length,
       rawCandidateCount,retainedClauseCount:candidates.length,
       candidateCount:candidates.length,separatorExpansionCount,
