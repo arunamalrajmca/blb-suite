@@ -383,6 +383,8 @@ const BLB_MULTIVERSE_MAX_VERSES = 200;
 // below prevent duplicate tabs for overlapping requests without making a new
 // command wait for every batch of an unrelated request to finish opening.
 async function openBlbMultiVerseRefs(refs, active = true, options = {}) {
+  const preferredTabIds = Array.isArray(options.preferredTabIds) ? options.preferredTabIds : [];
+  const firstPreferredTabId = preferredTabIds[0] ?? options.preferredTabId ?? null;
   // Universal MultiVerse policy: BLB renders at most 200 verses per view.
   // Expand, canonicalize, and deduplicate once, then deliver every verse in
   // ordered batches. No caller may silently lose verses after the first 200.
@@ -406,7 +408,7 @@ async function openBlbMultiVerseRefs(refs, active = true, options = {}) {
         continuousRange.to
       );
       if (range?.url) {
-        const tab = await openBlbDestination(range.url, !!active, !!active);
+        const tab = await openBlbDestination(range.url, !!active, !!active, {preferredTabId:firstPreferredTabId});
         return {
           ok:true,
           count:allVerses.length,
@@ -425,7 +427,7 @@ async function openBlbMultiVerseRefs(refs, active = true, options = {}) {
     const book = bookData.find(item => Number(item.bookNumber) === Number(ref.bookNumber));
     if (!book?.urlKey) return {ok:false, reason:'book-not-found', count:1, batchCount:1};
     const url = `https://www.blueletterbible.org/${encodeURIComponent(ref.version || 'kjv')}/${book.urlKey}/${ref.chapter}/${ref.from}/`;
-    const tab = await openBlbDestination(url, !!active, !!active);
+    const tab = await openBlbDestination(url, !!active, !!active, {preferredTabId:firstPreferredTabId});
     return {ok:true, count:1, singleVerse:true, tabId:tab?.id ?? tab?.tab?.id ?? null, batchCount:1};
   }
 
@@ -447,7 +449,7 @@ async function openBlbMultiVerseRefs(refs, active = true, options = {}) {
       compactRefs,
       index === 0 ? !!active : false,
       allVerses.length > 1 && batchVerses.length === 1,
-      index === 0 ? options.preferredTabId : null,
+      preferredTabIds[index] ?? (index === 0 ? options.preferredTabId : null),
       batchVerses,
     );
     return result?.ok
@@ -2474,9 +2476,25 @@ async function activateBlbDestinationTab(tab) {
   }
 }
 
-async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew) {
+async function openBlbDestination(url, activeIfNew = false, activateExisting = activeIfNew, options = {}) {
   const target = String(url || '');
   const key = canonicalBlbTabKey(target);
+  const preferredTabId = Number(options?.preferredTabId);
+  if (Number.isInteger(preferredTabId) && preferredTabId >= 0) {
+    const preferredTab = await getLiveTabById(preferredTabId);
+    if (preferredTab?.id != null) {
+      try {
+        const updatedTab = await updateTabWithTransientRetry(preferredTabId, {
+          url:target,
+          active:!!activeIfNew || !!activateExisting
+        });
+        if (activateExisting) await activateBlbDestinationTab(updatedTab);
+        return updatedTab;
+      } catch (error) {
+        if (await getLiveTabById(preferredTabId)) throw error;
+      }
+    }
+  }
   if (pendingBlbDestinations.has(key)) {
     const pendingTab = await pendingBlbDestinations.get(key);
     // A coalesced foreground request must still honor its activation intent,
