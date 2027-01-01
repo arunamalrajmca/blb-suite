@@ -107,6 +107,129 @@ test('MultiVerse parses reversed disjoint chapter ranges without dropping the se
   expect(flat).toEqual(expectedGenesisVerses());
 });
 
+test('long Substack rich-text selection completes the real Show on BLB button handoff', async ({ page, extensionStorage, extensionWorker }) => {
+  test.setTimeout(180000);
+  // Reproduce the reported Substack origin and inbox-post route without
+  // depending on a live account or mutable production post content.
+  const SOURCE_URL = 'https://substack.com/inbox/post/221616042?utm_source=unread-posts-digest-email&inbox=true&utm_medium=email&triedRedirect=true';
+  const SOURCE_ORIGIN = 'https://substack.com/*';
+  const SOURCE_TAB_MATCH = 'https://substack.com/inbox/post/221616042*';
+  await extensionStorage.clear();
+  await extensionStorage.set({
+    masterEnabled:true,
+    pageSelectionButtonSites:{'substack.com':true}
+  });
+  const fs = require('fs');
+  const path = require('path');
+  const markdown = fs.readFileSync(
+    path.join(__dirname, '../../docs/research/holy-spirit-250-point-source.md'),
+    'utf8'
+  );
+  const selection = markdown.slice(markdown.search(/^1\. /m)).trim();
+  expect(selection).toContain('250.');
+  expect(selection.length).toBeGreaterThan(23000);
+  const submittedPayloads = [];
+  let resolveFirstPost;
+  const firstPost = new Promise(resolve => { resolveFirstPost = resolve; });
+  await page.context().route('https://www.blueletterbible.org/tools/**', async route => {
+    if (route.request().method() === 'POST') {
+      const payload = new URLSearchParams(route.request().postData() || '').get('mvText') || '';
+      submittedPayloads.push(payload);
+      resolveFirstPost(payload);
+    }
+    await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body>POST captured</body></html>'});
+  });
+  await page.route(SOURCE_URL, route => route.fulfill({
+    status:200,
+    contentType:'text/html; charset=utf-8',
+    body:'<!doctype html><html><body><main class="container"><article class="post" data-testid="post-content"><div class="available-content"><div id="long-selection-target"></div></div></article></main></body></html>'
+  }));
+  await page.goto(SOURCE_URL,{waitUntil:'domcontentloaded'});
+  await extensionWorker.evaluate(async originPattern => {
+    if (!globalThis.__longSelectionOriginalContains) {
+      globalThis.__longSelectionOriginalContains = chrome.permissions.contains;
+    }
+    const originalContains = globalThis.__longSelectionOriginalContains;
+    chrome.permissions.contains = async details =>
+      details?.origins?.includes(originPattern) ? true : originalContains(details);
+    await injectEnabledTabsForGrantedOrigins([originPattern]);
+  },SOURCE_ORIGIN);
+  await expect.poll(() => extensionWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({url});
+    if (!Number.isInteger(tab?.id)) return false;
+    try {
+      const [injected] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},world:'ISOLATED',
+        func:() => window.__blbSuiteContentScriptLoadedV2 === true
+      });
+      return injected?.result === true;
+    } catch (_) { return false; }
+  },SOURCE_TAB_MATCH),{timeout:15000}).toBe(true);
+  await page.locator('#long-selection-target').evaluate((element,text) => {
+    // Substack's post body is rich text: paragraph boundaries plus nested
+    // emphasis, links, and spans split the selected text across many nodes.
+    const lines = text.split(/\r?\n/);
+    let wordIndex = 0;
+    for (const line of lines) {
+      const paragraph = document.createElement('p');
+      paragraph.className = 'markup--p';
+      const words = line.split(/(\s+)/);
+      for (const token of words) {
+        if (!token) continue;
+        if (/^\s+$/.test(token)) {
+          paragraph.appendChild(document.createTextNode(token));
+          continue;
+        }
+        const wrapper = document.createElement(wordIndex % 31 === 0 ? 'a' : wordIndex % 13 === 0 ? 'em' : wordIndex % 7 === 0 ? 'span' : 'span');
+        if (wrapper.tagName === 'A') wrapper.href = '/@publication/archive';
+        if (wrapper.tagName === 'SPAN') wrapper.className = 'markup--inline';
+        wrapper.textContent = token;
+        paragraph.appendChild(wrapper);
+        wordIndex++;
+      }
+      element.appendChild(paragraph);
+    }
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const nativeSelection = window.getSelection();
+    nativeSelection.removeAllRanges();
+    nativeSelection.addRange(range);
+  },selection);
+  await page.dispatchEvent('body','mouseup');
+  const showButton = page.locator('#blb-suite-page-selection-button');
+  await expect(showButton).toBeVisible({timeout:30000});
+  const beforeTabs = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => ({id:tab.id,url:tab.url})))
+  );
+  await showButton.evaluate(element => element.click());
+  const firstSubmittedPayload = await Promise.race([
+    firstPost,
+    page.waitForTimeout(120000).then(() => null)
+  ]);
+  const afterTabs = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({}).then(tabs => tabs.map(tab => ({id:tab.id,url:tab.url})))
+  );
+  const openedUrls = afterTabs.filter(item =>
+    !beforeTabs.some(before => before.id === item.id && before.url === item.url)
+  ).map(item => item.url);
+  console.log('Long-selection Show on BLB button diagnostic',JSON.stringify({
+    selectedTextLength:selection.length,
+    buttonText:await showButton.textContent().catch(() => null),
+    openedMultiVerseTabs:openedUrls.filter(url => /multiverse-post\.html\?/i.test(url)).length,
+    postCount:submittedPayloads.length,
+    firstPayloadLength:firstSubmittedPayload?.length || 0
+  }));
+  expect(firstSubmittedPayload,JSON.stringify({openedUrls,postCount:submittedPayloads.length,buttonText:await showButton.textContent().catch(() => null)})).toBeTruthy();
+  expect(firstSubmittedPayload.length).toBeGreaterThan(0);
+  await extensionWorker.evaluate(() => {
+    if (globalThis.__longSelectionOriginalContains) {
+      chrome.permissions.contains = globalThis.__longSelectionOriginalContains;
+      delete globalThis.__longSelectionOriginalContains;
+    }
+  });
+});
+
+
 test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
   const fs = require('fs');
   const path = require('path');
