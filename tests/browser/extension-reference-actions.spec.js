@@ -3650,7 +3650,7 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
 
 
 
-  test('generic KJV clauses preserve occurrence boundaries and independent Criteria results', async ({ extensionWorker }) => {
+  test('generic KJV clauses preserve occurrence boundaries, separators, and independent Criteria results', async ({ extensionWorker }) => {
     const occurrenceResult = await extensionWorker.evaluate(async () => {
       const corpus = [
         [1,1,1,'the sons of God'],
