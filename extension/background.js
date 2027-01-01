@@ -7558,10 +7558,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await referenceOpen;
     await studyCapture;
 
-    // A unique residual verse is now part of the single MultiVerse view; do
-    // not open it separately. Otherwise preserve the existing residual
-    // Criteria Search behavior.
-    if (!residualVerseAdded && residualCriteriaQuery) {
+    // Preserve residual Criteria Search whenever exact KJV prose phrases
+    // were discovered. A uniquely resolved clause may also be included in
+    // MultiVerse, but must not suppress the authored-prose search: the full OR
+    // query can contain additional independently valid phrases.
+    if (residualCriteriaQuery) {
       await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
         activeIfNew:false,
         activateExisting:false
