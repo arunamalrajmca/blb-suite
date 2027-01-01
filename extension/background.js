@@ -6265,7 +6265,7 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
     return null;
   }
 
-  if (!Array.isArray(KJV_CORPUS_VERSES)) {
+  if (typeof KJV_CORPUS_VERSES === 'undefined' || !Array.isArray(KJV_CORPUS_VERSES)) {
     kjvPassageQueryCache.set(cacheKey, null);
     return null;
   }
@@ -7585,6 +7585,11 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     if (typeof onReferenceHandoff === 'function') {
       onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:true});
     }
+    // The explicit reference is already open and acknowledged. Load the
+    // corpus before independent residual extraction, just as the multi-ref
+    // path does, so legacy and generic scanners never read an undeclared
+    // corpus binding on this single-reference path.
+    await ensureKjvVerseCorpusLoaded();
 
     const residualText = normalizeMixedReferenceResidualText(text.replace(
       /(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi,
