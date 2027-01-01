@@ -4434,7 +4434,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const respondSelection = response => {
       if (selectionResponseSent) return;
       selectionResponseSent = true;
-      sendResponse(response);
+      try { sendResponse(response); }
+      catch (error) {
+        console.warn('KJV Scripture Tools could not send the early selection acknowledgement:', error);
+      }
     };
     try {
       const behavior = message.tabBehavior && typeof message.tabBehavior === 'object' ? {
@@ -7530,14 +7533,18 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       ? initialMultiVerseOpen.tabIds.filter(id => id != null)
       : [initialMultiVerseOpen.tabId].filter(id => id != null);
     if (typeof onReferenceHandoff === 'function') {
-      onReferenceHandoff({
-        ok:true,
-        multiVerse:!initialMultiVerseOpen.chapterRange && !initialMultiVerseOpen.singleVerse,
-        referenceHandoff:true,
-        count:Number(initialMultiVerseOpen.count || combinedRefs.length),
-        tabIds:initialMultiVerseTabIds,
-        residualProcessingPending:true
-      });
+      try {
+        onReferenceHandoff({
+          ok:true,
+          multiVerse:!initialMultiVerseOpen.chapterRange && !initialMultiVerseOpen.singleVerse,
+          referenceHandoff:true,
+          count:Number(initialMultiVerseOpen.count || combinedRefs.length),
+          tabIds:initialMultiVerseTabIds,
+          residualProcessingPending:true
+        });
+      } catch (error) {
+        console.warn('KJV Scripture Tools could not acknowledge the early reference handoff:', error);
+      }
     }
     await initialStudyCapture;
 
