@@ -174,6 +174,12 @@ test('Show on BLB does not reject an active sender when last-focused-window look
     });
     expect(intercepted).toBe(0);
   } finally {
+    await extensionWorker.evaluate(() => {
+      const fixture = globalThis.__blbActiveSenderRaceFixture;
+      if (!fixture) return;
+      chrome.tabs.query = fixture.originalQuery;
+      delete globalThis.__blbActiveSenderRaceFixture;
+    }).catch(() => {});
     await restoreFixturePermission(extensionWorker);
   }
 });
