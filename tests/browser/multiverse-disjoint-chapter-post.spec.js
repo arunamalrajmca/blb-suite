@@ -1210,13 +1210,13 @@ test('experimental residual analysis leaves the 250-point MultiVerse reference d
       ? await findSingleKjvCriteriaQueryMatches(residualMatchQueries)
       : [];
     const longResidualMatches = [];
-    if (residualPhrase && residualPhrase.split(/\\s+/).filter(Boolean).length >= 4) {
+    if (residualPhrase && residualPhrase.split(/\s+/).filter(Boolean).length >= 4) {
       longResidualMatches.push(residualMatchResults[0]);
     }
     const criteriaClauseStart = (residualPhrase ? 1 : 0)
       + (decision.kjvPassageQuery ? 1 : 0);
     for (let i = 0; i < residualCriteriaClauses.length; i++) {
-      if (residualCriteriaClauses[i].split(/\\s+/).filter(Boolean).length >= 5) {
+      if (residualCriteriaClauses[i].split(/\s+/).filter(Boolean).length >= 5) {
         longResidualMatches.push(residualMatchResults[criteriaClauseStart + i]);
       }
     }
