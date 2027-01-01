@@ -5,26 +5,30 @@
   // Each remaining period advances to the next sentence; processing never stops at the first one.
   const sentenceUnits = value => String(value || '').trim().split(/(?:\r?\n)+|\.\s+/).map(x=>x.trim().replace(/[.!;:]+$/,'').trim()).filter(Boolean);
   let normalizedKjvVerses=null;
-  let originalCaseVerseWordingSource=null;
-  let originalCaseVerseWordingById=null;
   const yieldToBackgroundEvents = () => new Promise(resolve => setTimeout(resolve, 0));
 
-  async function getOriginalCaseVerseWordingById(kjvVerses) {
+  async function getOriginalCaseVerseWordingById(kjvVerses, requestedVerseIds) {
     if (!Array.isArray(root.KJV_CORPUS_ORIGINAL_CASE) &&
-        typeof root.ensureKjvOriginalCaseCorpusLoaded === 'function') {
-      await root.ensureKjvOriginalCaseCorpusLoaded();
+        typeof root.ensureKjvOriginalCaseVerseCorpusLoaded === 'function') {
+      await root.ensureKjvOriginalCaseVerseCorpusLoaded();
     }
     const source=Array.isArray(root.KJV_CORPUS_ORIGINAL_CASE)
       ? root.KJV_CORPUS_ORIGINAL_CASE
       : kjvVerses;
-    if (source!==originalCaseVerseWordingSource || !originalCaseVerseWordingById) {
-      originalCaseVerseWordingSource=source;
-      originalCaseVerseWordingById=new Map(source.map(entry=>[
-        String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]),
-        entry
-      ]));
+    const requested=new Set(requestedVerseIds || []);
+    const wordingById=new Map();
+    if (!requested.size) return wordingById;
+    // Retain only wording for verses matched in this selection. A full 31,102-
+    // entry Map duplicates the original-case corpus's lookup structure and
+    // needlessly raises peak memory on large selections in MV3 workers.
+    for (const entry of source) {
+      const id=String(entry?.[0])+':'+String(entry?.[1])+':'+String(entry?.[2]);
+      if (requested.has(id)) {
+        wordingById.set(id,entry);
+        if (wordingById.size===requested.size) break;
+      }
     }
-    return originalCaseVerseWordingById;
+    return wordingById;
   }
   async function ensureNormalizedKjvVerses(kjvVerses) {
     if (normalizedKjvVerses) return normalizedKjvVerses;
@@ -474,7 +478,7 @@
         // The relevance corpus is punctuation-normalized for compact indexing.
         // Separator expansion must use the authoritative KJV verse wording,
         // which retains commas, semicolons, colons, and conjunctions.
-        const verseWordingById=await getOriginalCaseVerseWordingById(kjvVerses);
+        const verseWordingById=await getOriginalCaseVerseWordingById(kjvVerses,matchedVerses.keys());
         const separatorOccurrences=[];
         for(const verseMatch of matchedVerses.values()) {
           const verseEntry=verseWordingById.get(verseMatch.id);
