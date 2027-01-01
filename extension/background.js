@@ -4440,11 +4440,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const criteriaSearchText = String(message.criteriaSearchText || '').trim();
       if (!contextualReference && criteriaSearchText) {
         const criteriaBook = resolveBibleBook(criteriaSearchText);
-        if (!criteriaBook) {
-          sendResponse({ok:false, reason:'invalid-numbered-book-search'});
-          return true;
+        let criteriaQuery = criteriaBook?.name || '';
+        if (!criteriaQuery) {
+          // A numbered-book suffix in ordinary prose is still a KJV word
+          // selection (for example, "2 Timothy is Paul's letter"). Preserve
+          // that word as a quoted Criteria search instead of rejecting it as
+          // an incomplete book name or resolving it to the numbered book.
+          await ensureKjvCorpusWordIndexLoaded();
+          const word = normalizeOmniboxSearchPhrase(criteriaSearchText);
+          if (!/^[a-z]+$/.test(word) || !KJV_CORPUS_WORD_INDEX.has(word)) {
+            sendResponse({ok:false, reason:'invalid-numbered-book-search'});
+            return true;
+          }
+          criteriaQuery = word;
         }
-        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaBook.name);
+        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaQuery);
         if (!criteriaUrl) {
           sendResponse({ok:false, reason:'invalid-criteria-query'});
           return true;
