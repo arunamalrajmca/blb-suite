@@ -3676,7 +3676,7 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
         self.KJV_CORPUS_ORIGINAL_CASE = originalCaseCorpus;
       }
     });
-    expect(occurrenceResult.embedded).toContain('"the sons of god"');
+    expect(occurrenceResult.embedded).toEqual(['"the sons of god"']);
     expect(occurrenceResult.embedded).not.toContain('"the sons"');
     expect(occurrenceResult.embedded).not.toContain('"of god"');
     expect(occurrenceResult.independent).toContain('"the sons"');
