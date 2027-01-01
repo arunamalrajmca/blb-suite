@@ -384,6 +384,17 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
         doubleClickBlbSites: {}
       });
       globalThis.__blbPdfMixedSelectionEvents = [];
+      globalThis.__blbPdfMixedSelectionExtraction = [];
+      const originalExtractKjvPassageSearchQuery = extractKjvPassageSearchQuery;
+      extractKjvPassageSearchQuery = async (...args) => {
+        const result = await originalExtractKjvPassageSearchQuery(...args);
+        globalThis.__blbPdfMixedSelectionExtraction.push({
+          selectionLength:String(args[0] || '').length,
+          residualText:String(args[0] || ''),
+          result:String(result || '')
+        });
+        return result;
+      };
       chrome.tabs.onCreated.addListener(tab => {
         const url = String(tab.url || tab.pendingUrl || '');
         if (/\/search\/search\.cfm\?.*Criteria=/i.test(url)) {
@@ -571,6 +582,9 @@ test('native Chromium PDF mixed-reference selection completes MultiVerse handoff
       );
       diagnostics.events = await extensionWorker.evaluate(() =>
         globalThis.__blbPdfMixedSelectionEvents || []
+      );
+      diagnostics.extraction = await extensionWorker.evaluate(() =>
+        globalThis.__blbPdfMixedSelectionExtraction || []
       );
     } catch (diagnosticError) {
       diagnostics.diagnosticError = String(diagnosticError);
