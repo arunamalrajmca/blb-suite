@@ -3730,9 +3730,9 @@ test('Standalone book-name and KJV-word collision policy is consistent across al
     expect(criteria).toBeDefined();
     expect(multiverse.refs).toEqual(expect.arrayContaining([
       expect.objectContaining({book:'john',chapter:3,from:16,to:16}),
-      expect.objectContaining({book:'romans',chapter:1,from:17,to:17}),
-      expect.objectContaining({book:'proverbs',chapter:15,from:1,to:1})
+      expect.objectContaining({book:'romans',chapter:1,from:17,to:17})
     ]));
+    expect(multiverse.refs).toHaveLength(2);
     expect(criteria.query).toContain('"a soft answer turneth away wrath"');
   });
 
@@ -3927,3 +3927,68 @@ test('precompiled sensitive URL keyword patterns preserve matching and reduce re
     expect(result.equivalentResults).toBe(true);
     expect(result.combinedEquivalentResults).toBe(true);
   });
+
+
+test('large multi-reference selection acknowledges the reference handoff before independent Criteria extraction', async ({ extensionWorker }) => {
+  const events = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalEnsure = ensureKjvVerseCorpusLoaded;
+    const originalOpenMulti = openBlbMultiVerseRefs;
+    const originalExtract = extractKjvPassageSearchQuery;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const originalStudy = recordStudyRefs;
+    const calls = [];
+    ensureKjvVerseCorpusLoaded = async () => {
+      events.push({type:'corpus-load'});
+    };
+    const events = [];
+    openBlbMultiVerseRefs = async refs => {
+      events.push({type:'multiverse',refs:refs.map(ref=>ref.url)});
+      return {ok:true,count:refs.length,tabIds:[901,902]};
+    };
+    recordStudyRefs = async () => 0;
+    extractKjvPassageSearchQuery = async (text, excluded, options) => {
+      events.push({type:'criteria-extract',text,excluded,options});
+      await new Promise(resolve=>setTimeout(resolve,30));
+      return '"for god so loved the world"';
+    };
+    openKjvCriteriaQueryDestination = async query => {
+      events.push({type:'criteria-destination',query});
+      return {ok:true};
+    };
+    try {
+      await openSelectedPdfBibleRefs(
+        'John 3:16 and Romans 1:17. For God so loved the world.',
+        {activeIfNew:true,activateExisting:true},
+        null,
+        undefined,
+        response => events.push({type:'ack',response})
+      );
+      return events;
+    } finally {
+      ensureKjvVerseCorpusLoaded = originalEnsure;
+      openBlbMultiVerseRefs = originalOpenMulti;
+      extractKjvPassageSearchQuery = originalExtract;
+      openKjvCriteriaQueryDestination = originalCriteria;
+      recordStudyRefs = originalStudy;
+    }
+  });
+  const multiverse = events.find(event=>event.type==='multiverse');
+  const acknowledgement = events.find(event=>event.type==='ack');
+  const corpus = events.find(event=>event.type==='corpus-load');
+  const extraction = events.find(event=>event.type==='criteria-extract');
+  const criteria = events.find(event=>event.type==='criteria-destination');
+  expect(multiverse.refs).toHaveLength(2);
+  expect(multiverse.refs).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/jhn/3/16/'),
+    expect.stringContaining('/kjv/rom/1/17/')
+  ]));
+  expect(acknowledgement).toBeDefined();
+  expect(acknowledgement.response.residualProcessingPending).toBe(true);
+  expect(events.indexOf(acknowledgement)).toBeLessThan(events.indexOf(corpus));
+  expect(events.indexOf(corpus)).toBeLessThan(events.indexOf(extraction));
+  expect(extraction.text).toContain('For God so loved the world');
+  expect(extraction.excluded).toEqual([]);
+  expect(criteria.query).toBe('"for god so loved the world"');
+  expect(events.filter(event=>event.type==='multiverse')).toHaveLength(1);
+});
