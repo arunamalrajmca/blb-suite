@@ -2350,9 +2350,7 @@ test('single-reference selections retain independent Criteria clause results', a
     const extractionCalls = [];
     const selection = 'Romans 3:23 and young man named Eutychus';
     const refs = extractBibleRefsFromSelectedTextUncached(selection);
-    const directQuery = await extractKjvPassageSearchQuery(
-      'young man named Eutychus', [], {allowResidualProseTerms:true}
-    );
+    let directQuery = null;
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
     };
@@ -2370,6 +2368,9 @@ test('single-reference selections retain independent Criteria clause results', a
         activeIfNew:true,
         activateExisting:true
       });
+      directQuery = await extractKjvPassageSearchQuery(
+        'young man named Eutychus', [], {allowResidualProseTerms:true}
+      );
       const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
         'young man named Eutychus', KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
       );
