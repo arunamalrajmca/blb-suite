@@ -2663,8 +2663,7 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
     await chrome.storage.local.get('masterEnabled');
     return {
       alive:true,
-      token:globalThis.__longSelectionWorkerToken,
-      selectionText:window.getSelection?.()?.toString?.() || ''
+      token:globalThis.__longSelectionWorkerToken
     };
   });
   await expect.poll(() => page.evaluate(() =>
