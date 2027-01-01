@@ -2612,14 +2612,14 @@ test('250-point Substack rich-text selection completes the real Show on BLB hand
   },sourceTabMatch),{timeout:15000}).toBe(true);
 
   await page.locator('#long-selection-target').evaluate((element,text) => {
-    const lines = text.split(/\\r?\\n/);
+    const lines = text.split(/\r?\n/);
     let wordIndex = 0;
     for (const line of lines) {
       const paragraph = document.createElement('p');
       paragraph.className = 'markup--p';
-      for (const token of line.split(/(\\s+)/)) {
+      for (const token of line.split(/(\s+)/)) {
         if (!token) continue;
-        if (/^\\s+$/.test(token)) {
+        if (/^\s+$/.test(token)) {
           paragraph.appendChild(document.createTextNode(token));
           continue;
         }
