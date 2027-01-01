@@ -212,6 +212,17 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
       });
     }, SOURCE_URL);
 
+    // The fixture's initial helper injects the current document directly.
+    // Register the same persistent document-start script that the real
+    // per-site preference/host-permission lifecycle installs before reload.
+    const registered = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      return Number.isInteger(tab?.id)
+        ? registerRuntimeContentScriptForPattern(tab)
+        : false;
+    }, SOURCE_URL);
+    expect(registered).toBe(true);
+
     // A real document reload must discard the stale isolated-world context
     // and install a fresh Show on BLB listener. Verify the recovery, not only
     // the warning shown by the invalidated old context.
