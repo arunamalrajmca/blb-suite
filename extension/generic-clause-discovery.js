@@ -291,16 +291,12 @@
         // Index source bigrams once. Their posting intersections identify the
         // verses worth inspecting; each such verse is then scanned only once,
         // regardless of how many source bigrams occur in it.
-        const sourceBigramStartsByVerse=new Map();
-        // The corpus-wide exact bigram-position index is built once and reused
-        // across all sentence units. Visit only actual KJV positions for each
-        // source bigram instead of intersecting broad word postings and then
-        // scanning every word position in every candidate verse.
-        // Do not await an async helper on every source/posting visit: even
-        // when no timer yield is due, each await schedules a microtask. Common
-        // KJV bigrams can have large posting lists, so that creates millions of
-        // avoidable microtasks for long selections. Yield to the task queue only
-        // at bounded work intervals (every 2,048 visits).
+        // Expand each source-context/KJV-posting pair directly into the
+        // deduplicated result map. The former implementation first copied every
+        // pair into sourceBigramStartsByVerse arrays, retaining the full
+        // Cartesian product in memory before doing the exact word comparison.
+        // Long selections with common bigrams could therefore exhaust the MV3
+        // service worker even though the loop cooperatively yielded.
         let cooperativeWork=0;
         const separator=String.fromCharCode(0);
         const maxVerseWordCount=indexedBigramPositionIndex.maxVerseWordCount || 1;
@@ -313,52 +309,29 @@
             distinctStarts=new Map();
             distinctSourceStartsByBigram.set(key,distinctStarts);
           }
-          // Repeated article wording can contain thousands of identical
-          // bigrams. Expanding every occurrence against every KJV posting
-          // creates a Cartesian product even though the final Criteria
-          // candidates are deduplicated by exact phrase and verse. Two source
-          // positions with the same surrounding word window (bounded by the
-          // longest KJV verse) produce exactly the same possible maximal
-          // phrase matches, so retain one representative of each context.
+          // Positions with the same surrounding window cannot produce
+          // different maximal phrase matches; keep one representative.
           const contextStart=Math.max(0,sourceStart-maxVerseWordCount);
           const contextEnd=Math.min(sourceWords.length,sourceStart+maxVerseWordCount+2);
           const contextSignature=sourceWords.slice(contextStart,contextEnd).join(separator);
           if(!distinctStarts.has(contextSignature)) distinctStarts.set(contextSignature,sourceStart);
         }
+        const verseWordsCache=new Map();
         for(const [key,distinctStarts] of distinctSourceStartsByBigram) {
           const postings=indexedBigramPositionIndex.get(key)||[];
-          const sourceStarts=[...distinctStarts.values()];
           for(const encodedPosition of postings) {
             if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
             const verseIndex=Math.floor(encodedPosition/KJV_BIGRAM_POSITION_STRIDE);
             const verseStart=encodedPosition-verseIndex*KJV_BIGRAM_POSITION_STRIDE;
-            let startsByPosition=sourceBigramStartsByVerse.get(verseIndex);
-            if(!startsByPosition) {
-              startsByPosition=new Map();
-              sourceBigramStartsByVerse.set(verseIndex,startsByPosition);
+            const verse=kjvVerses[verseIndex];
+            if(!verse) continue;
+            let verseWords=verseWordsCache.get(verseIndex);
+            if(!verseWords) {
+              verseWords=indexedContext.getVerseWords(verseIndex);
+              verseWordsCache.set(verseIndex,verseWords);
             }
-            let existingSourceStarts=startsByPosition.get(verseStart);
-            if(!existingSourceStarts) {
-              existingSourceStarts=[];
-              startsByPosition.set(verseStart,existingSourceStarts);
-            }
-            for(const sourceStart of sourceStarts) existingSourceStarts.push(sourceStart);
-          }
-        }
-        let inspected=0;
-        let spanWork=0;
-        for(const [verseIndex,startsByPosition] of sourceBigramStartsByVerse) {
-          if(++inspected%256===0) await yieldToBackgroundEvents();
-          const verse=kjvVerses[verseIndex];
-          if(!verse) continue;
-          const verseWords=indexedContext.getVerseWords(verseIndex);
-          for(const [verseStart,sourceStarts] of startsByPosition) {
-            for(const sourceStart of sourceStarts) {
-              // As with posting traversal above, avoid awaiting an async helper
-              // for every candidate pair. A microtask per pair overwhelms long
-              // selections with common repeated KJV bigrams even when no task
-              // yield is due. Cooperatively yield at bounded work intervals.
-              if ((++spanWork & 2047) === 0) await yieldToBackgroundEvents();
+            for(const sourceStart of distinctStarts.values()) {
+              if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
               let left=0;
               while(sourceStart-left-1>=0 && verseStart-left-1>=0 &&
                 sourceWords[sourceStart-left-1]===verseWords[verseStart-left-1]) left++;
@@ -373,7 +346,7 @@
             }
           }
         }
-        for(const item of found.values()) delete item.verseIds;
+
       } else {
         await ensureNormalizedKjvVerses(kjvVerses);
         let inspected=0;
