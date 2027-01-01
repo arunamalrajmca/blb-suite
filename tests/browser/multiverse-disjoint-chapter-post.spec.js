@@ -141,7 +141,8 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
   }, selection);
   const handoff = await extensionWorker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
-    if (!tab?.id) throw new Error('No active tab for 250-point Show on BLB E2E');
+    if (!tab?.id) throw new Error('No active tab for long-selection Show on BLB E2E');
+    const beforeTabs = await chrome.tabs.query({});
     const results = await chrome.scripting.executeScript({
       target:{tabId:tab.id}, world:'ISOLATED',
       func:() => new Promise(resolve => {
@@ -150,7 +151,7 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
           type:'blbSuiteOpenSelectionText',
           text:window.getSelection()?.toString() || '',
           tabBehavior:{activeIfNew:true,activateExisting:true},
-          requestId:'250-point-show-on-blb-e2e'
+          requestId:'long-selection-show-on-blb-e2e'
         }, result => {
           clearTimeout(timeout);
           const error = chrome.runtime.lastError;
@@ -158,17 +159,26 @@ test('long Markdown selection completes the real Show on BLB message handoff', a
         });
       })
     });
-    return {selectedTextLength:tab.id ? (await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => window.getSelection()?.toString().length || 0}))[0]?.result || 0 : 0, result:results?.[0]?.result || null};
+    const afterTabs = await chrome.tabs.query({});
+    return {
+      selectedTextLength:(await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => window.getSelection()?.toString().length || 0}))[0]?.result || 0,
+      result:results?.[0]?.result || null,
+      beforeTabs:beforeTabs.map(item => ({id:item.id,url:item.url})),
+      afterTabs:afterTabs.map(item => ({id:item.id,url:item.url}))
+    };
   });
-  console.log('250-point Show on BLB handoff result', JSON.stringify({
+  console.log('Long-selection Show on BLB handoff diagnostic', JSON.stringify({
     selectedTextLength:handoff?.selectedTextLength || 0,
     handoff:handoff?.result || null,
+    beforeTabs:handoff?.beforeTabs || [],
+    afterTabs:handoff?.afterTabs || [],
     multiVersePostCount:submittedPayloads.length
   }));
   const result = handoff?.result;
   expect(result).toBeTruthy();
   expect(result.ok, JSON.stringify(result)).toBe(true);
-  expect(submittedPayloads.length).toBeGreaterThan(0);
+  const openedUrls = (handoff?.afterTabs || []).filter(item => !(handoff?.beforeTabs || []).some(before => before.id === item.id && before.url === item.url)).map(item => item.url);
+  expect(openedUrls.some(url => /blueletterbible\.org\/(?:tools\/|kjv\/)/i.test(url)), JSON.stringify({openedUrls, handoff:result})).toBe(true);
 });
 
 test('250-point source selection preserves conjunctions for experimental residual extraction', async ({ extensionWorker }) => {
