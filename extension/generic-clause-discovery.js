@@ -396,6 +396,33 @@
           }
         }
       }
+
+      // The compact bigram-position index is an accelerator. If it produces
+      // no exact spans for this unit, fall back to the canonical corpus scan.
+      // This protects short residual selections from incomplete/stale index
+      // postings without imposing a corpus scan on ordinary successful units.
+      if(indexedContext && found.size===0) {
+        await ensureNormalizedKjvVerses(kjvVerses);
+        let inspected=0;
+        for(const record of normalizedKjvVerses) {
+          if(++inspected%256===0) await yieldToBackgroundEvents();
+          const verseWords=record.words, verse=record.entry;
+          for(let sourceStart=0;sourceStart<sourceWords.length;sourceStart++) {
+            for(let verseStart=0;verseStart<verseWords.length;verseStart++) {
+              if(sourceWords[sourceStart]!==verseWords[verseStart]) continue;
+              let length=0;
+              while(sourceStart+length<sourceWords.length && verseStart+length<verseWords.length &&
+                sourceWords[sourceStart+length]===verseWords[verseStart+length]) length++;
+              if(length<2) continue;
+              const text=sourceWords.slice(sourceStart,sourceStart+length).join(' ');
+              let item=found.get(text);
+              if(!item) {item={text,start:sourceStart,end:sourceStart+length,verses:[]};found.set(text,item);}
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(!item.verses.some(value=>value.id===id)) item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+            }
+          }
+        }
+      }
       return [...found.values()];
     }
 
