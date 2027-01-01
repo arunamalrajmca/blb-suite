@@ -1606,3 +1606,34 @@ test('targeted exact KJV follow-up clauses resolve to their expected live BLB re
     contentType:'application/json'
   });
 });
+
+
+test('generic clause boundaries come from KJV verse punctuation, not selected-text punctuation', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvOriginalCaseVerseCorpusLoaded();
+    const discover = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
+    if (typeof discover !== 'function') throw new Error('Generic clause discovery module is unavailable');
+    const plain = 'walk worthy of the Lord unto all pleasing being fruitful in every good work and increasing in the knowledge of God';
+    const differentlyPunctuated = 'walk worthy of the Lord, unto all pleasing being fruitful in every good work; and increasing in the knowledge of God';
+    const run = async selection => discover(selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
+    const first = await run(plain);
+    const second = await run(differentlyPunctuated);
+    const clauses = result => result.candidates
+      .filter(candidate => candidate.clauseKind === 'kjv-separator-clause')
+      .map(candidate => candidate.phrase);
+    return {
+      firstReady:first.diagnostics.ready,
+      secondReady:second.diagnostics.ready,
+      first:clauses(first),
+      second:clauses(second)
+    };
+  });
+  expect(result.firstReady).toBe(true);
+  expect(result.secondReady).toBe(true);
+  expect(result.first).toContain('being fruitful in every good work');
+  expect(result.first).toContain('increasing in the knowledge of God');
+  expect(result.second).toContain('being fruitful in every good work');
+  expect(result.second).toContain('increasing in the knowledge of God');
+  expect(result.first).toEqual(result.second);
+});
