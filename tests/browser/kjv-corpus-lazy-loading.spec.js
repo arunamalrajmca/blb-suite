@@ -2343,8 +2343,15 @@ test('single-reference selections retain independent Criteria clause results', a
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalExtract = extractKjvPassageSearchQuery;
     const destinations = [];
     const multiVerseCalls = [];
+    const extractionCalls = [];
+    const selection = 'Romans 3:23 and young man named Eutychus';
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    const directQuery = await extractKjvPassageSearchQuery(
+      'young man named Eutychus', [], {allowResidualProseTerms:true}
+    );
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
     };
@@ -2352,21 +2359,32 @@ test('single-reference selections retain independent Criteria clause results', a
       multiVerseCalls.push(args);
       return {ok:true};
     };
+    extractKjvPassageSearchQuery = async (text, excluded, options) => {
+      extractionCalls.push({text,excludedCount:excluded?.length || 0,options});
+      return originalExtract(text,excluded,options);
+    };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
+      await openSelectedPdfBibleRefs(selection, {
         activeIfNew:true,
         activateExisting:true
       });
-      return {destinations, multiVerseCalls};
+      return {
+        destinations,multiVerseCalls,directQuery,
+        refs:refs.map(ref=>({text:ref.text,book:ref.book,chapter:ref.chapter})),
+        extractionCalls
+      };
     } finally {
       openBlbDestination = originalOpen;
       openBlbMultiVerseRefs = originalMultiVerse;
+      extractKjvPassageSearchQuery = originalExtract;
     }
   });
 
   expect(result.multiVerseCalls).toHaveLength(0);
   expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
-  expect(result.destinations.some(item => item.url.includes('Criteria='))).toBe(true);
+  expect(result.destinations.some(item => item.url.includes('Criteria=')),
+    JSON.stringify({directQuery:result.directQuery,refs:result.refs,extractionCalls:result.extractionCalls})
+  ).toBe(true);
 });
 
 test('multi-reference clause extraction does not alter explicit MultiVerse references', async ({ extensionWorker }) => {
