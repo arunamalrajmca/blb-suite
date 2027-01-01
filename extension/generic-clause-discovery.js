@@ -467,7 +467,11 @@
         // source positions are not exclusive: the same occurrence can support
         // multiple distinct exact KJV clauses.
         for(const occurrence of separatorOccurrences) {
-          separatorClauses.add(occurrence.text);
+          const containedByLongerSpan=spans.some(span=>
+            span.start<=occurrence.start && span.end>=occurrence.end &&
+            (span.start<occurrence.start || span.end>occurrence.end)
+          );
+          if(!containedByLongerSpan) separatorClauses.add(occurrence.text);
         }
       }
       separatorExpansionCount+=separatorClauses.size;
