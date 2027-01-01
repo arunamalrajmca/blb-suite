@@ -7113,39 +7113,19 @@ async function classifySelectionForBlb(selectionText) {
     }
   }
 
-  // Remove only the explicit reference labels for the mixed-selection search
-  // path. Quoted Scripture wording remains available to the KJV corpus so it
-  // can become a Criteria Search term. This is required when a user selects
-  // prose containing references such as “exercise thyself unto godliness”
-  // (1 Timothy 4:7) and “work out your own salvation” (Philippians 2:12).
+  // Clause extraction is independent of reference extraction. Remove only
+  // the explicit reference labels so they are not mistaken for clause text;
+  // retain every other selected word, including quoted or cited verse wording.
+  // A clause and its verse matches may legitimately overlap the MultiVerse
+  // reference set. Neither destination filters the other.
   let remainingText = extractedRefs.length
     ? source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, (match) => {
         const inner = match.replace(/[()]/g, '').trim();
         return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
       })
     : source;
-
-  // Quoted material is editorially supplied text, not independent paragraph
-  // prose. Remove it before loading cited-verse data: a selection containing
-  // only references and quoted Scripture has no residual text to qualify.
-  remainingText = removeQuotedTextFromSelection(remainingText);
-  const hasResidualWords = /[A-Za-z0-9]/.test(remainingText);
-
-  // When a selection contains explicit references, the cited verse text is
-  // already represented by those references and must NOT be searched again.
-  // Removing that wording needs only normalized verse entries; the larger
-  // word-to-verse index is deferred until the residual is long enough for
-  // Criteria qualification below.
-  if (extractedRefs.length && hasResidualWords) await ensureKjvVerseEntriesLoaded();
-  const excludedVerseTexts = extractedRefs.length && hasResidualWords ? extractedRefs
-    .map(ref => getKjvVerseTextForSelectionRef(ref))
-    .filter(Boolean) : [];
-  if (extractedRefs.length && hasResidualWords) {
-    remainingText = await removeKjvVerseTextFromSelectionAsync(remainingText, extractedRefs);
-  }
-  if (extractedRefs.length) {
-    remainingText = normalizeMixedReferenceResidualText(remainingText);
-  }
+  remainingText = normalizeMixedReferenceResidualText(remainingText);
+  const excludedVerseTexts = [];
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
 
@@ -7177,33 +7157,14 @@ async function classifySelectionForBlb(selectionText) {
     } else {
       await Promise.all([ensureKjvVerseCorpusLoaded(), ensureKjvPhraseIndexLoaded()]);
     }
-    // Keep the cited-verse wording excluded all the way through the final
-    // Criteria Search extraction. This is a second guard after physical text
-    // removal: if punctuation, typography, or a partial citation caused a
-    // fragment to survive, that fragment still cannot be reintroduced as a
-    // search term merely because it is valid KJV wording.
-    let passageQuery;
-    if (extractedRefs.length) {
-      // Use the complete residual-prose Criteria scanner. Its candidate checks
-      // are corpus-index-gated, preserving established behavior while avoiding
-      // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:extractedRefs.map(ref => {
-          const book = bookData.find(item =>
-            String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase()
-          );
-          return {
-            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
-            chapter:Number(ref.chapter),
-            from:ref.from,
-            to:ref.to
-          };
+    // Run clause extraction against the complete remaining selection.
+    // Explicit references do not exclude their verse wording or matching
+    // verse IDs from Criteria Search; duplicate destinations are intentional.
+    const passageQuery = extractedRefs.length
+      ? await extractKjvPassageSearchQuery(remainingText, [], {
+          allowResidualProseTerms:true
         })
-      });
-    } else {
-      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts);
-    }
+      : extractKjvPassageSearchQueryLegacy(remainingText, []);
     if (passageQuery) {
       if (extractedRefs.length) {
         return {valid:true, type:'REFERENCE_AND_KJV_PASSAGE', text:source, refs:extractedRefs, remainingText, kjvPassageQuery:passageQuery};
