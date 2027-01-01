@@ -7079,20 +7079,9 @@ async function classifySelectionForBlb(selectionText) {
 
   const bookOnly = getSelectedBookOnlyReference(source);
   if (bookOnly) {
-    const canonicalBookName = String(bookOnly.book?.name || '').trim().toLowerCase();
-    const canonicalUrlKey = String(bookOnly.book?.urlKey || '').trim().toLowerCase();
-    const selectedBookToken = source.toLowerCase();
-    // A short alias that is also an exact KJV word must retain its word-search
-    // meaning (for example, "Cor" in Ezekiel 45:14). Canonical book names and
-    // non-vocabulary aliases remain book destinations.
-    const isNonCanonicalKjvWordAlias =
-      selectedBookToken !== canonicalBookName &&
-      selectedBookToken !== canonicalUrlKey &&
-      /^[A-Za-z]+$/.test(source) &&
-      await isKjvVocabularySelection(source);
-    if (isNonCanonicalKjvWordAlias) {
-      return {valid:true, type:'KJV_WORD', text:source};
-    }
+    // An exact configured standalone book alias is a book selector even when
+    // the same spelling also occurs as an ordinary KJV word. Ambiguous suffix
+    // forms such as "Cor" are not standalone aliases and remain word searches.
     return {
       valid:true,
       type:'BOOK',

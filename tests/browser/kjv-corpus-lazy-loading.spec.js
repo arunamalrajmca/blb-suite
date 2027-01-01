@@ -2558,7 +2558,7 @@ test('multi-reference selections retain independent Criteria clauses without cha
   expect(result.multiVerseCalls[0][0]).toHaveLength(2);
   expect(result.destinations).toHaveLength(1);
   expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
-  expect(decodeURIComponent(result.destinations[0].url)).toContain('"young man named eutychus"');
+  expect(new URL(result.destinations[0].url).searchParams.get('Criteria')).toBe('"young man named eutychus"');
 });
 
 test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {

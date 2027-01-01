@@ -287,14 +287,18 @@
       // phrase is found. This keeps evaluation diagnostics meaningful for a
       // genuine zero-match result.
       evaluatedPhraseCount+=sourceWords.length-1;
-      const found=new Map();
+      // Keep only the longest exact span beginning at each source occurrence.
+      // Shorter spans at the same occurrence are embedded subphrases and must
+      // not be emitted; equal-length matches merge every supporting verse.
+      const foundByStart=new Map();
       const addFoundSpan=(text,start,end,verse)=>{
-        const key=start+':'+end+':'+text;
-        let item=found.get(key);
-        if(!item) {
+        let item=foundByStart.get(start);
+        if(item && end<item.end) return;
+        if(!item || end>item.end) {
           item={text,start,end,verses:[],verseIds:new Set()};
-          found.set(key,item);
+          foundByStart.set(start,item);
         }
+        if(item.text!==text) return;
         const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
         if(!item.verseIds.has(id)) {
           item.verseIds.add(id);
@@ -333,6 +337,12 @@
           starts.push(sourceStart);
         }
         const verseWordsCache=new Map();
+        // Aggregate matching verses once per distinct source context/span.
+        // Expanding every source occurrence for every matching verse creates a
+        // large Cartesian product for repeated common bigrams (e.g. long pasted
+        // selections). Keep the occurrence coordinates grouped until the
+        // maximal span for each occurrence is known.
+        const groupedMatches=new Map();
         for(const [key,distinctStarts] of distinctSourceStartsByBigram) {
           const postings=indexedBigramPositionIndex.get(key)||[];
           for(const encodedPosition of postings) {
@@ -346,11 +356,8 @@
               verseWords=indexedContext.getVerseWords(verseIndex);
               verseWordsCache.set(verseIndex,verseWords);
             }
-            for(const sourceStarts of distinctStarts.values()) {
+            for(const [contextSignature,sourceStarts] of distinctStarts) {
               if((++cooperativeWork & 2047)===0) await yieldToBackgroundEvents();
-              // Identical bounded source contexts with the same anchor offset
-              // have identical maximal extents. Compute once, then preserve
-              // every occurrence coordinate without repeating KJV comparisons.
               const representative=sourceStarts[0];
               let left=0;
               while(representative-left-1>=0 && verseStart-left-1>=0 &&
@@ -359,11 +366,47 @@
               while(representative+right<sourceWords.length && verseStart+right<verseWords.length &&
                 sourceWords[representative+right]===verseWords[verseStart+right]) right++;
               const text=sourceWords.slice(representative-left,representative+right).join(' ');
-              for(const sourceStart of sourceStarts) {
-                addFoundSpan(text,sourceStart-left,sourceStart+right,verse);
+              const groupKey=key+separator+contextSignature+separator+left+':'+right+':'+text;
+              let group=groupedMatches.get(groupKey);
+              if(!group) {
+                group={text,left,right,sourceStarts,verses:new Map()};
+                groupedMatches.set(groupKey,group);
               }
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(!group.verses.has(id)) group.verses.set(id,verse);
             }
           }
+        }
+
+        // For each absolute source start, retain the longest span and merge
+        // verses only from groups that support that exact span. The later
+        // ordered sweep still preserves overlapping phrases that extend past
+        // an earlier phrase's end.
+        const bestGroupsByStart=new Map();
+        for(const group of groupedMatches.values()) {
+          for(const sourceStart of group.sourceStarts) {
+            const start=sourceStart-group.left;
+            const end=sourceStart+group.right;
+            let best=bestGroupsByStart.get(start);
+            if(!best || end>best.end) {
+              best={start,end,text:group.text,groups:[group]};
+              bestGroupsByStart.set(start,best);
+            } else if(end===best.end && best.text===group.text) {
+              best.groups.push(group);
+            }
+          }
+        }
+        for(const best of bestGroupsByStart.values()) {
+          const item={text:best.text,start:best.start,end:best.end,verses:[],verseIds:new Set()};
+          for(const group of best.groups) {
+            for(const verse of group.verses.values()) {
+              const id=String(verse[0])+':'+String(verse[1])+':'+String(verse[2]);
+              if(item.verseIds.has(id)) continue;
+              item.verseIds.add(id);
+              item.verses.push({id,book:verse[0],chapter:verse[1],verse:verse[2]});
+            }
+          }
+          if(item.verses.length) foundByStart.set(item.start,item);
         }
 
       } else {
@@ -390,7 +433,7 @@
       // no exact spans for this unit, fall back to the canonical corpus scan.
       // This protects short residual selections from incomplete/stale index
       // postings without imposing a corpus scan on ordinary successful units.
-      if(indexedContext && found.size===0) {
+      if(indexedContext && foundByStart.size===0) {
         await ensureNormalizedKjvVerses(kjvVerses);
         let inspected=0;
         for(const record of normalizedKjvVerses) {
@@ -409,7 +452,7 @@
           }
         }
       }
-      const orderedSpans=[...found.values()].sort((a,b)=>
+      const orderedSpans=[...foundByStart.values()].sort((a,b)=>
         a.start-b.start || b.end-a.end || a.text.localeCompare(b.text)
       );
       // A shorter exact KJV phrase must not be manufactured from a source
