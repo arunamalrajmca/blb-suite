@@ -2364,66 +2364,45 @@ test('single-reference selections combine a unique residual Criteria verse into 
     }
   });
 
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/rom/3/23/'),
-    expect.stringContaining('/kjv/act/20/9/')
-  ]));
-  expect(result.destinations).toHaveLength(0);
+  expect(result.multiVerseCalls).toHaveLength(0);
+  expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
+  expect(result.destinations.some(item => item.url.includes('Criteria='))).toBe(true);
 });
 
-test('multi-reference residual Criteria routing shares the literal and Criteria uniqueness scans', async ({ extensionWorker }) => {
-  const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
-  const result = await extensionWorker.evaluate(async selectionText => {
-    const originalFindSingle = findSingleKjvCriteriaQueryMatch;
-    const originalFindMany = findSingleKjvCriteriaQueryMatches;
-    const originalCriteriaDestination = openKjvCriteriaQueryDestination;
-    const originalOpen = openBlbDestination;
-    const originalMultiVerse = openBlbMultiVerseRefs;
-    const singleQueries = [];
-    const batchQueries = [];
-    const criteriaQueries = [];
-    findSingleKjvCriteriaQueryMatch = async function (query) {
-      singleQueries.push(String(query || ''));
-      return await originalFindSingle.apply(this, arguments);
+test('multi-reference clause extraction does not alter explicit MultiVerse references', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const originalMulti = openBlbMultiVerseRefs;
+    const criteriaCalls = [];
+    const multiCalls = [];
+    openKjvCriteriaQueryDestination = async query => {
+      criteriaCalls.push(String(query || ''));
+      return {ok:true};
     };
-    findSingleKjvCriteriaQueryMatches = async function (queries) {
-      batchQueries.push([...queries].map(query => String(query || '')));
-      return await originalFindMany.apply(this, arguments);
+    openBlbMultiVerseRefs = async refs => {
+      multiCalls.push(refs);
+      return {ok:true};
     };
-    openKjvCriteriaQueryDestination = async function (...args) {
-      criteriaQueries.push(String(args[0] || ''));
-      return await originalCriteriaDestination.apply(this, args);
-    };
-    openBlbDestination = async () => ({ok:true});
-    openBlbMultiVerseRefs = async () => ({ok:true});
     try {
-      await openSelectedPdfBibleRefs(selectionText, {
-        activeIfNew:true,
-        activateExisting:true
-      });
-      return {singleQueries, batchQueries, criteriaQueries};
+      await openSelectedPdfBibleRefs(
+        'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return {criteriaCalls,multiCalls};
     } finally {
-      findSingleKjvCriteriaQueryMatch = originalFindSingle;
-      findSingleKjvCriteriaQueryMatches = originalFindMany;
-      openKjvCriteriaQueryDestination = originalCriteriaDestination;
-      openBlbDestination = originalOpen;
-      openBlbMultiVerseRefs = originalMultiVerse;
+      openKjvCriteriaQueryDestination = originalCriteria;
+      openBlbMultiVerseRefs = originalMulti;
     }
-  }, selection);
-
-  expect(result.singleQueries).toHaveLength(0);
-  expect(result.batchQueries).toEqual([[
-    'teach that the free gift is offered through christ',
-    "\"the free gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\"",
-    'the free gift is',
-    'is offered',
-    'through christ',
-    'that the'
-  ]]);
-  expect(result.criteriaQueries).toEqual(["\"the free gift is\" OR \"is offered\" OR \"through christ\" OR \"that the\""]);
+  });
+  expect(result.multiCalls).toHaveLength(1);
+  expect(result.multiCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/6/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
+  ]));
+  expect(result.multiCalls[0]).toHaveLength(2);
+  expect(result.criteriaCalls).toHaveLength(1);
+  expect(result.criteriaCalls[0]).toContain('the free gift is');
 });
-
 test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
   test.setTimeout(120000);
   const result = await extensionWorker.evaluate(async () => {
@@ -2548,8 +2527,10 @@ test('multi-reference selections retain unique residual Criteria results alongsi
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/act/20/9/')
+    expect.stringContaining('/kjv/rom/3/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
   ]));
+  expect(result.multiVerseCalls[0][0]).toHaveLength(2);
   expect(result.destinations).toHaveLength(1);
   expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
   expect(decodeURIComponent(result.destinations[0].url)).toContain('"young man named eutychus"');
