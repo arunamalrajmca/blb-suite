@@ -15,36 +15,27 @@
     const source=Array.isArray(root.KJV_CORPUS_ORIGINAL_CASE)
       ? root.KJV_CORPUS_ORIGINAL_CASE
       : kjvVerses;
-    const requested=new Set(requestedVerseIds || []);
+    const requested=new Map();
     const wordingById=new Map();
+    for (const id of requestedVerseIds || []) {
+      const [book,chapter,verse]=String(id).split(':').map(Number);
+      if (!Number.isInteger(book) || !Number.isInteger(chapter) || !Number.isInteger(verse)) continue;
+      requested.set(book*1000000 + chapter*1000 + verse, String(id));
+    }
     if (!requested.size) return wordingById;
     // Retain only wording for verses matched in this selection. A full 31,102-
     // entry Map duplicates the original-case corpus's lookup structure and
     // needlessly raises peak memory on large selections in MV3 workers.
-    // The packaged KJV corpus is in canonical book/chapter/verse order.
-    // Binary-search each requested verse so a long article with many source
-    // units does not rescan all 31,102 entries for every unit.
-    for (const id of requested) {
-      const [book,chapter,verse]=id.split(':').map(Number);
-      let low=0,high=source.length-1;
-      while(low<=high) {
-        const middle=(low+high)>>1;
-        const entry=source[middle];
-        const entryBook=Number(entry?.[0]);
-        const entryChapter=Number(entry?.[1]);
-        const entryVerse=Number(entry?.[2]);
-        if(entryBook===book && entryChapter===chapter && entryVerse===verse) {
-          wordingById.set(id,entry);
-          break;
-        }
-        if(entryBook<book ||
-            (entryBook===book && entryChapter<chapter) ||
-            (entryBook===book && entryChapter===chapter && entryVerse<verse)) {
-          low=middle+1;
-        } else {
-          high=middle-1;
-        }
-      }
+    // Scan the compact ordered array once and stop as soon as every requested
+    // verse has been found. This avoids per-ID binary-search parsing overhead
+    // while keeping the retained lookup proportional to the current selection.
+    for (const entry of source) {
+      if (!entry) continue;
+      const key=entry[0]*1000000 + entry[1]*1000 + entry[2];
+      const id=requested.get(key);
+      if (id === undefined) continue;
+      wordingById.set(id,entry);
+      if (wordingById.size === requested.size) break;
     }
     return wordingById;
   }
