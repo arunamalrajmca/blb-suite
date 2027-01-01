@@ -7450,12 +7450,14 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // same reference set instead of opening a second individual-verse tab.
     // The corpus load is required for both the match and cited-verse removal.
     await ensureKjvVerseCorpusLoaded();
-    const excludedVerseTexts = combinedRefs
-      .map(ref => getKjvVerseTextForSelectionRef(ref))
-      .filter(Boolean);
-    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
-    residualText = removeQuotedTextFromSelection(residualText);
+    // Clause extraction is independent: remove reference labels only, never
+    // the verse wording represented by those references.
+    let residualText = text.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
+      const inner = match.replace(/[()]/g, '').trim();
+      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
+    });
     residualText = normalizeMixedReferenceResidualText(residualText);
+    const excludedVerseTexts = [];
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
@@ -7578,10 +7580,13 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     const ref = combinedRefs[0];
     await ensureKjvVerseCorpusLoaded();
 
-    const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
-    let residualText = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
-    residualText = removeQuotedTextFromSelection(residualText);
+    // Keep Criteria clause discovery independent from the selected reference.
+    let residualText = text.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
+      const inner = match.replace(/[()]/g, '').trim();
+      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
+    });
     residualText = normalizeMixedReferenceResidualText(residualText);
+    const excludedVerseTexts = [];
     const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
     // Use the same authoritative residual query as the normal selection
     // classifier. The Criteria destination resolves this exact query to a
@@ -7697,20 +7702,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         !!tabBehavior.activateExisting
       );
       await studyCapture;
-      await ensureKjvVerseCorpusLoaded();
-      const excludedVerseTexts = contextualRefs
-        .map(ref => getKjvVerseTextForSelectionRef(ref))
-        .filter(Boolean);
-      let residualText = await removeKjvVerseTextFromSelectionAsync(text, contextualRefs);
-      residualText = removeQuotedTextFromSelection(residualText);
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-
-      // The reference tab is already created. Now run the authoritative
-      // classifier and reconcile/open Criteria Search without blocking that
-      // first-tab milestone.
+      // The contextual reference is a separate result path. Do not subtract
+      // its verse wording from the user's selected text before clause discovery.
       contextualDecision = await classifySelectionForBlb(text);
-      const authoritativeQuery = contextualDecision?.kjvPassageQuery || '';
-      const criteriaQuery = authoritativeQuery || fastCriteriaQuery;
+      const criteriaQuery = contextualDecision?.kjvPassageQuery || '';
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
           activeIfNew:false,
