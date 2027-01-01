@@ -7398,6 +7398,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       openBlbDestination(contextualRef.url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting),
       studyRef ? recordStudyRefs([studyRef], expectedStudySessionId) : Promise.resolve()
     ]);
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:false});
+    }
     return;
   }
 
@@ -7450,6 +7453,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
             !!tabBehavior.activeIfNew,
             !!tabBehavior.activateExisting
           );
+          if (typeof onReferenceHandoff === 'function') {
+            onReferenceHandoff({ok:true,referenceHandoff:true,count:combinedRefs.length,residualProcessingPending:false});
+          }
           return;
         }
       }
@@ -7538,6 +7544,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     );
     await referenceOpen;
     await studyCapture;
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:true});
+    }
 
     const residualText = normalizeMixedReferenceResidualText(text.replace(
       /(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi,
