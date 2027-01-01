@@ -7413,7 +7413,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
   }
 }
 
-async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined) {
+async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onReferenceHandoff = null) {
   const text = normalizeSelectedScriptureText(selectionText);
 
   // FAST MULTI-REFERENCE PATH:
@@ -7498,14 +7498,39 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       }
     }
 
-    // Start the MultiVerse tab-opening path before doing any Criteria-query
-    // extraction. The latter performs corpus lookups and scans the selected
-    // text synchronously; on PDF selections it must not sit in front of the
-    // first visible reference tab.
-    // Resolve the optional residual single-verse match before submitting the
-    // MultiVerse handoff. If it uniquely identifies a verse, include it in the
-    // same reference set instead of opening a second individual-verse tab.
-    // The corpus load is required for both the match and cited-verse removal.
+    // Open the explicit references before loading the KJV corpus or scanning
+    // residual wording. This gives long selections a visible reference result
+    // without waiting for Criteria analysis.
+    const initialStudyCapture = recordStudyRefs(
+      combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+      expectedStudySessionId
+    );
+    const initialMultiVerseOpen = await openBlbMultiVerseRefs(
+      combinedRefs,
+      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
+    );
+    if (!initialMultiVerseOpen?.ok) {
+      throw new Error(initialMultiVerseOpen?.reason || 'The explicit MultiVerse references could not be opened.');
+    }
+    const initialMultiVerseTabIds = Array.isArray(initialMultiVerseOpen.tabIds)
+      ? initialMultiVerseOpen.tabIds.filter(id => id != null)
+      : [initialMultiVerseOpen.tabId].filter(id => id != null);
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({
+        ok:true,
+        multiVerse:true,
+        count:Number(initialMultiVerseOpen.count || combinedRefs.length),
+        tabIds:initialMultiVerseTabIds,
+        residualProcessingPending:true
+      });
+    }
+    await initialStudyCapture;
+
+    // Resolve optional residual single-verse matches after the explicit
+    // references have opened. If a residual phrase uniquely identifies a
+    // verse, update the same handoff tab(s) with the expanded reference set.
+    // The corpus load remains required for cited-wording removal and exact KJV
+    // validation, but it no longer blocks the initial reference destination.
     await ensureKjvVerseCorpusLoaded();
     const excludedVerseTexts = combinedRefs
       .map(ref => getKjvVerseTextForSelectionRef(ref))
@@ -7574,6 +7599,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     }
 
     let multiverseRefs = combinedRefs;
+    const residualAddedRefs = [];
     for (const uniqueResidualMatch of uniqueResidualMatches) {
       const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
       const chapter = Number(uniqueResidualMatch[1]);
@@ -7582,7 +7608,7 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       if (!resolved?.url) continue;
       const url = resolved.url;
       if (multiverseRefs.some(ref => String(ref.url || '').toLowerCase() === url.toLowerCase())) continue;
-      multiverseRefs = [...multiverseRefs, {
+      const residualRef = {
         book:book.name,
         bookNumber:Number(book.bookNumber),
         chapter,
@@ -7591,19 +7617,34 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         version:'kjv',
         url,
         text:residualText
-      }];
+      };
+      multiverseRefs = [...multiverseRefs, residualRef];
+      residualAddedRefs.push(residualRef);
     }
 
-    // Submit exactly one MultiVerse request containing the explicit citations
-    // and any uniquely resolved residual verse. Study capture follows the same
-    // combined set so the saved session matches the opened MultiVerse.
-    const referenceOpen = openBlbMultiVerseRefs(
-      multiverseRefs,
-      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
-    );
-    const studyCapture = recordStudyRefs(multiverseRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
-    await referenceOpen;
-    await studyCapture;
+    // The explicit references are already open. Only revisit the handoff
+    // when exact residual matching adds a unique verse, and reuse the same
+    // tab(s) so the user gets one consolidated MultiVerse destination rather
+    // than a second set of tabs.
+    if (residualAddedRefs.length) {
+      try {
+        const updatedReferenceOpen = await openBlbMultiVerseRefs(
+          multiverseRefs,
+          !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
+          {preferredTabIds:initialMultiVerseTabIds}
+        );
+        if (!updatedReferenceOpen?.ok) {
+          console.error('KJV Scripture Tools could not add unique residual verses to the existing MultiVerse handoff:', updatedReferenceOpen);
+        } else {
+          await recordStudyRefs(
+            residualAddedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+            expectedStudySessionId
+          );
+        }
+      } catch (error) {
+        console.error('KJV Scripture Tools failed to update the existing MultiVerse handoff with unique residual verses:', error);
+      }
+    }
 
     // Criteria Search is independent of MultiVerse. Even when a unique residual
     // verse is also folded into the MultiVerse request, retain the Criteria
