@@ -7143,15 +7143,9 @@ async function classifySelectionForBlb(selectionText) {
       .filter(Boolean))]
       .sort((a, b) => b.length - a.length);
     for (const citationLabel of citationLabels) {
-      const escapedLabel = citationLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\  let remainingText = extractedRefs.length
-    ? source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, (match) => {
-        const inner = match.replace(/[()]/g, '').trim();
-        return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
-      })
-    : source;
-');
+      const escapedLabel = citationLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       remainingText = remainingText.replace(
-        new RegExp(`(?<![A-Za-z0-9])${escapedLabel}(?![A-Za-z0-9])`, 'gi'),
+        new RegExp('(?<![A-Za-z0-9])' + escapedLabel + '(?![A-Za-z0-9])', 'gi'),
         ' '
       );
     }
