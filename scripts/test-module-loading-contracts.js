@@ -630,15 +630,16 @@ if (!websterMultiVerseBranch.includes('isSourceCollectorContentScriptSender(send
 
 
 const activeContentSenderHelper = background.match(
-  /async function isActiveTabContentScriptSender\(sender\) \{([\s\S]*?)\n\}/
+  /async function isActiveTabContentScriptSender\(sender(?:,\s*authorizationAlreadyVerified\s*=\s*false)?\) \{([\s\S]*?)\n\}/
 );
 if (!activeContentSenderHelper ||
     !/isAuthorizedContentScriptSender\(sender\)/.test(activeContentSenderHelper[1]) ||
+    !/typeof sender\?\.tab\?\.active === 'boolean'\) return sender\.tab\.active/.test(activeContentSenderHelper[1]) ||
     !/chrome\.tabs\.query\(\{\s*active\s*:\s*true\s*,\s*lastFocusedWindow\s*:\s*true\s*\}\)/.test(activeContentSenderHelper[1]) ||
-    !/tabs\[0\]\?\.id\s*===\s*sender\.tab\.id/.test(activeContentSenderHelper[1])) {
-  fail('selection handoff messages are restricted to the active authorized content tab');
+    !/tabs\[0\]\?\.id\s*===\s*sender\?\.tab\?\.id/.test(activeContentSenderHelper[1])) {
+  fail('selection handoff messages are restricted to the active authorized content tab using its dispatch-time state');
 } else {
-  pass('selection handoff messages are restricted to the active authorized content tab');
+  pass('selection handoff messages are restricted to the active authorized content tab using its dispatch-time state');
 }
 const activeSelectionTypes = [
   'blbSuiteOpenCurrentSelection',
@@ -655,6 +656,7 @@ const senderBoundAltBHandler =
   /async function handleOpenBibleSelectionCommand\(sender = null\) \{[\s\S]*?if \(sender\) \{\s*if \(!\(await isActiveTabContentScriptSender\(sender\)\)\)/.test(background);
 function selectionBranchIsSenderBound(type, branch) {
   return branch.includes('isActiveTabContentScriptSender(sender)') ||
+    branch.includes('isActiveTabContentScriptSender(sender, true)') ||
     (type === 'blbSuiteOpenCurrentSelection' &&
       branch.includes('handleOpenBibleSelectionCommand(sender)') &&
       senderBoundAltBHandler);
