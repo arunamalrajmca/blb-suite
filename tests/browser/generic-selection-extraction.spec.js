@@ -2289,9 +2289,8 @@ test('PDF multiple-reference handoff waits for MultiVerse opening before residua
 
 
 
-test('unique residual verse remains in both MultiVerse and Criteria destinations', async ({ extensionWorker }) => {
+test('explicit references and residual Criteria clauses remain separate destinations', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
-    await ensureKjvVerseCorpusLoaded();
     const events = [];
     const originalMultiVerse = openBlbMultiVerseRefs;
     const originalStudy = recordStudyRefs;
@@ -2331,12 +2330,11 @@ test('unique residual verse remains in both MultiVerse and Criteria destinations
   expect(criteria).toBeDefined();
   expect(multiverse.refs).toEqual(expect.arrayContaining([
     expect.objectContaining({book:'john',chapter:3,from:16,to:16}),
-    expect.objectContaining({book:'romans',chapter:1,from:17,to:17}),
-    expect.objectContaining({book:'proverbs',chapter:15,from:1,to:1})
+    expect.objectContaining({book:'romans',chapter:1,from:17,to:17})
   ]));
+  expect(multiverse.refs).toHaveLength(2);
   expect(criteria.query).toContain('"a soft answer turneth away wrath"');
 });
-
 test('stopword-heavy exact phrases preserve every KJV match without content-word filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
