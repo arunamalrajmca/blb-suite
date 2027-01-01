@@ -6201,6 +6201,25 @@ function normalizeMixedReferenceResidualText(text) {
     .trim();
 }
 
+function removeExplicitBibleReferenceLabels(selectionText, refs) {
+  let remaining = String(selectionText || '');
+  const labels = [...new Set((Array.isArray(refs) ? refs : [])
+    .map(ref => String(ref?.text || '').trim())
+    .filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  for (const label of labels) {
+    const lowerLabel = label.toLowerCase();
+    let index = remaining.toLowerCase().indexOf(lowerLabel);
+    while (index >= 0) {
+      const end = index + label.length;
+      const before = index === 0 || !/[A-Za-z0-9]/.test(remaining[index - 1]);
+      const after = end === remaining.length || !/[A-Za-z0-9]/.test(remaining[end]);
+      if (before && after) remaining = remaining.slice(0, index) + ' ' + remaining.slice(end);
+      index = remaining.toLowerCase().indexOf(lowerLabel, index + 1);
+    }
+  }
+  return remaining;
+}
 const citedVerseWordingExcluderCache = new WeakMap();
 function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
   const cacheKey = Array.isArray(excludedVerseTexts) ? excludedVerseTexts : null;
@@ -7144,21 +7163,10 @@ async function classifySelectionForBlb(selectionText) {
   // A broad "up to three words before a chapter:verse" regex can consume
   // preceding article prose (for example, "The article cites John 3:16") and
   // then fail book resolution, leaving the citation in the clause input.
-  let remainingText = source;
-  if (extractedRefs.length) {
-    const citationLabels = [...new Set(extractedRefs
-      .map(ref => String(ref?.text || '').trim())
-      .filter(Boolean))]
-      .sort((a, b) => b.length - a.length);
-    for (const citationLabel of citationLabels) {
-      const escapedLabel = citationLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      remainingText = remainingText.replace(
-        new RegExp('(?<![A-Za-z0-9])' + escapedLabel + '(?![A-Za-z0-9])', 'gi'),
-        ' '
-      );
-    }
-  }
-  remainingText = normalizeMixedReferenceResidualText(remainingText);
+  const remainingText = normalizeMixedReferenceResidualText(
+    removeExplicitBibleReferenceLabels(source, extractedRefs)
+  );
+
   const excludedVerseTexts = [];
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
@@ -7523,11 +7531,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     await ensureKjvVerseCorpusLoaded();
     // Clause extraction is independent: remove reference labels only, never
     // the verse wording represented by those references.
-    let residualText = text.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, match => {
-      const inner = match.replace(/[()]/g, '').trim();
-      return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
-    });
-    residualText = normalizeMixedReferenceResidualText(residualText);
+    const residualText = normalizeMixedReferenceResidualText(
+      removeExplicitBibleReferenceLabels(text, combinedRefs)
+    );
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
       [],
@@ -7580,13 +7586,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // corpus binding on this single-reference path.
     await ensureKjvVerseCorpusLoaded();
 
-    const residualText = normalizeMixedReferenceResidualText(text.replace(
-      /(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi,
-      match => {
-        const inner = match.replace(/[()]/g, '').trim();
-        return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
-      }
-    ));
+    const residualText = normalizeMixedReferenceResidualText(
+      removeExplicitBibleReferenceLabels(text, combinedRefs)
+    );
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
       [],
