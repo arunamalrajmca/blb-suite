@@ -1616,7 +1616,7 @@ test('generic clause boundaries come from KJV verse punctuation, not selected-te
     if (typeof discover !== 'function') throw new Error('Generic clause discovery module is unavailable');
     const plain = 'walk worthy of the Lord unto all pleasing being fruitful in every good work and increasing in the knowledge of God';
     const differentlyPunctuated = 'walk worthy of the Lord, unto all pleasing being fruitful in every good work; and increasing in the knowledge of God';
-    const periodAndLineBreak = 'walk worthy of the Lord unto all pleasing.\nbeing fruitful in every good work;\nincreasing in the knowledge of God';
+    const periodAndLineBreak = 'walk worthy of the Lord unto all pleasing.\nbeing fruitful in every good work; and\nincreasing in the knowledge of God';
     const run = async selection => discover(selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
     const first = await run(plain);
     const second = await run(differentlyPunctuated);
