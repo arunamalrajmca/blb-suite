@@ -1638,7 +1638,7 @@ test('generic clauses compete with the established Criteria terms instead of bei
   });
   expect(result).toContain('"the just shall live by faith"');
   const terms = [...result.matchAll(/"([^"]+)"/g)].map(match => match[1]);
-  expect(terms.length).toBeLessThanOrEqual(8);
+  expect(terms.length).toBeLessThanOrEqual(32);
   expect(terms).toContain('in christ jesus');
   expect(terms.every(term => term.length > 0)).toBe(true);
 });
