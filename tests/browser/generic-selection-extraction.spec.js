@@ -2617,11 +2617,15 @@ test('full-verse quotation clauses are excluded only when they return that quote
     const outsideQuoteQuery = await buildResidualCriteriaSearchQuery(
       '', '"' + verseText + '" for god so loved the world', [], []
     );
+    const partialQuoteQuery = await buildResidualCriteriaSearchQuery(
+      '', '"for God so loved the world"', [], []
+    );
     return {
       verseText,
       query:query || '',
       repeatedClauseMatches:repeatedClauseMatches[0]?.matchingVerses.map(item=>item.id).sort() || [],
-      outsideQuoteQuery:outsideQuoteQuery || ''
+      outsideQuoteQuery:outsideQuoteQuery || '',
+      partialQuoteQuery:partialQuoteQuery || ''
     };
   });
 
@@ -2634,6 +2638,8 @@ test('full-verse quotation clauses are excluded only when they return that quote
   expect(result.query).toContain('"whosoever believeth in him should not perish"');
   // A unique-result phrase repeated outside the full-verse quotation is retained.
   expect(result.outsideQuoteQuery).toContain('"for god so loved the world"');
+  // A partial quotation is not treated as a redundant full-verse quotation.
+  expect(result.partialQuoteQuery).toContain('"for god so loved the world"');
 });
 
 test('complete 250-point selection completes production classification without worker failure', async ({ extensionWorker }) => {
