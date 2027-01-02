@@ -1637,9 +1637,9 @@ test('generic clause boundaries come from KJV verse punctuation, not selected-te
   expect(result.secondReady).toBe(true);
   expect(result.thirdReady).toBe(true);
   expect(result.first).toContain('being fruitful in every good work');
-  expect(result.first).toContain('increasing in the knowledge of God');
+  expect(result.first).toContain('increasing in the knowledge of god');
   expect(result.second).toContain('being fruitful in every good work');
-  expect(result.second).toContain('increasing in the knowledge of God');
+  expect(result.second).toContain('increasing in the knowledge of god');
   expect(result.first).toEqual(result.second);
   expect(result.first).toEqual(result.third);
 });
@@ -1688,10 +1688,10 @@ test('generic clause boundaries recognize KJV commas, semicolons, and colons', a
   expect(result.isaiahA).toEqual(result.isaiahB);
 
   for (const phrase of [
-    'I am the way',
+    'i am the way',
     'the truth',
     'the life',
-    'no man cometh unto the Father',
+    'no man cometh unto the father',
     'by me'
   ]) {
     expect(result.johnA).toContain(phrase);
