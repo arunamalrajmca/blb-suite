@@ -109,6 +109,82 @@ test('Show on BLB opens a unique KJV verse selected across inline webpage markup
   }
 });
 
+test('Show on BLB does not reject an active sender when last-focused-window lookup races', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status:200,
+      contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><html><body><main><blockquote>' +
+        '<p id="selection-target">My grace is sufficient for thee</p>' +
+        '</blockquote></main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+    expect(await selectText(page, '#selection-target')).toBe('My grace is sufficient for thee');
+
+    const installed = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      if (!Number.isInteger(tab?.id)) return false;
+      const originalQuery = chrome.tabs.query;
+      const state = {interceptedActiveSenderLookups:0};
+      const wrappedQuery = async function(queryInfo, ...args) {
+        const stack = String(new Error().stack || '');
+        if (queryInfo?.active === true && queryInfo?.lastFocusedWindow === true &&
+            stack.includes('isActiveTabContentScriptSender')) {
+          state.interceptedActiveSenderLookups++;
+          // Simulate the last-focused window changing during async sender
+          // authorization. The sender tab was active when it dispatched the
+          // click, so this later lookup must not invalidate that action.
+          return [{id:tab.id + 1000000, active:true}];
+        }
+        return originalQuery.call(this, queryInfo, ...args);
+      };
+      chrome.tabs.query = wrappedQuery;
+      if (chrome.tabs.query !== wrappedQuery) throw new Error('Could not install active-tab race fixture');
+      globalThis.__blbActiveSenderRaceFixture = {originalQuery,state};
+      return true;
+    }, SOURCE_URL);
+    expect(installed).toBe(true);
+
+    await clickShowOnBlb(page);
+
+    await expect.poll(() => extensionWorker.evaluate(() =>
+      chrome.tabs.query({}).then(tabs => tabs.some(tab => {
+        try {
+          const url = new URL(tab.url || tab.pendingUrl || '');
+          return url.hostname.endsWith('blueletterbible.org') &&
+            url.pathname === '/kjv/2co/12/9/' && tab.active;
+        } catch (_) {
+          return false;
+        }
+      }))
+    ), {
+      timeout:15000,
+      message:'A user-initiated Show on BLB action should survive a last-focused-window lookup race'
+    }).toBe(true);
+
+    const intercepted = await extensionWorker.evaluate(() => {
+      const fixture = globalThis.__blbActiveSenderRaceFixture;
+      if (!fixture) return -1;
+      const count = fixture.state.interceptedActiveSenderLookups;
+      chrome.tabs.query = fixture.originalQuery;
+      delete globalThis.__blbActiveSenderRaceFixture;
+      return count;
+    });
+    expect(intercepted).toBe(0);
+  } finally {
+    await extensionWorker.evaluate(() => {
+      const fixture = globalThis.__blbActiveSenderRaceFixture;
+      if (!fixture) return;
+      chrome.tabs.query = fixture.originalQuery;
+      delete globalThis.__blbActiveSenderRaceFixture;
+    }).catch(() => {});
+    await restoreFixturePermission(extensionWorker);
+  }
+});
+
+
 test('Show on BLB keeps ambiguous KJV wording in Criteria Search instead of guessing a verse', async ({
   page, extensionStorage, extensionWorker
 }) => {

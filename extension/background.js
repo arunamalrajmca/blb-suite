@@ -3753,11 +3753,19 @@ async function isAuthorizedContentScriptSender(sender, allowedHosts = null) {
   return isLiveContentScriptSenderDocument(sender);
 }
 
-async function isActiveTabContentScriptSender(sender) {
-  if (!(await isAuthorizedContentScriptSender(sender))) return false;
+async function isActiveTabContentScriptSender(sender, authorizationAlreadyVerified = false) {
+  if (!authorizationAlreadyVerified && !(await isAuthorizedContentScriptSender(sender))) return false;
+
+  // MessageSender.tab is a snapshot of the tab that dispatched this message.
+  // Prefer its active flag over querying lastFocusedWindow after asynchronous
+  // permission/document checks: focus can change while those checks are pending,
+  // and a second query can incorrectly reject a valid user-initiated action.
+  if (typeof sender?.tab?.active === 'boolean') return sender.tab.active;
+
+  // Older Chromium builds may omit the active field from MessageSender.tab.
   try {
     const tabs = await chrome.tabs.query({active:true, lastFocusedWindow:true});
-    return tabs[0]?.id === sender.tab.id;
+    return tabs[0]?.id === sender?.tab?.id;
   } catch (_) {
     return false;
   }
@@ -4208,7 +4216,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ok:false, reason:'host-permission-revoked'});
       return true;
     }
-    if (!(await isActiveTabContentScriptSender(sender))) {
+    if (!(await isActiveTabContentScriptSender(sender, true))) {
       sendResponse({ok:false, reason:'unauthorized-sender'});
       return true;
     }
