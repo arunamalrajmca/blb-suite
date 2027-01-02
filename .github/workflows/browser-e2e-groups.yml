@@ -239,6 +239,8 @@ jobs:
                 add_if_selected tests/browser/blb-draggable-button.spec.js
                 add_if_selected tests/browser/webster-collector-behavior.spec.js
                 add_if_selected tests/browser/audit-defect-regressions.spec.js
+                add_if_selected tests/browser/generic-selection-extraction.spec.js
+                add_if_selected tests/browser/kjv-corpus-lazy-loading.spec.js
                 add_if_selected tests/browser/case-sensitive-routing-behavior.spec.js
                 add_if_selected tests/browser/site-feature-defaults.spec.js
                 add_if_selected tests/browser/multiverse-tool-view.spec.js
@@ -248,6 +250,12 @@ jobs:
                 add_if_selected tests/browser/blb-verse-link-navigation.spec.js
                 add_if_selected tests/browser/criteria-search-navigation.spec.js
                 add_if_selected tests/browser/message-port-forwarding.spec.js
+                # Keep the residual Criteria routing integration regression in
+                # this Group A run even when the changed-spec selector assigns
+                # the file to no dedicated References job.
+                if ! printf '%s\n' "${specs[@]}" | grep -Fxq 'tests/browser/kjv-corpus-lazy-loading.spec.js'; then
+                  specs+=(tests/browser/kjv-corpus-lazy-loading.spec.js)
+                fi
                 if (( ${#specs[@]} == 0 )); then
                   echo "No Group A behavior specs selected for this run."
                   exit 0

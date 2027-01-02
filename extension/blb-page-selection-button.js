@@ -291,7 +291,7 @@
           // indistinguishable from a successful action and left no retry path.
           const response = await safeRuntimeSendMessage(message, error => {
             console.error('KJV Scripture Tools Show on BLB message failed: ' + JSON.stringify({
-              requestId, selectedText:text, error:String(error)
+              requestId, selectedTextLength:text.length, error:String(error)
             }));
           });
           // A pending request belongs to the button instance and monitoring
@@ -316,7 +316,7 @@
             }
           } else {
             const diagnostic = {
-              requestId, selectedText:text, response:response || null
+              requestId, selectedTextLength:text.length, response:response || null
             };
             if (response?.reason === 'host-permission-revoked') {
               // A revoked optional host grant is an expected policy denial,
@@ -335,7 +335,7 @@
         } catch (error) {
           if (!isActionCurrent()) return;
           console.error('KJV Scripture Tools Show on BLB action failed:', {
-            requestId, selectedText:text, error:String(error)
+            requestId, selectedTextLength:text.length, error:String(error)
           });
           if (normalizeSelectionText(getSelectedPageText()) === normalizeSelectionText(text)) {
             setBlbPageButtonVisible(true);

@@ -223,24 +223,19 @@ if (!importMatch) {
   const sharedCriteriaDestinationCallCount = (background.match(/await openKjvCriteriaQueryDestination\(cleanedText, tabBehavior\);/g) || []).length;
   const criteriaUniqueMatchResolver = background.match(/async function findSingleKjvCriteriaQueryMatch\(value\) \{([\s\S]*?)\n\}/);
 
-  const mixedReferenceResidualStart = background.indexOf('let remainingText = extractedRefs.length');
-  const mixedReferenceResidualEnd = mixedReferenceResidualStart < 0
-    ? -1
-    : background.indexOf('if (remainingWordCount >= KJV_PASSAGE_MIN_WORDS)', mixedReferenceResidualStart);
-  const mixedReferenceResidual = mixedReferenceResidualStart < 0 || mixedReferenceResidualEnd < 0
-    ? ''
-    : background.slice(mixedReferenceResidualStart, mixedReferenceResidualEnd);
-  const mixedReferenceQualificationEnd = mixedReferenceResidualEnd < 0
-    ? -1
-    : background.indexOf('let passageQuery;', mixedReferenceResidualEnd);
-  const mixedReferenceQualification = mixedReferenceResidualEnd < 0 || mixedReferenceQualificationEnd < 0
-    ? ''
-    : background.slice(mixedReferenceResidualEnd, mixedReferenceQualificationEnd);
-  const mixedReferenceLoadOrderIsDeferred =
-    mixedReferenceResidual.includes('remainingText = removeQuotedTextFromSelection(remainingText);')
-    && mixedReferenceResidual.includes('await ensureKjvVerseEntriesLoaded();')
-    && !mixedReferenceResidual.includes('ensureKjvVerseCorpusLoaded(')
-    && mixedReferenceQualification.includes('await ensureKjvVerseCorpusLoaded();');  if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
+  const multiReferenceHandoffStart = background.indexOf('// MultiVerse is reference-only.');
+  const multiReferenceOpenIndex = background.indexOf('const referenceOpen = await openBlbMultiVerseRefs(', multiReferenceHandoffStart);
+  const referenceAcknowledgementIndex = background.indexOf('onReferenceHandoff({', multiReferenceOpenIndex);
+  const referenceCorpusLoadIndex = background.indexOf('await ensureKjvVerseCorpusLoaded();', referenceAcknowledgementIndex);
+  const independentClauseExtractionIndex = background.indexOf('await extractKjvPassageSearchQuery(', referenceCorpusLoadIndex);
+  const independentReferenceHandoffIsEarly =
+    multiReferenceHandoffStart >= 0
+    && multiReferenceOpenIndex > multiReferenceHandoffStart
+    && referenceAcknowledgementIndex > multiReferenceOpenIndex
+    && referenceCorpusLoadIndex > referenceAcknowledgementIndex
+    && independentClauseExtractionIndex > referenceCorpusLoadIndex
+    && background.includes('extractKjvPassageSearchQuery(\n      residualText,\n      [],\n      {allowResidualProseTerms:true}\n    )');
+  if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
       || !background.includes('if (normalizeKjvPassageWords(source).length >= 5) await ensureKjvVerseCorpusLoaded();')
@@ -248,7 +243,7 @@ if (!importMatch) {
       || !phraseIndexLoadsAfterRangeCheck
       || sharedCriteriaDestinationCallCount < 3
       || !criteriaUniqueMatchResolver
-      || !mixedReferenceLoadOrderIsDeferred
+      || !independentReferenceHandoffIsEarly
       || !criteriaUniqueMatchResolver[1].includes('await ensureKjvVerseEntriesLoaded();')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvVerseCorpusLoaded(')
       || criteriaUniqueMatchResolver[1].includes('ensureKjvWordVerseIndexLoaded(')
@@ -293,17 +288,22 @@ if (!importMatch) {
   } else {
     pass('case-sensitive routing words have a guarded, promise-deduplicated loader');
   }
-  const lazyCorpusLoader = background.match(/async function ensureKjvOriginalCaseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
-  if (!lazyCorpusLoader
-      || !lazyCorpusLoader[1].includes("typeof KJV_CORPUS_ORIGINAL_CASE !== 'undefined'")
-      || !lazyCorpusLoader[1].includes("kjv-corpus-original-case.js")
-      || !lazyCorpusLoader[1].includes("kjv-corpus-case-verse-index.js")
-      || !lazyCorpusLoader[1].includes('fetchPackagedJsonAssignment(')
-      || !lazyCorpusLoader[1].includes('Promise.all(')
-      || !lazyCorpusLoader[1].includes('kjvOriginalCaseCorpusLoadPromise')) {
-    fail('original-case corpus and case verse index are fetched as data and shared across concurrent lazy loads');
+  const lazyOriginalCaseVerseCorpusLoader = background.match(/async function ensureKjvOriginalCaseVerseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
+  const lazyOriginalCaseIndexLoader = background.match(/async function ensureKjvOriginalCaseCorpusLoaded\(\) \{([\s\S]*?)\n\}/);
+  if (!lazyOriginalCaseVerseCorpusLoader
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes("kjv-corpus-original-case.js")
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('fetchPackagedJsonAssignment(')
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('kjvOriginalCaseVerseCorpusLoadPromise')
+      || !lazyOriginalCaseVerseCorpusLoader[1].includes('kjvOriginalCaseVerseCorpusLoadPromise = null')
+      || !lazyOriginalCaseIndexLoader
+      || !lazyOriginalCaseIndexLoader[1].includes('ensureKjvOriginalCaseVerseCorpusLoaded()')
+      || !lazyOriginalCaseIndexLoader[1].includes("kjv-corpus-case-verse-index.js")
+      || !lazyOriginalCaseIndexLoader[1].includes('fetchPackagedJsonAssignment(')
+      || !lazyOriginalCaseIndexLoader[1].includes('kjvOriginalCaseCorpusLoadPromise')
+      || !lazyOriginalCaseIndexLoader[1].includes('kjvOriginalCaseCorpusLoadPromise = null')) {
+    fail('original-case verse corpus and case-sensitive verse index have separate guarded, promise-deduplicated lazy loaders');
   } else {
-    pass('original-case corpus and case verse index have a guarded, promise-deduplicated resource loader');
+    pass('original-case verse corpus and case-sensitive verse index retain separate guarded lazy loaders');
   }
   for (const file of ['kjv-case-sensitive-words.js', 'kjv-corpus-case-verse-index.js', 'kjv-corpus-original-case.js', 'kjv-corpus-phrase-index.js']) {
     if (background.includes("importScripts('" + file + "')")) {

@@ -27,8 +27,9 @@ async function waitForTab(extensionWorker, predicate, timeout = 10000) {
       return !!match;
     }, { timeout }).toBeTruthy();
   } catch (error) {
-    console.error('[waitForTab] timed out; observed tabs:', JSON.stringify(lastTabs));
-    throw error;
+    const diagnostic = JSON.stringify(lastTabs);
+    console.error('[waitForTab] timed out; observed tabs:', diagnostic);
+    throw new Error(String(error?.message || error) + '; observed tabs: ' + diagnostic);
   }
   return match;
 }
@@ -582,6 +583,10 @@ test.describe('core user-action E2E coverage', () => {
 
 
 test('Double-Click resolves contextual chapter numbers and unique KJV words directly', async ({ page, extensionStorage, extensionWorker }) => {
+  const runtimeDiagnostics = [];
+  page.on('console', message => runtimeDiagnostics.push('page: ' + message.text()));
+  extensionWorker.on('console', message => runtimeDiagnostics.push('worker: ' + message.text()));
+  extensionWorker.on('pageerror', error => runtimeDiagnostics.push('worker-error: ' + String(error)));
   await extensionStorage.set({ masterEnabled: true, doubleClickBlbSites: { 'example.com': true } });
   await page.goto('https://example.com/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
@@ -650,6 +655,32 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
     selection.addRange(range);
   });
 
+  await page.evaluate(() => {
+    document.addEventListener('dblclick', event => {
+      document.documentElement.setAttribute('data-blb-test-last-dblclick', JSON.stringify({
+        targetId:event.target?.id || '',
+        targetTag:event.target?.tagName || '',
+        targetText:String(event.target?.textContent || '').slice(0,80),
+        clientX:event.clientX,
+        clientY:event.clientY,
+        selection:window.getSelection()?.toString() || ''
+      }));
+    }, true);
+  });
+  const contextualTestTabId = await extensionWorker.evaluate(() =>
+    chrome.tabs.query({active:true,currentWindow:true}).then(([tab]) => tab?.id || null)
+  );
+  await extensionWorker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target:{tabId},
+      world:'ISOLATED',
+      func:() => {
+        window.__blbSuiteEnableDoubleClickEquivalentDiagnostics = true;
+        window.__blbSuiteDoubleClickEquivalentCalls = [];
+      }
+    });
+  }, contextualTestTabId);
+
   const genericCases = [
     ['#gen50', '/kjv/gen/50/'],
     ['#rom16', '/kjv/rom/16/'],
@@ -676,8 +707,30 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
       const tabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
         id: tab.id, url: tab.url || '', pendingUrl: tab.pendingUrl || ''
       })));
-      console.error('[numbered-list E2E] expected tab not found', { selector, expectedPath, tabs });
-      throw error;
+      const pageState = await page.evaluate(() => ({
+        selection:window.getSelection()?.toString() || '',
+        event:document.documentElement.getAttribute('data-blb-test-last-dblclick')
+      }));
+      const extensionState = await extensionWorker.evaluate(async tabId => {
+        const [entry] = await chrome.scripting.executeScript({
+          target:{tabId}, world:'ISOLATED',
+          func:() => ({
+            selection:window.getSelection()?.toString() || '',
+            calls:window.__blbSuiteDoubleClickEquivalentCalls || [],
+            contextualReference:typeof getContextualBibleReference === 'function'
+              ? getContextualBibleReference(window.getSelection()?.toString() || '')
+              : null
+          })
+        });
+        return entry?.result || null;
+      }, contextualTestTabId);
+      console.error('[numbered-list E2E] expected tab not found', {
+        selector, expectedPath, tabs, pageState, extensionState
+      });
+      throw new Error(String(error?.message || error) + '; selector=' + selector +
+        '; expectedPath=' + expectedPath + '; tabs=' + JSON.stringify(tabs) +
+        '; pageState=' + JSON.stringify(pageState) +
+        '; extensionState=' + JSON.stringify(extensionState));
     }
     console.log('[numbered-list E2E] resolved', { selector, url: resolved.url });
     expect(normalizeBlbKjvPath(new URL(resolved.url).pathname)).toBe(expectedPath);
@@ -693,12 +746,37 @@ test('Double-Click resolves contextual chapter numbers and unique KJV words dire
   });
 
   await page.locator('#injurious').dblclick();
-  const verse = await waitForTab(extensionWorker, tab => {
-    try {
-      const url = new URL(tab.url);
-      return url.hostname === 'www.blueletterbible.org' && url.pathname === '/kjv/1ti/1/13/';
-    } catch (_) { return false; }
-  });
+  let verse;
+  try {
+    verse = await waitForTab(extensionWorker, tab => {
+      try {
+        const url = new URL(tab.url);
+        return url.hostname === 'www.blueletterbible.org' && url.pathname === '/kjv/1ti/1/13/';
+      } catch (_) { return false; }
+    });
+  } catch (error) {
+    const tabs = await extensionWorker.evaluate(async () => (await chrome.tabs.query({})).map(tab => ({
+      id:tab.id,url:tab.url || '',pendingUrl:tab.pendingUrl || ''
+    })));
+    const pageState = await page.evaluate(() => ({
+      selection:window.getSelection()?.toString() || '',
+      event:document.documentElement.getAttribute('data-blb-test-last-dblclick')
+    }));
+    const probe = await extensionWorker.evaluate(async () => {
+      const decision = await classifySelectionForBlb('injurious');
+      const match = await findSingleKjvCriteriaQueryMatch('injurious');
+      return {
+        decision:{valid:decision?.valid,type:decision?.type,text:decision?.text},
+        match:match ? match.slice(0,3) : null,
+        wordIndexLoaded:typeof KJV_CORPUS_WORD_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_INDEX,
+        verseEntriesLoaded:Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded:typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
+      };
+    });
+    throw new Error(String(error?.message || error) + '; injurious tabs=' + JSON.stringify(tabs) +
+      '; pageState=' + JSON.stringify(pageState) + '; probe=' + JSON.stringify(probe) +
+      '; runtimeDiagnostics=' + JSON.stringify(runtimeDiagnostics.slice(-30)));
+  }
   expect(new URL(verse.url).pathname).toBe('/kjv/1ti/1/13/');
   await removeTabById(extensionWorker, verse.id);
 });

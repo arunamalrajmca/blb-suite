@@ -68,6 +68,12 @@ test('master OFF-to-ON recovery preserves all four reference actions and opens t
       });
       return injected?.result === true;
     },tabId),{timeout:15000}).toBe(true);
+    // The navigation's automatic activation can still be settling after the
+    // content-script handshake becomes visible. Let its shared lock clear so
+    // the controlled activation below owns the refresh message we intercept.
+    await expect.poll(() => extensionWorker.evaluate(id =>
+      contentScriptInjectionLocks.has(id)
+    ,tabId),{timeout:15000}).toBe(false);
 
     // Hold an already-loaded content script's settings-refresh handshake so
     // OFF and ON overlap the same activation promise, reproducing the race.
