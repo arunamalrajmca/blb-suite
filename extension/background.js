@@ -6768,7 +6768,8 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
       return [];
     }
   };
-  const qualifiedLegacy = await qualify(legacyTerms);
+  const qualifiedLegacy = (await qualify(legacyTerms))
+    .filter(candidate => !isRedundantFullVerseQuoteCandidate(candidate));
   const legacyFallback = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || null;
   const logExtractionSummary = (genericDiagnostics = null, genericCandidateCount = 0, genericQualifiedCount = 0, finalTermCount = qualifiedLegacy.length) => {
     // Counts only: never log selected text or extracted phrase contents.
