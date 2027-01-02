@@ -2625,6 +2625,8 @@ test('complete 250-point selection completes production classification without w
           Array.isArray(decision?.extractedRefs) ? decision.extractedRefs.length : 0,
         remainingWordCount:(String(decision?.remainingText || '').match(/\\S+/g) || []).length,
         criteriaQueryLength:String(decision?.kjvPassageQuery || '').length,
+        criteriaTerms:(String(decision?.kjvPassageQuery || '').match(/"([^"]+)"/g) || [])
+          .map(term=>term.slice(1,-1).toLowerCase()),
         criteriaTermCount:(String(decision?.kjvPassageQuery || '').match(/"[^"]+"/g) || []).length
       };
     } catch (error) {
@@ -2640,6 +2642,11 @@ test('complete 250-point selection completes production classification without w
   expect(result, JSON.stringify(result)).toMatchObject({ok:true,valid:true});
   expect(result.referenceCount).toBeGreaterThan(0);
   expect(result.criteriaQueryLength).toBeGreaterThan(0);
+  // Point 169 contains the Colossians 1:10 KJV wording without the verse's
+  // opening words. Production discovery must retain the exact KJV clauses
+  // that follow the verse's comma and conjunction boundaries.
+  expect(result.criteriaTerms).toContain('being fruitful in every good work');
+  expect(result.criteriaTerms).toContain('increasing in the knowledge of god');
 });
 
 test('250-point Substack rich-text selection completes the real Show on BLB handoff', async ({ page, extensionStorage, extensionWorker }) => {
