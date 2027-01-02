@@ -234,7 +234,9 @@ if (!importMatch) {
     && referenceAcknowledgementIndex > multiReferenceOpenIndex
     && referenceCorpusLoadIndex > referenceAcknowledgementIndex
     && independentClauseExtractionIndex > referenceCorpusLoadIndex
-    && background.includes('extractKjvPassageSearchQuery(\n      residualText,\n      [],\n      {allowResidualProseTerms:true}\n    )');
+    && background.includes('const selectionWithoutCitedVerses = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);')
+    && background.includes('removeQuotedTextFromSelection(selectionWithoutCitedVerses)')
+    && background.includes('extractKjvPassageSearchQuery(\n      residualText,\n      excludedVerseTexts,\n      {allowResidualProseTerms:true}\n    )');
   if (!background.includes('const normalizedOmniboxPhrase = normalizeOmniboxSearchPhrase(t);')
       || !background.includes('if (/\\s/.test(normalizedOmniboxPhrase)) {\n      await ensureKjvVerseEntriesLoaded();\n    } else {\n      await ensureKjvVerseCorpusLoaded();\n    }')
       || !background.includes('if (!hasBooleanOperators) await ensureKjvWordVerseIndexLoaded();\n  const singleKjvWordMatch =')
