@@ -646,7 +646,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('"For God so loved the world"', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
@@ -673,7 +673,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('For God so loved the world', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
@@ -699,7 +699,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
         await handleBCommand('the Lord said', 'currentTab');
         return {
           navigations,
-          versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+          versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
           wordIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX
         };
       } finally {
@@ -739,24 +739,24 @@ test.describe('On-demand normalized KJV corpus loading', () => {
     expect(state.after).toEqual({ verses: false, wordVerseIndex: false });
   });
 
-  test('quoted-only mixed-reference residual does not load corpus data', async ({ extensionWorker }) => {
+  test('quoted KJV wording in a mixed-reference residual is independently extracted', async ({ extensionWorker }) => {
     const result = await extensionWorker.evaluate(async () => {
       const decision = await classifySelectionForBlb('John 3:16 "For God so loved the world"');
       return {
         valid: !!decision.valid,
         type: decision.type,
         referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
-        hasKjvPassageQuery: !!decision.kjvPassageQuery,
-        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined',
-        wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
+        kjvPassageQuery: String(decision.kjvPassageQuery || ''),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
+        wordVerseIndexLoaded: !!KJV_CORPUS_WORD_VERSE_INDEX
       };
     });
     expect(result.valid).toBe(true);
-    expect(result.type).toBe('REFERENCE');
+    expect(result.type).toBe('REFERENCE_AND_KJV_PASSAGE');
     expect(result.referenceCount).toBe(1);
-    expect(result.hasKjvPassageQuery).toBe(false);
-    expect(result.versesLoaded).toBe(false);
-    expect(result.wordVerseIndexLoaded).toBe(false);
+    expect(result.kjvPassageQuery.toLowerCase()).toContain('for god so loved the world');
+    expect(result.versesLoaded).toBe(true);
+    expect(result.wordVerseIndexLoaded).toBe(true);
   });
 
   test('short mixed-reference residual loads verse entries without word postings', async ({ extensionWorker }) => {
@@ -765,7 +765,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       return {
         valid: !!decision.valid,
         referenceCount: Array.isArray(decision.refs) ? decision.refs.length : 0,
-        versesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        versesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined'
           && !!KJV_CORPUS_WORD_VERSE_INDEX,
         hasKjvPassageQuery: !!decision.kjvPassageQuery
@@ -833,7 +833,7 @@ test.describe('On-demand normalized KJV corpus loading', () => {
       const differentVerseOr = await findSingleKjvCriteriaQueryMatch('"Eutychus" OR "all scripture is given by inspiration of God"');
       const ambiguous = await findSingleKjvCriteriaQueryMatch('the Lord');
       const resolverCorpusState = {
-        verseEntriesLoaded: Array.isArray(KJV_CORPUS_VERSES),
+        verseEntriesLoaded: typeof KJV_CORPUS_VERSES !== 'undefined' && Array.isArray(KJV_CORPUS_VERSES),
         wordVerseIndexLoaded: typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' && !!KJV_CORPUS_WORD_VERSE_INDEX,
         phraseIndexLoaded: typeof KJV_CORPUS_PHRASE_INDEX !== 'undefined' && !!KJV_CORPUS_PHRASE_INDEX
       };
@@ -2339,12 +2339,18 @@ test('Study start and stop alarm refresh queue wait', async ({ extensionStorage,
 });
 
 
-test('single-reference selections combine a unique residual Criteria verse into MultiVerse', async ({ extensionWorker }) => {
+test('single-reference selections retain independent Criteria clause results', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalExtract = extractKjvPassageSearchQuery;
     const destinations = [];
     const multiVerseCalls = [];
+    const extractionCalls = [];
+    const selection = 'Romans 3:23 and young man named Eutychus';
+    const refs = extractBibleRefsFromSelectedTextUncached(selection);
+    let directQuery = null;
     openBlbDestination = async (url, activeIfNew, activateExisting) => {
       destinations.push({url, activeIfNew, activateExisting});
     };
@@ -2352,74 +2358,90 @@ test('single-reference selections combine a unique residual Criteria verse into 
       multiVerseCalls.push(args);
       return {ok:true};
     };
+    extractKjvPassageSearchQuery = async (text, excluded, options) => {
+      const query = await originalExtract(text,excluded,options);
+      extractionCalls.push({text,excludedCount:excluded?.length || 0,options,query});
+      return query;
+    };
     try {
-      await openSelectedPdfBibleRefs('Romans 3:23 and young man named Eutychus', {
+      await openSelectedPdfBibleRefs(selection, {
         activeIfNew:true,
         activateExisting:true
       });
-      return {destinations, multiVerseCalls};
+      directQuery = await originalExtract(
+        'young man named Eutychus', [], {allowResidualProseTerms:true}
+      );
+      const genericDiscovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
+        'young man named Eutychus', KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
+      );
+      return {
+        destinations,multiVerseCalls,directQuery,
+        refs:refs.map(ref=>({text:ref.text,book:ref.book,chapter:ref.chapter})),
+        extractionCalls,
+        genericDiscovery:{
+          diagnostics:genericDiscovery.diagnostics,
+          units:genericDiscovery.units,
+          candidates:genericDiscovery.candidates.map(item=>({
+            criteriaQuery:item.criteriaQuery,
+            verses:item.matchingVerses.map(verse=>verse.id)
+          }))
+        }
+      };
     } finally {
       openBlbDestination = originalOpen;
       openBlbMultiVerseRefs = originalMultiVerse;
+      extractKjvPassageSearchQuery = originalExtract;
     }
   });
 
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/rom/3/23/'),
-    expect.stringContaining('/kjv/act/20/9/')
-  ]));
-  expect(result.destinations).toHaveLength(0);
+  expect(result.multiVerseCalls).toHaveLength(0);
+  expect(result.directQuery).toContain('"young man named eutychus"');
+  expect(result.refs).toEqual([expect.objectContaining({text:'Romans 3:23'})]);
+  expect(result.extractionCalls).toHaveLength(1);
+  expect(result.extractionCalls[0].text).toBe('young man named Eutychus');
+  expect(result.extractionCalls[0].query).toContain('"young man named eutychus"');
+  // The clause is independently extracted; its unique match opens a verse page, not a MultiVerse entry.
+  expect(result.destinations.some(item => item.url.includes('/kjv/rom/3/23/'))).toBe(true);
+  // The independently extracted clause has one KJV match, so its own
+  // destination is the verse page rather than a Criteria Search page.
+  expect(result.destinations.some(item => item.url.includes('/kjv/act/20/9/'))).toBe(true);
+  expect(result.destinations.some(item => item.url.includes('Criteria='))).toBe(false);
 });
 
-test('multi-reference residual Criteria routing shares the literal and Criteria uniqueness scans', async ({ extensionWorker }) => {
-  const selection = 'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.';
-  const result = await extensionWorker.evaluate(async selectionText => {
-    const originalFindSingle = findSingleKjvCriteriaQueryMatch;
-    const originalFindMany = findSingleKjvCriteriaQueryMatches;
-    const originalCriteriaDestination = openKjvCriteriaQueryDestination;
-    const originalOpen = openBlbDestination;
-    const originalMultiVerse = openBlbMultiVerseRefs;
-    const singleQueries = [];
-    const batchQueries = [];
-    const criteriaQueries = [];
-    findSingleKjvCriteriaQueryMatch = async function (query) {
-      singleQueries.push(String(query || ''));
-      return await originalFindSingle.apply(this, arguments);
+test('multi-reference clause extraction does not alter explicit MultiVerse references', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const originalMulti = openBlbMultiVerseRefs;
+    const criteriaCalls = [];
+    const multiCalls = [];
+    openKjvCriteriaQueryDestination = async query => {
+      criteriaCalls.push(String(query || ''));
+      return {ok:true};
     };
-    findSingleKjvCriteriaQueryMatches = async function (queries) {
-      batchQueries.push([...queries].map(query => String(query || '')));
-      return await originalFindMany.apply(this, arguments);
+    openBlbMultiVerseRefs = async refs => {
+      multiCalls.push(refs);
+      return {ok:true};
     };
-    openKjvCriteriaQueryDestination = async function (...args) {
-      criteriaQueries.push(String(args[0] || ''));
-      return await originalCriteriaDestination.apply(this, args);
-    };
-    openBlbDestination = async () => ({ok:true});
-    openBlbMultiVerseRefs = async () => ({ok:true});
     try {
-      await openSelectedPdfBibleRefs(selectionText, {
-        activeIfNew:true,
-        activateExisting:true
-      });
-      return {singleQueries, batchQueries, criteriaQueries};
+      await openSelectedPdfBibleRefs(
+        'Romans 6:23 and John 3:16 teach that the free gift is offered through Christ.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return {criteriaCalls,multiCalls};
     } finally {
-      findSingleKjvCriteriaQueryMatch = originalFindSingle;
-      findSingleKjvCriteriaQueryMatches = originalFindMany;
-      openKjvCriteriaQueryDestination = originalCriteriaDestination;
-      openBlbDestination = originalOpen;
-      openBlbMultiVerseRefs = originalMultiVerse;
+      openKjvCriteriaQueryDestination = originalCriteria;
+      openBlbMultiVerseRefs = originalMulti;
     }
-  }, selection);
-
-  expect(result.singleQueries).toHaveLength(0);
-  expect(result.batchQueries).toEqual([[
-    'teach that the free gift is offered through christ',
-    '"the free gift" OR "through christ"'
-  ]]);
-  expect(result.criteriaQueries).toEqual(['"the free gift" OR "through christ"']);
+  });
+  expect(result.multiCalls).toHaveLength(1);
+  expect(result.multiCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/6/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
+  ]));
+  expect(result.multiCalls[0]).toHaveLength(2);
+  expect(result.criteriaCalls).toHaveLength(1);
+  expect(result.criteriaCalls[0]).toContain('the free gift is');
 });
-
 test('shared KJV residual matcher matches independent results across corpus-derived query classes', async ({ extensionWorker }) => {
   test.setTimeout(120000);
   const result = await extensionWorker.evaluate(async () => {
@@ -2468,50 +2490,42 @@ test('shared KJV residual matcher matches independent results across corpus-deri
   expect(result.mismatches).toBe(0);
 });
 
-test('multi-reference shared residual scan preserves a unique Criteria verse', async ({ extensionWorker }) => {
-  const result=await extensionWorker.evaluate(async()=>{
-    const originalFindMany=findSingleKjvCriteriaQueryMatches;
-    const originalFindSingle=findSingleKjvCriteriaQueryMatch;
-    const originalOpen=openBlbDestination;
-    const originalMulti=openBlbMultiVerseRefs;
-    const originalCriteria=openKjvCriteriaQueryDestination;
-    const batchCalls=[],singleCalls=[],multiVerseCalls=[],criteriaCalls=[];
-    findSingleKjvCriteriaQueryMatches=async function(queries){
-      batchCalls.push([...queries]);
-      return await originalFindMany.apply(this,arguments);
+test('multi-reference clause matching does not add references to MultiVerse', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    const originalMulti = openBlbMultiVerseRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const multiCalls = [];
+    const criteriaCalls = [];
+    openBlbMultiVerseRefs = async refs => {
+      multiCalls.push(refs);
+      return {ok:true};
     };
-    findSingleKjvCriteriaQueryMatch=async function(query){
-      singleCalls.push(String(query||''));
-      return await originalFindSingle.apply(this,arguments);
+    openKjvCriteriaQueryDestination = async query => {
+      criteriaCalls.push(String(query || ''));
+      return {ok:true};
     };
-    openBlbDestination=async()=>({ok:true});
-    openBlbMultiVerseRefs=async refs=>{multiVerseCalls.push(refs);return {ok:true};};
-    openKjvCriteriaQueryDestination=async query=>{criteriaCalls.push(String(query||''));return {ok:true};};
-    try{
-      await openSelectedPdfBibleRefs('Romans 6:23 and John 3:16 teach that God commendeth his love toward us.',{activeIfNew:true,activateExisting:true});
-      return {batchCalls,singleCalls,multiVerseCalls,criteriaCalls};
-    }finally{
-      findSingleKjvCriteriaQueryMatches=originalFindMany;
-      findSingleKjvCriteriaQueryMatch=originalFindSingle;
-      openBlbDestination=originalOpen;
-      openBlbMultiVerseRefs=originalMulti;
-      openKjvCriteriaQueryDestination=originalCriteria;
+    try {
+      await openSelectedPdfBibleRefs(
+        'Romans 6:23 and John 3:16 teach that God commendeth his love toward us.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      return {multiCalls,criteriaCalls};
+    } finally {
+      openBlbMultiVerseRefs = originalMulti;
+      openKjvCriteriaQueryDestination = originalCriteria;
     }
   });
-  expect(result.batchCalls).toEqual([[
-    'teach that god commendeth his love toward us',
-    '"god commendeth his love toward us"'
-  ]]);
-  expect(result.singleCalls).toHaveLength(0);
-  expect(result.multiVerseCalls).toHaveLength(1);
-  expect(result.multiVerseCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/rom/5/8/')
+  expect(result.multiCalls).toHaveLength(1);
+  expect(result.multiCalls[0].map(ref=>ref.url)).toEqual(expect.arrayContaining([
+    expect.stringContaining('/kjv/rom/6/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
   ]));
-  expect(result.criteriaCalls).toHaveLength(0);
+  expect(result.multiCalls[0]).toHaveLength(2);
+  expect(result.criteriaCalls).toHaveLength(1);
+  expect(result.criteriaCalls[0]).toContain('god commendeth his love toward us');
 });
 
-
-test('multi-reference selections route unique residual KJV wording directly while preserving MultiVerse', async ({ extensionWorker }) => {
+test('multi-reference selections retain independent Criteria clauses without changing MultiVerse', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     const originalOpen = openBlbDestination;
     const originalMultiVerse = openBlbMultiVerseRefs;
@@ -2538,9 +2552,13 @@ test('multi-reference selections route unique residual KJV wording directly whil
 
   expect(result.multiVerseCalls).toHaveLength(1);
   expect(result.multiVerseCalls[0][0].map(ref => ref.url)).toEqual(expect.arrayContaining([
-    expect.stringContaining('/kjv/act/20/9/')
+    expect.stringContaining('/kjv/rom/3/23/'),
+    expect.stringContaining('/kjv/jhn/3/16/')
   ]));
-  expect(result.destinations).toHaveLength(0);
+  expect(result.multiVerseCalls[0][0]).toHaveLength(2);
+  expect(result.destinations).toHaveLength(1);
+  expect(result.destinations[0].url).toContain('/search/search.cfm?Criteria=');
+  expect(new URL(result.destinations[0].url).searchParams.get('Criteria')).toBe('"young man named eutychus"');
 });
 
 test('Grace Life mixed-reference paragraph preserves clean residual wording', async ({ extensionWorker }) => {
@@ -3941,6 +3959,16 @@ test('profiles the complete mixed-reference selection action through first BLB t
       actionError = String(error);
     }
     const actionDurationMs = round(performance.now() - startedAt);
+    // Mixed-reference actions acknowledge the MultiVerse handoff before the
+    // residual Criteria scan completes. Keep the instrumentation installed
+    // until that independent background phase reaches its destination call.
+    const residualDeadline = performance.now() + 60000;
+    while (
+      (!criteriaQuery || !(timings.openKjvCriteriaQueryDestination?.calls > 0)) &&
+      performance.now() < residualDeadline
+    ) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
     const afterTabs = await chrome.tabs.query({});
     const newTabs = afterTabs.filter(tab => !beforeIds.has(tab.id)).map(tab => ({
       url: String(tab.url || tab.pendingUrl || ''),

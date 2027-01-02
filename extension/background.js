@@ -1021,6 +1021,7 @@ async function findSingleKjvCriteriaQueryMatches(values) {
   if (typeof KJV_CORPUS_WORD_VERSE_INDEX !== 'undefined' &&
       KJV_CORPUS_WORD_VERSE_INDEX && typeof KJV_CORPUS_WORD_VERSE_INDEX === 'object') {
     const resolved = new Map();
+    const fallbackStates = [];
     for (const state of states) {
       let soleMatch = null;
       for (const term of state.terms) {
@@ -1073,6 +1074,56 @@ async function findSingleKjvCriteriaQueryMatches(values) {
         soleMatch = termMatch;
       }
       resolved.set(state, state.ambiguous ? null : soleMatch);
+      if (!state.ambiguous && !soleMatch) fallbackStates.push(state);
+    }
+
+    // The word index is an accelerator, not the authority. If it yields no
+    // candidate for a query (for example, a stale/incomplete posting entry),
+    // verify only those unresolved states against the canonical verse corpus.
+    // Share one corpus pass across all unresolved queries and preserve the
+    // same exact-phrase and uniqueness rules as the indexed path.
+    if (fallbackStates.length) {
+      const fallback = new Map(fallbackStates.map(state => [
+        state,
+        {matches:state.terms.map(() => null),counts:state.terms.map(() => 0),ambiguous:false}
+      ]));
+      for (const entry of KJV_CORPUS_VERSES) {
+        if (!entry) continue;
+        const verseText = ' ' + normalizeOmniboxSearchPhrase(entry[3]) + ' ';
+        for (const state of fallbackStates) {
+          const result = fallback.get(state);
+          if (result.ambiguous) continue;
+          for (let i = 0; i < state.terms.length; i++) {
+            if (!verseText.includes(' ' + state.terms[i] + ' ')) continue;
+            result.counts[i]++;
+            if (result.counts[i] > 1) {
+              result.ambiguous = true;
+              break;
+            }
+            result.matches[i] = entry;
+          }
+        }
+        if (fallbackStates.every(state => fallback.get(state).ambiguous)) break;
+      }
+      for (const state of fallbackStates) {
+        const result = fallback.get(state);
+        if (result.ambiguous) {
+          resolved.set(state, null);
+          continue;
+        }
+        let soleMatch = null;
+        for (const match of result.matches) {
+          if (!match) continue;
+          if (soleMatch && (Number(soleMatch[0]) !== Number(match[0]) ||
+              Number(soleMatch[1]) !== Number(match[1]) ||
+              Number(soleMatch[2]) !== Number(match[2]))) {
+            soleMatch = null;
+            break;
+          }
+          soleMatch = match;
+        }
+        resolved.set(state, soleMatch);
+      }
     }
     return resultStates.map(state => state ? (resolved.get(state) || null) : null);
   }
@@ -1707,33 +1758,49 @@ async function ensureKjvCaseSensitiveWordsLoaded() {
   await kjvCaseSensitiveWordsLoadPromise;
 }
 
-async function ensureKjvOriginalCaseCorpusLoaded() {
-  // The 4.5 MB original-case corpus and its compact verse index are needed
-  // only by explicit `b cs` searches that pass the local-routing gate.
-  // Fetch packaged classic-script resources as data; never evaluate JS.
-  if (typeof KJV_CORPUS_ORIGINAL_CASE !== 'undefined'
-      && typeof KJV_CORPUS_CASE_VERSE_INDEX !== 'undefined') return;
-  if (!kjvOriginalCaseCorpusLoadPromise) {
-    kjvOriginalCaseCorpusLoadPromise = (async () => {
-      const [corpus, index] = await Promise.all([
-        fetchPackagedJsonAssignment(
-          'kjv-corpus-original-case.js',
-          'const KJV_CORPUS_ORIGINAL_CASE = ',
-          ';\nif (typeof self'
-        ),
-        fetchPackagedJsonAssignment(
-          'kjv-corpus-case-verse-index.js',
-          'const KJV_CORPUS_CASE_VERSE_INDEX = ',
-          null
-        )
-      ]);
-      if (!Array.isArray(corpus) || !corpus.length) {
+let kjvOriginalCaseVerseCorpusLoadPromise = null;
+async function ensureKjvOriginalCaseVerseCorpusLoaded() {
+  // Generic separator-clause discovery needs original punctuation, but not
+  // the separate case-sensitive word-to-verse index. Keep that larger asset
+  // exclusive to explicit `b cs` routing.
+  if (Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE)) return;
+  if (!kjvOriginalCaseVerseCorpusLoadPromise) {
+    kjvOriginalCaseVerseCorpusLoadPromise = (async () => {
+      const corpus = await fetchPackagedJsonAssignment(
+        'kjv-corpus-original-case.js',
+        'const KJV_CORPUS_ORIGINAL_CASE = ',
+        ';\nif (typeof self'
+      );
+      if (!Array.isArray(corpus) || corpus.length !== 31102) {
         throw new Error('The packaged original-case KJV corpus is empty or invalid');
       }
+      self.KJV_CORPUS_ORIGINAL_CASE = corpus;
+    })().catch(error => {
+      kjvOriginalCaseVerseCorpusLoadPromise = null;
+      throw error;
+    });
+  }
+  await kjvOriginalCaseVerseCorpusLoadPromise;
+}
+
+async function ensureKjvOriginalCaseCorpusLoaded() {
+  // Explicit `b cs` routing requires both the original-case corpus and its
+  // compact verse index. Generic clause discovery deliberately loads only the
+  // corpus through ensureKjvOriginalCaseVerseCorpusLoaded().
+  if (Array.isArray(self.KJV_CORPUS_ORIGINAL_CASE)
+      && self.KJV_CORPUS_CASE_VERSE_INDEX
+      && typeof self.KJV_CORPUS_CASE_VERSE_INDEX === 'object') return;
+  if (!kjvOriginalCaseCorpusLoadPromise) {
+    kjvOriginalCaseCorpusLoadPromise = (async () => {
+      await ensureKjvOriginalCaseVerseCorpusLoaded();
+      const index = await fetchPackagedJsonAssignment(
+        'kjv-corpus-case-verse-index.js',
+        'const KJV_CORPUS_CASE_VERSE_INDEX = ',
+        null
+      );
       if (!index || typeof index !== 'object' || Array.isArray(index) || !Object.keys(index).length) {
         throw new Error('The packaged case-sensitive KJV verse index is empty or invalid');
       }
-      self.KJV_CORPUS_ORIGINAL_CASE = corpus;
       self.KJV_CORPUS_CASE_VERSE_INDEX = index;
     })().catch(error => {
       kjvOriginalCaseCorpusLoadPromise = null;
@@ -4204,20 +4271,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'blbSuiteOpenSelectionText' || message.type === 'blbSuiteOpenDoubleClickSelectionText') {
     const isDoubleClickAction = message.type === 'blbSuiteOpenDoubleClickSelectionText';
-    const expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
-    if (!(await isSuiteEnabled())) {
-      sendResponse({ok:false, reason:'disabled'});
-      return true;
-    }
-    // Optional host access can be revoked while this document's content script
-    // is still resident. Re-check the sender tab at dispatch time so neither
-    // the floating Show on BLB button nor Double-click can use stale access.
-    if (!(await isAuthorizedContentScriptSender(sender))) {
-      sendResponse({ok:false, reason:'host-permission-revoked'});
-      return true;
-    }
-    if (!(await isActiveTabContentScriptSender(sender, true))) {
-      sendResponse({ok:false, reason:'unauthorized-sender'});
+    let expectedStudySessionId;
+    // Every asynchronous preflight operation must be covered by the same
+    // response boundary as the selection action itself. If storage, permission,
+    // or active-tab validation rejects before the main try block, Chrome sees
+    // a listener that returned true but never received sendResponse().
+    try {
+      expectedStudySessionId = await getStudyCaptureSessionIdAtRequestStart();
+      if (!(await isSuiteEnabled())) {
+        sendResponse({ok:false, reason:'disabled'});
+        return true;
+      }
+      // Optional host access can be revoked while this document's content script
+      // is still resident. Re-check the sender tab at dispatch time so neither
+      // the floating Show on BLB button nor Double-click can use stale access.
+      if (!(await isAuthorizedContentScriptSender(sender))) {
+        sendResponse({ok:false, reason:'host-permission-revoked'});
+        return true;
+      }
+      if (!(await isActiveTabContentScriptSender(sender, true))) {
+        sendResponse({ok:false, reason:'unauthorized-sender'});
+        return true;
+      }
+    } catch (error) {
+      const errorDetails = {
+        name:String(error?.name || 'Error'),
+        message:String(error?.message || error || ''),
+        stack:String(error?.stack || '')
+      };
+      console.error('KJV Scripture Tools selection message preflight:', {
+        tabId:sender?.tab?.id ?? null,
+        tabUrl:sender?.tab?.url || '',
+        requestId:String(message.requestId || ''),
+        error:errorDetails
+      });
+      sendResponse({
+        ok:false,
+        reason:'selection-preflight-failed',
+        error:errorDetails.message,
+        errorDetails
+      });
       return true;
     }
     const text = String(message.text || '').trim();
@@ -4318,7 +4411,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ok:true, bookOnly:true, actionSource:'double-click'});
           return true;
         }
-        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+        await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, null);
         sendResponse({ok:true, actionSource:'double-click'});
       } catch (error) {
         console.error('KJV Scripture Tools Double-Click selection:', error);
@@ -4327,6 +4420,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    let selectionResponseSent = false;
+    const respondSelection = response => {
+      if (selectionResponseSent) return;
+      selectionResponseSent = true;
+      try { sendResponse(response); }
+      catch (error) {
+        console.warn('KJV Scripture Tools could not send the early selection acknowledgement:', error);
+      }
+    };
     try {
       const behavior = message.tabBehavior && typeof message.tabBehavior === 'object' ? {
         activeIfNew: !!message.tabBehavior.activeIfNew,
@@ -4346,11 +4448,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const criteriaSearchText = String(message.criteriaSearchText || '').trim();
       if (!contextualReference && criteriaSearchText) {
         const criteriaBook = resolveBibleBook(criteriaSearchText);
-        if (!criteriaBook) {
-          sendResponse({ok:false, reason:'invalid-numbered-book-search'});
-          return true;
+        let criteriaQuery = criteriaBook?.name || '';
+        if (!criteriaQuery) {
+          // A numbered-book suffix in ordinary prose is still a KJV word
+          // selection (for example, "2 Timothy is Paul's letter"). Preserve
+          // that word as a quoted Criteria search instead of rejecting it as
+          // an incomplete book name or resolving it to the numbered book.
+          const word = normalizeOmniboxSearchPhrase(criteriaSearchText);
+          if (!/^[a-z]+$/.test(word) || !(await isKjvVocabularySelection(word))) {
+            sendResponse({ok:false, reason:'invalid-numbered-book-search'});
+            return true;
+          }
+          criteriaQuery = word;
         }
-        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaBook.name);
+        const criteriaUrl = buildBlbCriteriaSearchUrl(criteriaQuery);
         if (!criteriaUrl) {
           sendResponse({ok:false, reason:'invalid-criteria-query'});
           return true;
@@ -4372,9 +4483,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         contextualReference:contextualReference || null,
         contextualReferenceResolved: message.contextualReferenceResolved === true || !!contextualReference,
         directUrl:message.directUrl || '',
-        expectedStudySessionId
+        expectedStudySessionId,
+        onReferenceHandoff: response => respondSelection({
+          ...response,
+          actionSource:'show-on-blb',
+          earlyAcknowledgement:true
+        })
       });
-      sendResponse(result);
+      respondSelection(result);
     } catch (error) {
       const errorDetails = {
         name:String(error?.name || 'Error'),
@@ -4384,11 +4500,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       console.error('KJV Scripture Tools shared selection action:', {
         tabId:sender?.tab?.id ?? null,
         tabUrl:sender?.tab?.url || '',
-        selectedText:String(message.text || ''),
+        selectedTextLength:String(message.text || '').length,
         requestId:String(message.requestId || ''),
         error:errorDetails
       });
-      sendResponse({
+      respondSelection({
         ok:false,
         reason:'selection-open-failed',
         error:errorDetails.message,
@@ -5447,6 +5563,7 @@ function selectionContainsNumber(selectionText) {
 // The full KJV verse corpus is local; no network request or page scan is used.
 const KJV_PASSAGE_MIN_WORDS = 2;
 const KJV_PASSAGE_MAX_TERMS = 8;
+const KJV_RESIDUAL_CRITERIA_MAX_TERMS = 32;
 const KJV_PASSAGE_CACHE_LIMIT = 64;
 // Cited-verse wording exclusion needs a stronger overlap than the generic
 // two-word Criteria threshold. A two-word overlap can be ordinary authored
@@ -6081,42 +6198,86 @@ function removeQuotedTextFromSelection(source) {
 }
 
 function normalizeMixedReferenceResidualText(text) {
-  // Reference labels can leave their surrounding conjunction behind:
-  // "Philippians 2:12 and John 3:16 — free gift" becomes
-  // "and — free gift" after the references and cited verse wording are removed.
-  // Strip only boundary connectors and punctuation/symbols; preserve all
-  // conjunctions and special characters inside authored prose.
+  // Removing a citation label from inside parentheses can leave an empty
+  // group such as "( )". Remove only empty grouping pairs; preserve authored
+  // parentheses and all other punctuation around remaining prose.
+  // Boundary connectors can also remain after reference labels are removed.
   return String(text || '')
+    .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, ' ')
     .replace(/^[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+/iu, '')
     .replace(/[\p{P}\p{S}\s]*(?:(?:and|or)\b[\p{P}\p{S}\s]*)+$/iu, '')
     .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
     .trim();
 }
 
-function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
-  const excluded = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
-    .map(text => normalizeKjvPassageWords(text))
-    .filter(words => words.length >= KJV_PASSAGE_MIN_WORDS);
-  return text => {
-    const candidate = normalizeKjvPassageWords(text);
-    // Preserve the established conservative boundary: two-word fragments and
-    // substantial runs are excluded, while independent 3-4 word prose is not
-    // suppressed solely because it also occurs inside a cited verse.
-    if (!candidate.length || !excluded.length ||
-        (candidate.length > 2 && candidate.length < KJV_CITED_VERSE_MIN_EXCLUSION_WORDS)) return false;
-    return excluded.some(verseWords => {
-      if (candidate.length > verseWords.length) return false;
-      outer: for (let i = 0; i <= verseWords.length - candidate.length; i++) {
-        for (let j = 0; j < candidate.length; j++) {
-          if (candidate[j] !== verseWords[i + j]) continue outer;
-        }
-        return true;
-      }
-      return false;
-    });
-  };
+function removeExplicitBibleReferenceLabels(selectionText, refs) {
+  let remaining = String(selectionText || '');
+  const labels = [...new Set((Array.isArray(refs) ? refs : [])
+    .map(ref => String(ref?.text || '').trim())
+    .filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  for (const label of labels) {
+    const lowerLabel = label.toLowerCase();
+    let index = remaining.toLowerCase().indexOf(lowerLabel);
+    while (index >= 0) {
+      const end = index + label.length;
+      const before = index === 0 || !/[A-Za-z0-9]/.test(remaining[index - 1]);
+      const after = end === remaining.length || !/[A-Za-z0-9]/.test(remaining[end]);
+      if (before && after) remaining = remaining.slice(0, index) + ' ' + remaining.slice(end);
+      index = remaining.toLowerCase().indexOf(lowerLabel, index + 1);
+    }
+  }
+  return remaining;
 }
+const citedVerseWordingExcluderCache = new WeakMap();
+function createCitedVerseWordingExcluder(excludedVerseTexts = []) {
+  const cacheKey = Array.isArray(excludedVerseTexts) ? excludedVerseTexts : null;
+  if (cacheKey && citedVerseWordingExcluderCache.has(cacheKey)) {
+    return citedVerseWordingExcluderCache.get(cacheKey);
+  }
 
+  // Exclude every exact contiguous multiword phrase found in an explicitly
+  // cited verse, including short fragments. A two-word seed narrows the
+  // candidate verses; the complete phrase is then verified against the
+  // normalized verse text so unrelated wording remains eligible.
+  const verseEntries = (Array.isArray(excludedVerseTexts) ? excludedVerseTexts : [])
+    .map(text => {
+      const words = normalizeKjvPassageWords(text);
+      return words.length >= KJV_PASSAGE_MIN_WORDS
+        ? {normalizedText:' ' + words.join(' ') + ' '}
+        : null;
+    })
+    .filter(Boolean);
+  const verseIndexesByTwoGram = new Map();
+  for (const entry of verseEntries) {
+    const words = entry.normalizedText.trim().split(/\s+/);
+    const seenTwoGrams = new Set();
+    for (let i = 0; i < words.length - 1; i++) {
+      const key = words[i] + ' ' + words[i + 1];
+      if (seenTwoGrams.has(key)) continue;
+      seenTwoGrams.add(key);
+      let entries = verseIndexesByTwoGram.get(key);
+      if (!entries) {
+        entries = [];
+        verseIndexesByTwoGram.set(key, entries);
+      }
+      entries.push(entry);
+    }
+  }
+
+  const isExcluded = text => {
+    const candidate = normalizeKjvPassageWords(text);
+    if (candidate.length < KJV_PASSAGE_MIN_WORDS) return false;
+    const seed = candidate.slice(0, 2).join(' ');
+    const possibleVerses = verseIndexesByTwoGram.get(seed) || [];
+    if (!possibleVerses.length) return false;
+    const phrase = ' ' + candidate.join(' ') + ' ';
+    return possibleVerses.some(entry => entry.normalizedText.includes(phrase));
+  };
+
+  if (cacheKey) citedVerseWordingExcluderCache.set(cacheKey, isExcluded);
+  return isExcluded;
+}
 function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = [], options = {}) {
   const cacheKey = normalizeSelectedScriptureText(selectionText);
   // Apply the same cited-verse exclusion to every Criteria candidate source.
@@ -6132,7 +6293,7 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
     return null;
   }
 
-  if (!Array.isArray(KJV_CORPUS_VERSES)) {
+  if (typeof KJV_CORPUS_VERSES === 'undefined' || !Array.isArray(KJV_CORPUS_VERSES)) {
     kjvPassageQueryCache.set(cacheKey, null);
     return null;
   }
@@ -6285,7 +6446,13 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   // only when it also resolves to exactly one verse. Once a verse is identified,
   // the scanner advances past the entire matched region so smaller fragments
   // inside that same region are never searched again.
-  if (words.length > 8) {
+  if (words.length > 8 && !allowResidualProseTerms) {
+    // In residual-prose mode, the exhaustive generic discovery pass below is
+    // the authoritative exact contiguous-phrase scanner. Re-running the older
+    // uniqueness-oriented left-to-right scan duplicates that work and can
+    // monopolize the MV3 worker on long selections. Keep the quoted-snippet
+    // compatibility pass above, which intentionally permits one omitted KJV
+    // word, then let generic discovery provide all exact contiguous phrases.
     const matchedVerseIds = new Set(matches.map(match => String(match.verseId || '')));
     const maxPhraseWords = Math.min(12, words.length);
     let cursor = 0;
@@ -6545,6 +6712,44 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
 
 async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = [], excludedVerseRefs = []) {
   const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
+  const sourceWords = normalizeKjvPassageWords(residualText);
+  const fullVerseQuoteRanges = [];
+  const quotePattern = /"([^"]+)"|“([^”]+)”/g;
+  let quoteMatch;
+  while ((quoteMatch = quotePattern.exec(String(residualText || '')))) {
+    const quoteWords = normalizeKjvPassageWords(quoteMatch[1] || quoteMatch[2]);
+    if (quoteWords.length < 2) continue;
+    const start = normalizeKjvPassageWords(String(residualText || '').slice(0, quoteMatch.index)).length;
+    fullVerseQuoteRanges.push({start, end:start + quoteWords.length, words:quoteWords});
+  }
+  const isRedundantFullVerseQuoteCandidate = candidate => {
+    if (!Array.isArray(candidate?.matchingVerses) || candidate.matchingVerses.length !== 1) return false;
+    const match = candidate.matchingVerses[0];
+    const verseText = getKjvVerseTextByRefKey(match.book, match.chapter, match.verse);
+    if (!verseText) return false;
+    const verseWords = normalizeKjvPassageWords(verseText);
+    const matchingQuoteRanges = fullVerseQuoteRanges.filter(range =>
+      range.words.length === verseWords.length &&
+      range.words.every((word, index) => word === verseWords[index])
+    );
+    if (!matchingQuoteRanges.length) return false;
+    const termWords = normalizeKjvPassageWords(candidate.term);
+    if (termWords.length < 2 || termWords.length > sourceWords.length) return false;
+    let foundInsideMatchingQuote = false;
+    for (let start = 0; start <= sourceWords.length - termWords.length; start++) {
+      let matches = true;
+      for (let offset = 0; offset < termWords.length; offset++) {
+        if (sourceWords[start + offset] !== termWords[offset]) { matches = false; break; }
+      }
+      if (!matches) continue;
+      const insideFullVerseQuote = matchingQuoteRanges.some(range =>
+        start >= range.start && start + termWords.length <= range.end
+      );
+      if (!insideFullVerseQuote) return false;
+      foundInsideMatchingQuote = true;
+    }
+    return foundInsideMatchingQuote;
+  };
   const legacyTerms = [];
   const termPattern = /"([^"]+)"/g;
   let termMatch;
@@ -6557,13 +6762,14 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   if (typeof qualifyTerms !== 'function') return null;
   const qualify = async terms => {
     try {
-      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+      return await qualifyTerms(terms, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
     } catch (error) {
-      console.warn('Residual Criteria verse-coverage qualification failed.', error);
+      console.warn('Residual Criteria exact-KJV qualification failed.', error);
       return [];
     }
   };
-  const qualifiedLegacy = await qualify(legacyTerms);
+  const qualifiedLegacy = (await qualify(legacyTerms))
+    .filter(candidate => !isRedundantFullVerseQuoteCandidate(candidate));
   const legacyFallback = makeQuotedCriteriaOrQuery(qualifiedLegacy.map(item => item.term)) || null;
   const logExtractionSummary = (genericDiagnostics = null, genericCandidateCount = 0, genericQualifiedCount = 0, finalTermCount = qualifiedLegacy.length) => {
     // Counts only: never log selected text or extracted phrase contents.
@@ -6585,7 +6791,7 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   let result;
   try {
-    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX, excludedVerseRefs);
+    result = await discovery(String(residualText), KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
   } catch (error) {
     console.warn('Generic clause discovery failed; retaining only qualified Criteria terms.', error);
     logExtractionSummary();
@@ -6597,19 +6803,36 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   }
 
   const qualifiedGeneric = result.candidates
-    .map(candidate => ({
+    .map((candidate, discoveryOrder) => ({
       term:normalizeKjvPassageWords(candidate.criteriaQuery?.slice(1, -1)).join(' '),
-      matchingVerses:candidate.matchingVerses
+      matchingVerses:candidate.matchingVerses,
+      clauseKind:candidate.clauseKind || 'complete-kjv-span',
+      discoveryOrder
     }))
-    .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term));
+    .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term) &&
+      !isRedundantFullVerseQuoteCandidate(candidate));
   const terms = new Map();
   for (const item of qualifiedLegacy) terms.set(item.term, {
-    term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:0
+    term:item.term,
+    matchingVerseCount:item.matchingVerses.length,
+    sourceRank:0,
+    clauseKind:'legacy',
+    discoveryOrder:-1
   });
   for (const item of qualifiedGeneric) {
     const existing = terms.get(item.term);
-    if (!existing || item.matchingVerses.length < existing.matchingVerseCount) {
-      terms.set(item.term, {term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:1});
+    const promotesSeparatorClause = item.clauseKind === 'kjv-separator-clause' &&
+      existing?.clauseKind !== 'kjv-separator-clause';
+    if (!existing || promotesSeparatorClause ||
+        (item.clauseKind === existing.clauseKind &&
+          item.matchingVerses.length < existing.matchingVerseCount)) {
+      terms.set(item.term, {
+        term:item.term,
+        matchingVerseCount:item.matchingVerses.length,
+        sourceRank:1,
+        clauseKind:item.clauseKind,
+        discoveryOrder:item.discoveryOrder
+      });
     }
   }
   if (!terms.size) {
@@ -6617,16 +6840,29 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
     return null;
   }
 
-  // The final Criteria set contains only exact KJV phrases with multiple
-  // matches, none of which are already represented by the extracted
-  // MultiVerse references. Prefer specific phrases within the existing cap.
-  const ranked = [...terms.values()].sort((a, b) =>
-    normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
-    a.matchingVerseCount - b.matchingVerseCount ||
-    b.sourceRank - a.sourceRank ||
-    a.term.localeCompare(b.term)
-  );
-  const finalTerms = ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
+  // The final Criteria set contains exact KJV phrases independently of
+  // MultiVerse coverage. A verse may legitimately appear in both destinations.
+  // Preserve the first qualified legacy term as the established search
+  // anchor. KJV punctuation/conjunction-delimited clauses take precedence over
+  // whole-span candidates so a long exact verse fragment cannot crowd the
+  // actual clauses out of the fixed Criteria term cap. Within each class,
+  // prefer more distinctive matches and retain discovery/source order; do not
+  // automatically prefer longer phrases.
+  const preferredLegacyTerm = qualifiedLegacy[0]?.term || '';
+  const preferredLegacy = preferredLegacyTerm ? terms.get(preferredLegacyTerm) : null;
+  const ranked = [...terms.values()]
+    .filter(item => item.term !== preferredLegacyTerm)
+    .sort((a, b) =>
+      (a.clauseKind === 'kjv-separator-clause' ? 0 : 1) -
+        (b.clauseKind === 'kjv-separator-clause' ? 0 : 1) ||
+      a.matchingVerseCount - b.matchingVerseCount ||
+      a.sourceRank - b.sourceRank ||
+      a.discoveryOrder - b.discoveryOrder ||
+      a.term.localeCompare(b.term)
+    );
+  const finalTerms = preferredLegacy
+    ? [preferredLegacy, ...ranked.slice(0, Math.max(0, KJV_RESIDUAL_CRITERIA_MAX_TERMS - 1))]
+    : ranked.slice(0, KJV_RESIDUAL_CRITERIA_MAX_TERMS);
   logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, finalTerms.length);
   return makeQuotedCriteriaOrQuery(finalTerms.map(item => item.term)) || null;
 }
@@ -6698,8 +6934,6 @@ function removeKjvVerseTextFromSelection(source, refs) {
   let remaining = String(source || '');
   if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
 
-  // Remove the explicit reference text first. This prevents the reference
-  // itself from becoming part of the KJV contiguous-text search below.
   const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
     .sort((a,b) => b.length - a.length);
   for (const refText of referenceTexts) {
@@ -6707,10 +6941,6 @@ function removeKjvVerseTextFromSelection(source, refs) {
     remaining = remaining.replace(new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'ig'), ' ');
   }
 
-  // The selected paragraph may contain only part of a cited verse. Find the
-  // longest contiguous KJV word run shared by the selection and each cited
-  // verse, then remove that run from the search source. This exclusion is
-  // deliberately reference-scoped: unrelated paragraph wording remains.
   for (const ref of refs) {
     const verseText = getKjvVerseTextForSelectionRef(ref);
     if (!verseText) continue;
@@ -6722,9 +6952,10 @@ function removeKjvVerseTextFromSelection(source, refs) {
     for (let i = 0; i < selectionWords.length; i++) {
       for (let j = 0; j < verseWords.length; j++) {
         if (selectionWords[i] !== verseWords[j]) continue;
-        let k = 0;
-        while (i + k < selectionWords.length && j + k < verseWords.length && selectionWords[i + k] === verseWords[j + k]) k++;
-        if (!best || k > best.length) best = {start:i, length:k};
+        let length = 0;
+        while (i + length < selectionWords.length && j + length < verseWords.length &&
+            selectionWords[i + length] === verseWords[j + length]) length++;
+        if (!best || length > best.length) best = {start:i, length};
       }
     }
     if (!best) continue;
@@ -6732,26 +6963,164 @@ function removeKjvVerseTextFromSelection(source, refs) {
     const words = selectionWords.slice(best.start, best.start + best.length);
     const tokenRe = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^A-Za-z0-9]+');
     const re = new RegExp(`(?<![A-Za-z0-9])${tokenRe}(?![A-Za-z0-9])`, 'i');
-    // A short overlap is cited-verse wording only when it begins at a sentence
-    // boundary (for example, "John 14:6. The way ..."). Mid-sentence two- to
-    // four-word overlaps can be independently authored prose, so leave those
-    // in place and let the Criteria-stage exclusion guard handle substantial
-    // cited-verse runs.
     let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
     if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
       const match = remaining.match(re);
       if (match && match.index != null) {
         const before = remaining.slice(0, match.index).trimEnd();
-        removeMatch = !before || /[.!?;:—–-][\s\"'”’)]*$/.test(before);
+        removeMatch = !before || /[.!?;:—–-][\\s\\"'”’)]*$/.test(before);
       }
     }
-    if (!removeMatch) continue;
-    remaining = remaining.replace(re, ' ');
+    if (removeMatch) remaining = remaining.replace(re, ' ');
+  }
+  return normalizeSelectedScriptureText(remaining);
+}
+
+async function removeKjvVerseTextFromSelectionAsync(source, refs) {
+  let remaining = String(source || '');
+  if (!remaining || !Array.isArray(refs) || !refs.length) return remaining;
+
+  // Keep the established exact remover for ordinary selections. The indexed
+  // asynchronous path is reserved for genuinely long pasted selections, where
+  // the original nested scan can monopolize the MV3 worker. This preserves
+  // existing boundary and tie-breaking behavior for normal user selections.
+  if (normalizeKjvPassageWords(remaining).length <= 256) {
+    return removeKjvVerseTextFromSelection(remaining, refs);
+  }
+
+  const regexMetaCharacters = new Set([
+    '.', '*', '+', '?', '^', String.fromCharCode(36), '{', '}', '(', ')', '|', '[', ']',
+    String.fromCharCode(92)
+  ]);
+  const referenceTexts = [...new Set(refs.map(r => String(r?.text || '').trim()).filter(Boolean))]
+    .sort((a,b) => b.length - a.length);
+  for (const refText of referenceTexts) {
+    const escaped = [...refText].map(character =>
+      regexMetaCharacters.has(character) ? String.fromCharCode(92) + character : character
+    ).join('');
+    const referencePattern = new RegExp('(?<![A-Za-z0-9])' + escaped + '(?![A-Za-z0-9])', 'ig');
+    remaining = remaining.replace(referencePattern, ' ');
+  }
+
+  // Preserve the exact longest-overlap decision while avoiding an O(selection ×
+  // verse) scan for every citation. A shared threshold-length n-gram proves
+  // that a removable long overlap may exist; if none exists, the indexed
+  // shorter n-grams locate the best 2–4 word overlap without dynamic programming.
+  const minimumOverlapWords = Math.max(2, Number(KJV_PASSAGE_MIN_WORDS) || 2);
+  const longOverlapWords = Math.max(
+    minimumOverlapWords,
+    Number(KJV_CITED_VERSE_MIN_EXCLUSION_WORDS) || minimumOverlapWords
+  );
+  const buildSelectionNgramIndexes = words => {
+    const indexes = new Map();
+    for (let length = minimumOverlapWords; length <= longOverlapWords; length++) {
+      const positionsByPhrase = new Map();
+      for (let i = 0; i <= words.length - length; i++) {
+        const phrase = words.slice(i, i + length).join(' ');
+        let positions = positionsByPhrase.get(phrase);
+        if (!positions) {
+          positions = [];
+          positionsByPhrase.set(phrase, positions);
+        }
+        positions.push(i);
+      }
+      indexes.set(length, positionsByPhrase);
+    }
+    return indexes;
+  };
+  let selectionWords = normalizeKjvPassageWords(remaining);
+  let selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
+  const closingCharacters = new Set(['"', "'", '”', '’', ')']);
+
+  for (let refIndex = 0; refIndex < refs.length; refIndex++) {
+    const verseText = getKjvVerseTextForSelectionRef(refs[refIndex]);
+    if (verseText) {
+      const verseWords = normalizeKjvPassageWords(verseText);
+      if (selectionWords.length >= minimumOverlapWords &&
+          verseWords.length >= minimumOverlapWords) {
+        let hasLongOverlap = false;
+        const longIndex = selectionNgramIndexes.get(longOverlapWords);
+        if (longIndex && verseWords.length >= longOverlapWords) {
+          for (let j = 0; j <= verseWords.length - longOverlapWords; j++) {
+            if (longIndex.has(verseWords.slice(j, j + longOverlapWords).join(' '))) {
+              hasLongOverlap = true;
+              break;
+            }
+          }
+        }
+
+        let best = null;
+        if (hasLongOverlap) {
+          let previous = new Uint32Array(verseWords.length + 1);
+          let current = new Uint32Array(verseWords.length + 1);
+          for (let i = 0; i < selectionWords.length; i++) {
+            current.fill(0);
+            for (let j = 0; j < verseWords.length; j++) {
+              if (selectionWords[i] !== verseWords[j]) continue;
+              const length = previous[j] + 1;
+              current[j + 1] = length;
+              if (!best || length > best.length) best = {start:i - length + 1, length, verseStart:j - length + 1};
+            }
+            const previousRow = previous;
+            previous = current;
+            current = previousRow;
+            if (selectionWords.length > 8192 && (i & 2047) === 2047) {
+              await new Promise(resolve => setTimeout(resolve, 0));
+            }
+          }
+        } else {
+          // No match at the unconditional-removal threshold. Find the longest
+          // shorter overlap (2–4 words) by exact indexed lookup, retaining the
+          // original earliest-selection-position / earliest-verse-position tie break.
+          for (let length = Math.min(longOverlapWords - 1, verseWords.length, selectionWords.length);
+               length >= minimumOverlapWords && !best;
+               length--) {
+            const positionsByPhrase = selectionNgramIndexes.get(length);
+            if (!positionsByPhrase) continue;
+            for (let j = 0; j <= verseWords.length - length; j++) {
+              const positions = positionsByPhrase.get(verseWords.slice(j, j + length).join(' '));
+              if (!positions?.length) continue;
+              const start = positions[0];
+              if (!best || start < best.start ||
+                  (start === best.start && j < best.verseStart)) {
+                best = {start, length, verseStart:j};
+              }
+            }
+          }
+        }
+
+        if (best) {
+          const words = selectionWords.slice(best.start, best.start + best.length);
+          const tokenPattern = new RegExp(
+            '(?<![A-Za-z0-9])' + words.join('[^A-Za-z0-9]+') + '(?![A-Za-z0-9])',
+            'i'
+          );
+          let removeMatch = best.length >= KJV_CITED_VERSE_MIN_EXCLUSION_WORDS;
+          if (!removeMatch && best.length >= KJV_PASSAGE_MIN_WORDS) {
+            const match = remaining.match(tokenPattern);
+            if (match && match.index != null) {
+              const before = remaining.slice(0, match.index).trimEnd();
+              let boundaryIndex = before.length - 1;
+              while (boundaryIndex >= 0 && closingCharacters.has(before[boundaryIndex])) boundaryIndex--;
+              const precedingCharacter = before.slice(0, boundaryIndex + 1).trimEnd().slice(-1);
+              removeMatch = !precedingCharacter || '.!?;:—–-'.includes(precedingCharacter);
+            }
+          }
+          if (removeMatch) {
+            remaining = remaining.replace(tokenPattern, ' ');
+            selectionWords = normalizeKjvPassageWords(remaining);
+            selectionNgramIndexes = buildSelectionNgramIndexes(selectionWords);
+          }
+        }
+      }
+    }
+
+    // Keep the MV3 worker responsive while reconciling long reference lists.
+    if ((refIndex & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
   }
 
   return normalizeSelectedScriptureText(remaining);
 }
-
 function extractResidualProseShortCriteriaQuery(selectionText, excludedVerseTexts = []) {
   const words = normalizeKjvPassageWords(selectionText);
   if (words.length < 2) return null;
@@ -6797,10 +7166,9 @@ async function classifySelectionForBlb(selectionText) {
 
   const bookOnly = getSelectedBookOnlyReference(source);
   if (bookOnly) {
-    // A complete Bible book name is always a book destination. Earlier
-    // Double-Click work sent vocabulary-overlapping book names such as
-    // "Psalms" to BLB search to avoid duplicate tabs. The duplicate-safe
-    // destination opener now makes that workaround unnecessary.
+    // An exact configured standalone book alias is a book selector even when
+    // the same spelling also occurs as an ordinary KJV word. Ambiguous suffix
+    // forms such as "Cor" are not standalone aliases and remain word searches.
     return {
       valid:true,
       type:'BOOK',
@@ -6854,41 +7222,29 @@ async function classifySelectionForBlb(selectionText) {
     }
   }
 
-  // Remove only the explicit reference labels for the mixed-selection search
-  // path. Quoted Scripture wording remains available to the KJV corpus so it
-  // can become a Criteria Search term. This is required when a user selects
-  // prose containing references such as “exercise thyself unto godliness”
-  // (1 Timothy 4:7) and “work out your own salvation” (Philippians 2:12).
-  let remainingText = extractedRefs.length
-    ? source.replace(/(?:\(\s*)?((?:[1-3]\s*)?[A-Za-z][A-Za-z.'-]{1,24}(?:\s+[A-Za-z][A-Za-z.'-]{1,24}){0,3})\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*\))?/gi, (match) => {
-        const inner = match.replace(/[()]/g, '').trim();
-        return resolveBibleBook(inner.replace(/\s+\d+\s*:\s*\d+(?:\s*-\s*\d+)?$/, '') || '') ? ' ' : match;
-      })
-    : source;
+  // Clause extraction is independent of reference extraction. Remove only
+  // the explicit reference labels so they are not mistaken for clause text;
+  // retain every other selected word, including quoted or cited verse wording.
+  // A clause and its verse matches may legitimately overlap the MultiVerse
+  // reference set. Neither destination filters the other.
+  // Remove only the exact citation labels recognized by the reference parser.
+  // A broad "up to three words before a chapter:verse" regex can consume
+  // preceding article prose (for example, "The article cites John 3:16") and
+  // then fail book resolution, leaving the citation in the clause input.
+  const remainingText = normalizeMixedReferenceResidualText(
+    removeExplicitBibleReferenceLabels(source, extractedRefs)
+  );
 
-  // Quoted material is editorially supplied text, not independent paragraph
-  // prose. Remove it before loading cited-verse data: a selection containing
-  // only references and quoted Scripture has no residual text to qualify.
-  remainingText = removeQuotedTextFromSelection(remainingText);
-  const hasResidualWords = /[A-Za-z0-9]/.test(remainingText);
-
-  // When a selection contains explicit references, the cited verse text is
-  // already represented by those references and must NOT be searched again.
-  // Removing that wording needs only normalized verse entries; the larger
-  // word-to-verse index is deferred until the residual is long enough for
-  // Criteria qualification below.
-  if (extractedRefs.length && hasResidualWords) await ensureKjvVerseEntriesLoaded();
-  const excludedVerseTexts = extractedRefs.length && hasResidualWords ? extractedRefs
-    .map(ref => getKjvVerseTextForSelectionRef(ref))
-    .filter(Boolean) : [];
-  if (extractedRefs.length && hasResidualWords) {
-    remainingText = removeKjvVerseTextFromSelection(remainingText, extractedRefs);
-  }
-  if (extractedRefs.length) {
-    remainingText = normalizeMixedReferenceResidualText(remainingText);
-  }
+  const excludedVerseTexts = [];
 
   const remainingWordCount = (remainingText.match(/\S+/g) || []).length;
+
+  // A short residual alongside an explicit reference still needs the verse
+  // corpus for exact KJV wording checks, but not the heavier word-to-verse
+  // postings. Pure reference selections keep the corpus fully lazy.
+  if (extractedRefs.length && remainingWordCount > 0 && remainingWordCount < KJV_PASSAGE_MIN_WORDS) {
+    await ensureKjvVerseEntriesLoaded();
+  }
 
   // The exact short whitelist is already deliberately curated to avoid noisy
   // phrases. Verify its complete normalized wording directly in the verse
@@ -6918,33 +7274,14 @@ async function classifySelectionForBlb(selectionText) {
     } else {
       await Promise.all([ensureKjvVerseCorpusLoaded(), ensureKjvPhraseIndexLoaded()]);
     }
-    // Keep the cited-verse wording excluded all the way through the final
-    // Criteria Search extraction. This is a second guard after physical text
-    // removal: if punctuation, typography, or a partial citation caused a
-    // fragment to survive, that fragment still cannot be reintroduced as a
-    // search term merely because it is valid KJV wording.
-    let passageQuery;
-    if (extractedRefs.length) {
-      // Use the complete residual-prose Criteria scanner. Its candidate checks
-      // are corpus-index-gated, preserving established behavior while avoiding
-      // expensive exact verification for phrases absent from the KJV corpus.
-      passageQuery = await extractKjvPassageSearchQuery(remainingText, excludedVerseTexts, {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:extractedRefs.map(ref => {
-          const book = bookData.find(item =>
-            String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase()
-          );
-          return {
-            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
-            chapter:Number(ref.chapter),
-            from:ref.from,
-            to:ref.to
-          };
+    // Run clause extraction against the complete remaining selection.
+    // Explicit references do not exclude their verse wording or matching
+    // verse IDs from Criteria Search; duplicate destinations are intentional.
+    const passageQuery = extractedRefs.length
+      ? await extractKjvPassageSearchQuery(remainingText, [], {
+          allowResidualProseTerms:true
         })
-      });
-    } else {
-      passageQuery = extractKjvPassageSearchQueryLegacy(remainingText, excludedVerseTexts);
-    }
+      : extractKjvPassageSearchQueryLegacy(remainingText, []);
     if (passageQuery) {
       if (extractedRefs.length) {
         return {valid:true, type:'REFERENCE_AND_KJV_PASSAGE', text:source, refs:extractedRefs, remainingText, kjvPassageQuery:passageQuery};
@@ -7136,7 +7473,7 @@ async function getContextualSelectionReference(tabId, selectionText, documentId 
   }
 }
 
-async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined) {
+async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNew:true, activateExisting:true}, contextualRef = null, expectedStudySessionId = undefined, onReferenceHandoff = null) {
   const text = normalizeSelectedScriptureText(selectionText);
 
   // FAST MULTI-REFERENCE PATH:
@@ -7164,6 +7501,9 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
       openBlbDestination(contextualRef.url, !!tabBehavior.activeIfNew, !!tabBehavior.activateExisting),
       studyRef ? recordStudyRefs([studyRef], expectedStudySessionId) : Promise.resolve()
     ]);
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:false});
+    }
     return;
   }
 
@@ -7216,98 +7556,67 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
             !!tabBehavior.activeIfNew,
             !!tabBehavior.activateExisting
           );
+          if (typeof onReferenceHandoff === 'function') {
+            onReferenceHandoff({ok:true,referenceHandoff:true,count:combinedRefs.length,residualProcessingPending:false});
+          }
           return;
         }
       }
     }
 
-    // Start the MultiVerse tab-opening path before doing any Criteria-query
-    // extraction. The latter performs corpus lookups and scans the selected
-    // text synchronously; on PDF selections it must not sit in front of the
-    // first visible reference tab.
-    // Resolve the optional residual single-verse match before submitting the
-    // MultiVerse handoff. If it uniquely identifies a verse, include it in the
-    // same reference set instead of opening a second individual-verse tab.
-    // The corpus load is required for both the match and cited-verse removal.
+    // MultiVerse is reference-only. Open the parsed references independently
+    // of the Criteria clause scan; the latter must not alter this reference set.
+    // Open explicit references before expensive clause extraction so long
+    // selections can receive a prompt acknowledgement.
+    const referenceOpen = await openBlbMultiVerseRefs(
+      combinedRefs,
+      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
+    );
+    if (!referenceOpen?.ok) {
+      throw new Error(referenceOpen?.reason || 'The explicit MultiVerse references could not be opened.');
+    }
+    const referenceTabIds = Array.isArray(referenceOpen.tabIds)
+      ? referenceOpen.tabIds.filter(id => id != null)
+      : [referenceOpen.tabId].filter(id => id != null);
+    const studyCapture = recordStudyRefs(
+      combinedRefs.map(ref => parseBlbKjvUrlToStudyRef(ref.url)).filter(Boolean),
+      expectedStudySessionId
+    ).catch(error => {
+      console.warn('KJV Scripture Tools could not capture explicit MultiVerse study references:', error);
+      return 0;
+    });
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({
+        ok:true,
+        multiVerse:!referenceOpen.chapterRange && !referenceOpen.singleVerse,
+        referenceHandoff:true,
+        count:Number(referenceOpen.count || combinedRefs.length),
+        tabIds:referenceTabIds,
+        residualProcessingPending:true
+      });
+    }
+    await studyCapture;
     await ensureKjvVerseCorpusLoaded();
-    const excludedVerseTexts = combinedRefs
-      .map(ref => getKjvVerseTextForSelectionRef(ref))
-      .filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
-    residualText = removeQuotedTextFromSelection(residualText);
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
+    // Clause extraction is independent: remove reference labels only, never
+    // the verse wording represented by those references.
+    const residualText = normalizeMixedReferenceResidualText(
+      removeExplicitBibleReferenceLabels(text, combinedRefs)
+    );
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      excludedVerseTexts,
-      {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:combinedRefs.map(ref => {
-          const book = bookData.find(item => String(item.name || '').toLowerCase() === String(ref.book || '').toLowerCase());
-          return {
-            bookNumber:Number(ref.bookNumber ?? book?.bookNumber),
-            chapter:Number(ref.chapter),
-            from:ref.from,
-            to:ref.to
-          };
-        })
-      }
+      [],
+      {allowResidualProseTerms:true}
     );
-    // Try the literal residual first, then the corpus-validated Criteria query
-    // that would otherwise be opened. This includes unique matches discovered
-    // from reconstructed prose clauses in the same MultiVerse request.
-    let uniqueResidualMatch = null;
-    if (residualPhrase && residualCriteriaQuery) {
-      const [literalResidualMatch, criteriaResidualMatch] =
-        await findSingleKjvCriteriaQueryMatches([residualPhrase, residualCriteriaQuery]);
-      uniqueResidualMatch = literalResidualMatch || criteriaResidualMatch;
-    } else if (residualPhrase) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualPhrase);
-    } else if (residualCriteriaQuery) {
-      uniqueResidualMatch = await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery);
-    }
+    // MultiVerse contains only the references extracted in step 1; clause
+    // matching cannot add, suppress, or alter this reference set.
 
-    let multiverseRefs = combinedRefs;
-    let residualVerseAdded = false;
-    if (uniqueResidualMatch) {
-      const book = bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]));
-      const chapter = Number(uniqueResidualMatch[1]);
-      const verse = Number(uniqueResidualMatch[2]);
-      const resolved = book && resolveBibleReference(book.name, chapter, verse, verse);
-      if (resolved?.url) {
-        multiverseRefs = [...combinedRefs, {
-          book:book.name,
-          bookNumber:Number(book.bookNumber),
-          chapter,
-          from:verse,
-          to:verse,
-          version:'kjv',
-          url:resolved.url,
-          text:residualText
-        }];
-        residualVerseAdded = true;
-      }
-    }
-
-    // Submit exactly one MultiVerse request containing the explicit citations
-    // and any uniquely resolved residual verse. Study capture follows the same
-    // combined set so the saved session matches the opened MultiVerse.
-    const referenceOpen = openBlbMultiVerseRefs(
-      multiverseRefs,
-      !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting,
-    );
-    const studyCapture = recordStudyRefs(multiverseRefs.map(r => parseBlbKjvUrlToStudyRef(r.url)).filter(Boolean), expectedStudySessionId);
-    await referenceOpen;
-    await studyCapture;
-
-    // A unique residual verse is now part of the single MultiVerse view; do
-    // not open it separately. Otherwise preserve the existing residual
-    // Criteria Search behavior.
-    if (!residualVerseAdded && residualCriteriaQuery) {
+    // Criteria Search independently receives every qualified clause from
+    // the selected wording, including clauses that match explicit references.
+    if (residualCriteriaQuery) {
       await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
         activeIfNew:false,
         activateExisting:false
-      }, uniqueResidualMatch);
+      }, null);
     }
 
     // The fast residual-prose query above is intentionally the only Criteria
@@ -7320,96 +7629,44 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
   }
 
   if (combinedRefs.length === 1) {
-    // Resolve the residual destination before opening the explicit reference.
-    // When the residual prose uniquely identifies another KJV verse, both
-    // references belong in one MultiVerse handoff rather than two verse tabs.
+    // Step 1: open only the explicit reference in its reference destination.
+    // Step 2: independently extract clauses from all remaining selected words.
+    // The reference must not suppress a matching Criteria clause, and a
+    // Criteria match must not add or remove entries from MultiVerse.
     const ref = combinedRefs[0];
+    const referenceOpen = openBlbDestination(
+      ref.url,
+      !!tabBehavior.activeIfNew,
+      !!tabBehavior.activateExisting
+    );
+    const studyCapture = recordStudyRefs(
+      [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
+      expectedStudySessionId
+    );
+    await referenceOpen;
+    await studyCapture;
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:true});
+    }
+    // The explicit reference is already open and acknowledged. Load the
+    // corpus before independent residual extraction, just as the multi-ref
+    // path does, so legacy and generic scanners never read an undeclared
+    // corpus binding on this single-reference path.
     await ensureKjvVerseCorpusLoaded();
 
-    const excludedVerseTexts = [getKjvVerseTextForSelectionRef(ref)].filter(Boolean);
-    let residualText = removeKjvVerseTextFromSelection(text, combinedRefs);
-    residualText = removeQuotedTextFromSelection(residualText);
-    residualText = normalizeMixedReferenceResidualText(residualText);
-    const residualPhrase = normalizeKjvPassageWords(residualText).join(' ');
-    // Use the same authoritative residual query as the normal selection
-    // classifier. The Criteria destination resolves this exact query to a
-    // direct verse when it has one result; consolidate that same result here
-    // instead of independently guessing from the raw residual wording.
-    const residualDecision = await classifySelectionForBlb(text);
-    const residualCriteriaQuery = residualDecision?.kjvPassageQuery || await extractKjvPassageSearchQuery(
+    const residualText = normalizeMixedReferenceResidualText(
+      removeExplicitBibleReferenceLabels(text, combinedRefs)
+    );
+    const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      excludedVerseTexts,
-      {
-        allowResidualProseTerms:true,
-        excludedVerseRefs:combinedRefs.map(item => {
-          const book = bookData.find(entry =>
-            String(entry.name || '').toLowerCase() === String(item.book || '').toLowerCase()
-          );
-          return {
-            bookNumber:Number(item.bookNumber ?? book?.bookNumber),
-            chapter:Number(item.chapter),
-            from:item.from,
-            to:item.to
-          };
-        })
-      }
+      [],
+      {allowResidualProseTerms:true}
     );
-    const uniqueResidualMatch = residualCriteriaQuery
-      ? await findSingleKjvCriteriaQueryMatch(residualCriteriaQuery)
-      : null;
-
-    const residualBook = uniqueResidualMatch
-      ? bookData.find(item => Number(item.bookNumber) === Number(uniqueResidualMatch[0]))
-      : null;
-    const residualResolved = residualBook && resolveBibleReference(
-      residualBook.name,
-      Number(uniqueResidualMatch[1]),
-      Number(uniqueResidualMatch[2]),
-      Number(uniqueResidualMatch[2])
-    );
-
-    if (residualResolved?.url) {
-      const combinedMultiVerseRefs = [ref, {
-        book:residualBook.name,
-        bookNumber:Number(residualBook.bookNumber),
-        chapter:Number(uniqueResidualMatch[1]),
-        from:Number(uniqueResidualMatch[2]),
-        to:Number(uniqueResidualMatch[2]),
-        version:'kjv',
-        url:residualResolved.url,
-        text:residualText
-      }];
-      const referenceOpen = openBlbMultiVerseRefs(
-        combinedMultiVerseRefs,
-        !!tabBehavior.activeIfNew || !!tabBehavior.activateExisting
-      );
-      const studyCapture = recordStudyRefs(
-        combinedMultiVerseRefs.map(item => parseBlbKjvUrlToStudyRef(item.url)).filter(Boolean),
-        expectedStudySessionId
-      );
-      await referenceOpen;
-      await studyCapture;
-    } else {
-      // Preserve the established fast individual-reference path when residual
-      // wording does not resolve to exactly one additional KJV verse.
-      const referenceOpen = openBlbDestination(
-        ref.url,
-        !!tabBehavior.activeIfNew,
-        !!tabBehavior.activateExisting
-      );
-      const studyCapture = recordStudyRefs(
-        [parseBlbKjvUrlToStudyRef(ref.url)].filter(Boolean),
-        expectedStudySessionId
-      );
-      await referenceOpen;
-      await studyCapture;
-
-      if (residualCriteriaQuery) {
-        await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
-          activeIfNew:false,
-          activateExisting:false
-        });
-      }
+    if (residualCriteriaQuery) {
+      await openKjvCriteriaQueryDestination(residualCriteriaQuery, {
+        activeIfNew:false,
+        activateExisting:false
+      });
     }
     return;
   }
@@ -7435,20 +7692,10 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
         !!tabBehavior.activateExisting
       );
       await studyCapture;
-      await ensureKjvVerseCorpusLoaded();
-      const excludedVerseTexts = contextualRefs
-        .map(ref => getKjvVerseTextForSelectionRef(ref))
-        .filter(Boolean);
-      let residualText = removeKjvVerseTextFromSelection(text, contextualRefs);
-      residualText = removeQuotedTextFromSelection(residualText);
-      const fastCriteriaQuery = extractResidualProseShortCriteriaQuery(residualText, excludedVerseTexts);
-
-      // The reference tab is already created. Now run the authoritative
-      // classifier and reconcile/open Criteria Search without blocking that
-      // first-tab milestone.
+      // The contextual reference is a separate result path. Do not subtract
+      // its verse wording from the user's selected text before clause discovery.
       contextualDecision = await classifySelectionForBlb(text);
-      const authoritativeQuery = contextualDecision?.kjvPassageQuery || '';
-      const criteriaQuery = authoritativeQuery || fastCriteriaQuery;
+      const criteriaQuery = contextualDecision?.kjvPassageQuery || '';
       if (criteriaQuery) {
         await openKjvCriteriaQueryDestination(criteriaQuery, {
           activeIfNew:false,
@@ -7673,7 +7920,8 @@ async function openSharedSelectionAction({
   contextualReferenceResolved = false,
   directUrl = '',
   documentId = null,
-  expectedStudySessionId = undefined
+  expectedStudySessionId = undefined,
+  onReferenceHandoff = null
 }) {
   if (normalizeSiteHostname(hostnameFromTabUrl(tabUrl)) === BLB_HOSTNAME) {
     const result = await openBlbPageSelection(text, behavior, expectedStudySessionId);
@@ -7741,6 +7989,9 @@ async function openSharedSelectionAction({
       openBlbDestination(contextualReference.url, !!behavior.activeIfNew, !!behavior.activateExisting),
       studyRef ? recordStudyRefs([studyRef], expectedStudySessionId) : Promise.resolve()
     ]);
+    if (typeof onReferenceHandoff === 'function') {
+      onReferenceHandoff({ok:true,referenceHandoff:true,count:1,residualProcessingPending:false});
+    }
     return {ok:true, contextual:true, compactChapter:true};
   }
 
@@ -7751,17 +8002,20 @@ async function openSharedSelectionAction({
     );
     const result = await openBlbMultiVerseRefs(contextualReference.refs, !!behavior.activeIfNew || !!behavior.activateExisting);
     await studyCapture;
+    if (typeof onReferenceHandoff === 'function' && result?.ok) {
+      onReferenceHandoff({...result,contextual:true,multiVerse:true,referenceHandoff:true,residualProcessingPending:false});
+    }
     return {...result, contextual:true, multiVerse:true};
   }
   if (contextualReference?.url && selectedRefs.length < 2) {
-    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId);
+    await openSelectedPdfBibleRefs(text, behavior, contextualReference, expectedStudySessionId, onReferenceHandoff);
     return {ok:true, contextual:true};
   }
 
   if (!direct && !strong && selectedRefs.length < 2 && contextualReferenceResolved !== true) {
     const contextualRef = await getContextualSelectionReference(tabId, text, documentId);
     if (contextualRef?.url) {
-      await openSelectedPdfBibleRefs(text, behavior, contextualRef, expectedStudySessionId);
+      await openSelectedPdfBibleRefs(text, behavior, contextualRef, expectedStudySessionId, onReferenceHandoff);
       return {ok:true, contextual:true};
     }
   }
@@ -7772,7 +8026,7 @@ async function openSharedSelectionAction({
     return {ok:true, bookOnly:true};
   }
 
-  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId);
+  await openSelectedPdfBibleRefs(text, behavior, null, expectedStudySessionId, onReferenceHandoff);
   return {ok:true};
 }
 

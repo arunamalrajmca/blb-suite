@@ -566,7 +566,7 @@ test('web and PDF menu eligibility read master switch and site preference in one
       chrome.tabs.query = async () => [];
       hasSelectionActionPermissionForTab = async () => true;
       chrome.storage.local.get = async function (...args) {
-        reads.push(args[0]);
+        reads.push({args:args[0],stack:new Error().stack || ''});
         return originalGet.apply(this,args);
       };
       try {
@@ -574,14 +574,20 @@ test('web and PDF menu eligibility read master switch and site preference in one
           {id:81001,url:'https://example.com/article',title:'Example'},
           'John 3:16'
         );
-        const webReadCount = reads.length;
+        // Other worker lifecycle listeners can read storage concurrently.
+        // Count only the snapshot read made by this eligibility predicate.
+        const webReadCount = reads.filter(read =>
+          read.stack.includes('shouldShowBlbContextMenu')
+        ).length;
         reads.length = 0;
         const pdfVisible = await shouldShowPdfSelectionContextMenu({
           id:81002,
           url:'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html?file=notes.pdf',
           title:'PDF Viewer'
         });
-        const pdfReadCount = reads.length;
+        const pdfReadCount = reads.filter(read =>
+          read.stack.includes('shouldShowPdfSelectionContextMenu')
+        ).length;
         return {webVisible,webReadCount,pdfVisible,pdfReadCount};
       } finally {
         chrome.storage.local.get = originalGet;
