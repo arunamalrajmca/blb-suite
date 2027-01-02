@@ -1643,3 +1643,59 @@ test('generic clause boundaries come from KJV verse punctuation, not selected-te
   expect(result.first).toEqual(result.second);
   expect(result.first).toEqual(result.third);
 });
+
+test('generic clause boundaries recognize KJV commas, semicolons, and colons', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    await ensureKjvOriginalCaseVerseCorpusLoaded();
+    const discover = globalThis.BLBGenericClauseDiscovery?.discoverGenericClauseCandidates;
+    if (typeof discover !== 'function') throw new Error('Generic clause discovery module is unavailable');
+
+    // Isaiah 28:10 supplies internal commas and semicolons; John 14:6
+    // supplies commas and a colon. The selection punctuation is deliberately
+    // changed so only punctuation in the matched KJV wording can define spans.
+    const isaiahPlain = 'For precept must be upon precept precept upon precept line upon line line upon line here a little and there a little';
+    const isaiahChanged = 'For precept must be upon precept, precept upon precept: line upon line; line upon line. here a little, and there a little!';
+    const johnPlain = 'I am the way the truth and the life no man cometh unto the Father but by me';
+    const johnChanged = 'I am the way; the truth, and the life. no man cometh unto the Father, but by me!';
+
+    const run = async selection => discover(selection, KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX);
+    const isaiahA = await run(isaiahPlain);
+    const isaiahB = await run(isaiahChanged);
+    const johnA = await run(johnPlain);
+    const johnB = await run(johnChanged);
+    const clauses = value => value.candidates
+      .filter(candidate => candidate.clauseKind === 'kjv-separator-clause')
+      .map(candidate => candidate.phrase);
+
+    return {
+      isaiahA:clauses(isaiahA),
+      isaiahB:clauses(isaiahB),
+      johnA:clauses(johnA),
+      johnB:clauses(johnB)
+    };
+  });
+
+  for (const phrase of [
+    'precept upon precept',
+    'line upon line',
+    'here a little',
+    'there a little'
+  ]) {
+    expect(result.isaiahA).toContain(phrase);
+    expect(result.isaiahB).toContain(phrase);
+  }
+  expect(result.isaiahA).toEqual(result.isaiahB);
+
+  for (const phrase of [
+    'I am the way',
+    'the truth',
+    'the life',
+    'no man cometh unto the Father',
+    'by me'
+  ]) {
+    expect(result.johnA).toContain(phrase);
+    expect(result.johnB).toContain(phrase);
+  }
+  expect(result.johnA).toEqual(result.johnB);
+});
