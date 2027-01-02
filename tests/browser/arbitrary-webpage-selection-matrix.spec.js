@@ -293,6 +293,128 @@ test('Show on BLB asks for a page refresh after extension context invalidation',
 });
 
 
+test('Show on BLB asks for a page refresh after extension context invalidation', async ({
+  page, extensionStorage, extensionWorker
+}) => {
+  try {
+    await page.route(SOURCE_URL, route => route.fulfill({
+      status:200,
+      contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><html><body><main><p id="selection-target">John 3:16</p></main></body></html>'
+    }));
+    await enablePageSelectionForFixture(extensionWorker, extensionStorage, page);
+    expect(await selectText(page, '#selection-target')).toBe('John 3:16');
+
+    const installed = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      if (!Number.isInteger(tab?.id)) return false;
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => {
+          globalThis.__blbTestOriginalRuntimeSendMessage = chrome.runtime.sendMessage;
+          globalThis.__blbTestRuntimeMessageAttempts = 0;
+          chrome.runtime.sendMessage = () => {
+            globalThis.__blbTestRuntimeMessageAttempts += 1;
+            throw new Error('Extension context invalidated.');
+          };
+          return chrome.runtime.sendMessage !== globalThis.__blbTestOriginalRuntimeSendMessage;
+        }
+      });
+      return result?.result === true;
+    }, SOURCE_URL);
+    expect(installed).toBe(true);
+
+    await clickShowOnBlb(page);
+    const button = page.locator('#blb-suite-page-selection-button');
+    await expect(button).toHaveText('Refresh page to reconnect');
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute(
+      'aria-label',
+      'Refresh this page to reconnect KJV Scripture Tools'
+    );
+
+    const attempts = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      const [result] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => globalThis.__blbTestRuntimeMessageAttempts
+      });
+      return result?.result;
+    }, SOURCE_URL);
+    expect(attempts).toBe(1);
+
+    await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      await chrome.scripting.executeScript({
+        target:{tabId:tab.id},
+        world:'ISOLATED',
+        func:() => {
+          chrome.runtime.sendMessage = globalThis.__blbTestOriginalRuntimeSendMessage;
+          delete globalThis.__blbTestOriginalRuntimeSendMessage;
+          delete globalThis.__blbTestRuntimeMessageAttempts;
+        }
+      });
+    }, SOURCE_URL);
+
+    // Do not repair registration inside this test. The normal fixture setup
+    // must already have installed the persistent document-start registration;
+    // otherwise this reload would pass only because the test repaired the
+    // production lifecycle immediately beforehand.
+    const registration = await extensionWorker.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({url});
+      if (!Number.isInteger(tab?.id)) return null;
+      const pattern = originPatternForUrl(tab.url);
+      const id = runtimeContentScriptIdForPattern(pattern);
+      const [script] = await chrome.scripting.getRegisteredContentScripts({ids:[id]});
+      return script ? {
+        matches:script.matches,
+        js:script.js,
+        runAt:script.runAt,
+        persistAcrossSessions:script.persistAcrossSessions
+      } : null;
+    }, SOURCE_URL);
+    expect(registration).not.toBeNull();
+    expect(registration.matches).toContain(SOURCE_ORIGIN);
+    expect(registration.js).toContain('content.js');
+    expect(registration.runAt).toBe('document_start');
+    expect(registration.persistAcrossSessions).toBe(true);
+
+    // A real document reload must discard the stale isolated-world context
+    // and install a fresh Show on BLB listener. Verify the recovery, not only
+    // the warning shown by the invalidated old context.
+    await page.reload({waitUntil:'domcontentloaded'});
+    expect(await selectText(page, '#selection-target')).toBe('John 3:16');
+    // The control is created lazily on the post-selection mouseup event.
+    await page.dispatchEvent('body', 'mouseup');
+    const reloadedButton = page.locator('#blb-suite-page-selection-button');
+    await expect(reloadedButton).toHaveText('Show on BLB');
+    await expect(reloadedButton).toBeEnabled();
+    await clickShowOnBlb(page);
+
+    await expect.poll(() => extensionWorker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.some(tab => {
+        if (!tab.active) return false;
+        try {
+          const url = new URL(tab.url || tab.pendingUrl || '');
+          return url.hostname.endsWith('blueletterbible.org') &&
+            url.pathname.endsWith('/jhn/3/16/');
+        } catch (_) {
+          return false;
+        }
+      });
+    }), {
+      timeout:15000,
+      message:'A full page reload must restore Show on BLB messaging and open John 3:16'
+    }).toBe(true);
+  } finally {
+    await restoreFixturePermission(extensionWorker);
+  }
+});
+
+
 test('Show on BLB retains bounded retries for transient No SW messaging failures', async ({
   page, extensionStorage, extensionWorker
 }) => {
