@@ -7537,14 +7537,20 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     }
     await studyCapture;
     await ensureKjvVerseCorpusLoaded();
-    // Clause extraction is independent: remove reference labels only, never
-    // the verse wording represented by those references.
+    // Clause extraction is independent of MultiVerse, but cited verse
+    // quotations are not independent residual prose. Remove their KJV wording
+    // and quoted spans before discovery, then retain the verse text as an
+    // explicit exclusion guard for any overlapping candidate phrase.
+    const excludedVerseTexts = combinedRefs
+      .map(ref => getKjvVerseTextForSelectionRef(ref))
+      .filter(Boolean);
+    const selectionWithoutCitedVerses = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     const residualText = normalizeMixedReferenceResidualText(
-      removeExplicitBibleReferenceLabels(text, combinedRefs)
+      removeQuotedTextFromSelection(selectionWithoutCitedVerses)
     );
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      [],
+      excludedVerseTexts,
       {allowResidualProseTerms:true}
     );
     // MultiVerse contains only the references extracted in step 1; clause
@@ -7594,12 +7600,16 @@ async function openSelectedPdfBibleRefs(selectionText, tabBehavior = {activeIfNe
     // corpus binding on this single-reference path.
     await ensureKjvVerseCorpusLoaded();
 
+    const excludedVerseTexts = combinedRefs
+      .map(ref => getKjvVerseTextForSelectionRef(ref))
+      .filter(Boolean);
+    const selectionWithoutCitedVerses = await removeKjvVerseTextFromSelectionAsync(text, combinedRefs);
     const residualText = normalizeMixedReferenceResidualText(
-      removeExplicitBibleReferenceLabels(text, combinedRefs)
+      removeQuotedTextFromSelection(selectionWithoutCitedVerses)
     );
     const residualCriteriaQuery = await extractKjvPassageSearchQuery(
       residualText,
-      [],
+      excludedVerseTexts,
       {allowResidualProseTerms:true}
     );
     if (residualCriteriaQuery) {
