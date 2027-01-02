@@ -2606,7 +2606,9 @@ test('single-word residual selection skips KJV bigram index construction', async
 test('full-verse quotation clauses are excluded only when they return that quoted verse alone', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
-    const verseText = getKjvVerseTextByRefKey(43, 3, 16);
+    const verseText = KJV_CORPUS_VERSES.find(entry =>
+      Number(entry?.[0]) === 43 && Number(entry?.[1]) === 3 && Number(entry?.[2]) === 16
+    )?.[3] || '';
     const query = await buildResidualCriteriaSearchQuery('', '"' + verseText + '"', [], []);
     const repeatedClause = 'whosoever believeth in him should not perish';
     const repeatedClauseMatches = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
