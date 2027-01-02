@@ -2603,6 +2603,37 @@ test('single-word residual selection skips KJV bigram index construction', async
 });
 
 
+test('full-verse quotation clauses are excluded only when they return that quoted verse alone', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const verseText = getKjvVerseTextByRefKey(43, 3, 16);
+    const query = await buildResidualCriteriaSearchQuery('', '"' + verseText + '"', [], []);
+    const repeatedClause = 'whosoever believeth in him should not perish';
+    const repeatedClauseMatches = await BLBGenericClauseDiscovery.qualifyCriteriaTerms(
+      [repeatedClause], KJV_CORPUS_VERSES, self.KJV_CORPUS_WORD_VERSE_INDEX
+    );
+    const outsideQuoteQuery = await buildResidualCriteriaSearchQuery(
+      '', '"' + verseText + '" for god so loved the world', [], []
+    );
+    return {
+      verseText,
+      query:query || '',
+      repeatedClauseMatches:repeatedClauseMatches[0]?.matchingVerses.map(item=>item.id).sort() || [],
+      outsideQuoteQuery:outsideQuoteQuery || ''
+    };
+  });
+
+  expect(result.verseText).toBeTruthy();
+  // The full quoted verse itself is redundant when it only returns John 3:16.
+  expect(result.query).not.toContain('for god so loved the world that he gave his only begotten son');
+  // This clause is also found in John 3:15, so it remains useful despite
+  // appearing inside the John 3:16 full-verse quotation.
+  expect(result.repeatedClauseMatches).toEqual(expect.arrayContaining(['43:3:15','43:3:16']));
+  expect(result.query).toContain('"whosoever believeth in him should not perish"');
+  // A unique-result phrase repeated outside the full-verse quotation is retained.
+  expect(result.outsideQuoteQuery).toContain('"for god so loved the world"');
+});
+
 test('complete 250-point selection completes production classification without worker failure', async ({ extensionWorker }) => {
   test.setTimeout(120000);
   const selection = fs.readFileSync(
