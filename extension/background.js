@@ -5563,6 +5563,7 @@ function selectionContainsNumber(selectionText) {
 // The full KJV verse corpus is local; no network request or page scan is used.
 const KJV_PASSAGE_MIN_WORDS = 2;
 const KJV_PASSAGE_MAX_TERMS = 8;
+const KJV_RESIDUAL_CRITERIA_MAX_TERMS = 32;
 const KJV_PASSAGE_CACHE_LIMIT = 64;
 // Cited-verse wording exclusion needs a stronger overlap than the generic
 // two-word Criteria threshold. A two-word overlap can be ordinary authored
@@ -6820,8 +6821,8 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
       a.term.localeCompare(b.term)
     );
   const finalTerms = preferredLegacy
-    ? [preferredLegacy, ...ranked.slice(0, Math.max(0, KJV_PASSAGE_MAX_TERMS - 1))]
-    : ranked.slice(0, KJV_PASSAGE_MAX_TERMS);
+    ? [preferredLegacy, ...ranked.slice(0, Math.max(0, KJV_RESIDUAL_CRITERIA_MAX_TERMS - 1))]
+    : ranked.slice(0, KJV_RESIDUAL_CRITERIA_MAX_TERMS);
   logExtractionSummary(result.diagnostics, result.candidates.length, qualifiedGeneric.length, finalTerms.length);
   return makeQuotedCriteriaOrQuery(finalTerms.map(item => item.term)) || null;
 }
