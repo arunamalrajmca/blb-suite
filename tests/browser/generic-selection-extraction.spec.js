@@ -2352,6 +2352,65 @@ test('explicit references and residual Criteria clauses remain separate destinat
   expect(multiverse.refs).toHaveLength(2);
   expect(criteria.query).toContain('"a soft answer turneth away wrath"');
 });
+test('Show on BLB excludes cited verse wording before single- and multi-reference clause discovery', async ({ extensionWorker }) => {
+  const result = await extensionWorker.evaluate(async () => {
+    await ensureKjvVerseCorpusLoaded();
+    const originalMultiVerse = openBlbMultiVerseRefs;
+    const originalOpen = openBlbDestination;
+    const originalStudy = recordStudyRefs;
+    const originalCriteria = openKjvCriteriaQueryDestination;
+    const originalDiscover = BLBGenericClauseDiscovery.discoverGenericClauseCandidates;
+    const runs = [];
+    let activeRun = null;
+    try {
+      openBlbMultiVerseRefs = async refs => {
+        activeRun.references = refs.length;
+        return {ok:true,count:refs.length};
+      };
+      openBlbDestination = async () => {};
+      recordStudyRefs = async () => {};
+      openKjvCriteriaQueryDestination = async query => {
+        activeRun.criteriaQuery = query;
+      };
+      BLBGenericClauseDiscovery.discoverGenericClauseCandidates = async (residual, ...args) => {
+        activeRun.discoveryInput = residual;
+        return originalDiscover(residual, ...args);
+      };
+
+      const johnQuote = 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.';
+      const romansQuote = 'For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith.';
+      activeRun = {};
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16: ' + johnQuote + ' It also cites Romans 1:17: “' + romansQuote + '” A soft answer turneth away wrath.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      runs.push(activeRun);
+
+      activeRun = {};
+      await openSelectedPdfBibleRefs(
+        'The article cites John 3:16: ' + johnQuote + ' A soft answer turneth away wrath.',
+        {activeIfNew:true,activateExisting:true}
+      );
+      runs.push(activeRun);
+      return runs;
+    } finally {
+      openBlbMultiVerseRefs = originalMultiVerse;
+      openBlbDestination = originalOpen;
+      recordStudyRefs = originalStudy;
+      openKjvCriteriaQueryDestination = originalCriteria;
+      BLBGenericClauseDiscovery.discoverGenericClauseCandidates = originalDiscover;
+    }
+  });
+
+  expect(result[0].references).toBe(2);
+  expect(result[0].discoveryInput.toLowerCase()).not.toContain('for god so loved the world');
+  expect(result[0].discoveryInput.toLowerCase()).not.toContain('righteousness of god revealed from faith to faith');
+  expect(result[0].criteriaQuery).toContain('"a soft answer turneth away wrath"');
+
+  expect(result[1].discoveryInput.toLowerCase()).not.toContain('for god so loved the world');
+  expect(result[1].criteriaQuery).toContain('"a soft answer turneth away wrath"');
+});
+
 test('stopword-heavy exact phrases preserve every KJV match without content-word filtering', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
