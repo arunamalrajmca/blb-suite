@@ -1864,11 +1864,12 @@ test('generic clause grammar accepts lexical-looking nouns before a later auxili
       candidates:discovery.candidates.map(item=>item.criteriaQuery)
     };
   });
-  expect(result.units).toEqual(['The love of God is shed abroad in our hearts']);
+  // Selected punctuation is preserved as input context, not used to split units.
+  expect(result.units).toEqual(['The love of God is shed abroad in our hearts.']);
   expect(result.candidates).toContain('"the love of god is shed abroad in our hearts"');
 });
 
-test('generic clause discovery treats source line breaks as independent units', async ({ extensionWorker }) => {
+test('generic clause discovery keeps source line breaks inside one KJV-context unit', async ({ extensionWorker }) => {
   const result = await extensionWorker.evaluate(async () => {
     await ensureKjvVerseCorpusLoaded();
     const discovery = await BLBGenericClauseDiscovery.discoverGenericClauseCandidates(
@@ -1881,9 +1882,9 @@ test('generic clause discovery treats source line breaks as independent units', 
       candidates:discovery.candidates.map(item=>item.criteriaQuery)
     };
   });
+  // A line break in the selected article is not a KJV clause boundary.
   expect(result.units).toEqual([
-    'The just shall live by faith',
-    'The love of God is shed abroad in our hearts'
+    'The just shall live by faith The love of God is shed abroad in our hearts.'
   ]);
   expect(result.candidates).toContain('"the just shall live by faith"');
   expect(result.candidates).toContain('"the love of god is shed abroad in our hearts"');
