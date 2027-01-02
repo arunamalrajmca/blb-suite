@@ -1,7 +1,8 @@
 (function(root) {
   const words = value => String(value || '').toLowerCase().replace(/’/g,"'").replace(/[^a-z0-9'-]+/g,' ').replace(/\s+/g,' ').trim().split(/\s+/).filter(Boolean);
-  // The caller supplies residual prose after its existing reference and cited-verse
-  // handling. This module never parses, removes, or loads Bible references.
+  // The caller supplies the selected wording after explicit Bible reference
+  // labels are removed. Cited verse wording remains available as KJV context.
+  // This module never parses, removes, or loads Bible references.
   // Selected-text punctuation and line breaks are context, not clause boundaries.
   // Keep the residual selection intact; the matched KJV wording supplies separators.
   const sentenceUnits = value => {
