@@ -6284,49 +6284,6 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
   // This remains scoped to the current call and does not alter normal cache
   // behavior for selections without extracted references.
   const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
-  const sourceWords = normalizeKjvPassageWords(residualText);
-  const fullVerseQuoteRanges = [];
-  const quotePattern = /"([^"]+)"|“([^”]+)”/g;
-  let quoteMatch;
-  while ((quoteMatch = quotePattern.exec(String(residualText || '')))) {
-    const quoteWords = normalizeKjvPassageWords(quoteMatch[1] || quoteMatch[2]);
-    if (quoteWords.length < 2) continue;
-    const start = normalizeKjvPassageWords(String(residualText || '').slice(0, quoteMatch.index)).length;
-    fullVerseQuoteRanges.push({start, end:start + quoteWords.length, words:quoteWords});
-  }
-  const isRedundantFullVerseQuoteCandidate = candidate => {
-    // Only consider a phrase redundant when it has exactly one KJV result.
-    // Multi-verse phrases remain useful even when one result is quoted.
-    if (!Array.isArray(candidate?.matchingVerses) || candidate.matchingVerses.length !== 1) return false;
-    const match = candidate.matchingVerses[0];
-    const verseText = getKjvVerseTextByRefKey(match.book, match.chapter, match.verse);
-    if (!verseText) return false;
-    const verseWords = normalizeKjvPassageWords(verseText);
-    const matchingQuoteRanges = fullVerseQuoteRanges.filter(range =>
-      range.words.length === verseWords.length &&
-      range.words.every((word, index) => word === verseWords[index])
-    );
-    if (!matchingQuoteRanges.length) return false;
-    const termWords = normalizeKjvPassageWords(candidate.term);
-    if (termWords.length < 2 || termWords.length > sourceWords.length) return false;
-    let foundInsideMatchingQuote = false;
-    for (let start = 0; start <= sourceWords.length - termWords.length; start++) {
-      let matches = true;
-      for (let offset = 0; offset < termWords.length; offset++) {
-        if (sourceWords[start + offset] !== termWords[offset]) {
-          matches = false;
-          break;
-        }
-      }
-      if (!matches) continue;
-      const insideFullVerseQuote = matchingQuoteRanges.some(range =>
-        start >= range.start && start + termWords.length <= range.end
-      );
-      if (!insideFullVerseQuote) return false;
-      foundInsideMatchingQuote = true;
-    }
-    return foundInsideMatchingQuote;
-  };
   const allowResidualProseTerms = Boolean(options?.allowResidualProseTerms);
   if ((!Array.isArray(excludedVerseTexts) || !excludedVerseTexts.length) && !allowResidualProseTerms && kjvPassageQueryCache.has(cacheKey)) return kjvPassageQueryCache.get(cacheKey);
 
@@ -6755,6 +6712,44 @@ function extractKjvPassageSearchQueryLegacy(selectionText, excludedVerseTexts = 
 
 async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, excludedVerseTexts = [], excludedVerseRefs = []) {
   const isExcludedVerseWording = createCitedVerseWordingExcluder(excludedVerseTexts);
+  const sourceWords = normalizeKjvPassageWords(residualText);
+  const fullVerseQuoteRanges = [];
+  const quotePattern = /"([^"]+)"|“([^”]+)”/g;
+  let quoteMatch;
+  while ((quoteMatch = quotePattern.exec(String(residualText || '')))) {
+    const quoteWords = normalizeKjvPassageWords(quoteMatch[1] || quoteMatch[2]);
+    if (quoteWords.length < 2) continue;
+    const start = normalizeKjvPassageWords(String(residualText || '').slice(0, quoteMatch.index)).length;
+    fullVerseQuoteRanges.push({start, end:start + quoteWords.length, words:quoteWords});
+  }
+  const isRedundantFullVerseQuoteCandidate = candidate => {
+    if (!Array.isArray(candidate?.matchingVerses) || candidate.matchingVerses.length !== 1) return false;
+    const match = candidate.matchingVerses[0];
+    const verseText = getKjvVerseTextByRefKey(match.book, match.chapter, match.verse);
+    if (!verseText) return false;
+    const verseWords = normalizeKjvPassageWords(verseText);
+    const matchingQuoteRanges = fullVerseQuoteRanges.filter(range =>
+      range.words.length === verseWords.length &&
+      range.words.every((word, index) => word === verseWords[index])
+    );
+    if (!matchingQuoteRanges.length) return false;
+    const termWords = normalizeKjvPassageWords(candidate.term);
+    if (termWords.length < 2 || termWords.length > sourceWords.length) return false;
+    let foundInsideMatchingQuote = false;
+    for (let start = 0; start <= sourceWords.length - termWords.length; start++) {
+      let matches = true;
+      for (let offset = 0; offset < termWords.length; offset++) {
+        if (sourceWords[start + offset] !== termWords[offset]) { matches = false; break; }
+      }
+      if (!matches) continue;
+      const insideFullVerseQuote = matchingQuoteRanges.some(range =>
+        start >= range.start && start + termWords.length <= range.end
+      );
+      if (!insideFullVerseQuote) return false;
+      foundInsideMatchingQuote = true;
+    }
+    return foundInsideMatchingQuote;
+  };
   const legacyTerms = [];
   const termPattern = /"([^"]+)"/g;
   let termMatch;
