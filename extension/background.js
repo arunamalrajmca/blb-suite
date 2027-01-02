@@ -6763,19 +6763,35 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
   }
 
   const qualifiedGeneric = result.candidates
-    .map(candidate => ({
+    .map((candidate, discoveryOrder) => ({
       term:normalizeKjvPassageWords(candidate.criteriaQuery?.slice(1, -1)).join(' '),
-      matchingVerses:candidate.matchingVerses
+      matchingVerses:candidate.matchingVerses,
+      clauseKind:candidate.clauseKind || 'complete-kjv-span',
+      discoveryOrder
     }))
     .filter(candidate => candidate.term && !isExcludedVerseWording(candidate.term));
   const terms = new Map();
   for (const item of qualifiedLegacy) terms.set(item.term, {
-    term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:0
+    term:item.term,
+    matchingVerseCount:item.matchingVerses.length,
+    sourceRank:0,
+    clauseKind:'legacy',
+    discoveryOrder:-1
   });
   for (const item of qualifiedGeneric) {
     const existing = terms.get(item.term);
-    if (!existing || item.matchingVerses.length < existing.matchingVerseCount) {
-      terms.set(item.term, {term:item.term, matchingVerseCount:item.matchingVerses.length, sourceRank:1});
+    const promotesSeparatorClause = item.clauseKind === 'kjv-separator-clause' &&
+      existing?.clauseKind !== 'kjv-separator-clause';
+    if (!existing || promotesSeparatorClause ||
+        (item.clauseKind === existing.clauseKind &&
+          item.matchingVerses.length < existing.matchingVerseCount)) {
+      terms.set(item.term, {
+        term:item.term,
+        matchingVerseCount:item.matchingVerses.length,
+        sourceRank:1,
+        clauseKind:item.clauseKind,
+        discoveryOrder:item.discoveryOrder
+      });
     }
   }
   if (!terms.size) {
@@ -6785,19 +6801,22 @@ async function buildResidualCriteriaSearchQuery(legacyQuery, residualText, exclu
 
   // The final Criteria set contains exact KJV phrases independently of
   // MultiVerse coverage. A verse may legitimately appear in both destinations.
-  // Prefer specific phrases within the existing cap.
   // Preserve the first qualified legacy term as the established search
-  // anchor, then let generic KJV phrases compete for the remaining slots.
-  // Without this reservation, longer generic phrases can fill the entire cap
-  // and silently displace every legacy term even when it remains valid.
+  // anchor. KJV punctuation/conjunction-delimited clauses take precedence over
+  // whole-span candidates so a long exact verse fragment cannot crowd the
+  // actual clauses out of the fixed Criteria term cap. Within each class,
+  // prefer more distinctive matches and retain discovery/source order; do not
+  // automatically prefer longer phrases.
   const preferredLegacyTerm = qualifiedLegacy[0]?.term || '';
   const preferredLegacy = preferredLegacyTerm ? terms.get(preferredLegacyTerm) : null;
   const ranked = [...terms.values()]
     .filter(item => item.term !== preferredLegacyTerm)
     .sort((a, b) =>
-      normalizeKjvPassageWords(b.term).length - normalizeKjvPassageWords(a.term).length ||
+      (a.clauseKind === 'kjv-separator-clause' ? 0 : 1) -
+        (b.clauseKind === 'kjv-separator-clause' ? 0 : 1) ||
       a.matchingVerseCount - b.matchingVerseCount ||
-      b.sourceRank - a.sourceRank ||
+      a.sourceRank - b.sourceRank ||
+      a.discoveryOrder - b.discoveryOrder ||
       a.term.localeCompare(b.term)
     );
   const finalTerms = preferredLegacy
